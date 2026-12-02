@@ -4025,11 +4025,17 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let mutable ssrrEnabled = renderer3dConfig.SsrrEnabled
             let mutable bloomEnabled = renderer3dConfig.BloomEnabled
             let mutable depthOfFieldEnabled = renderer3dConfig.DepthOfFieldEnabled
-            let mutable chromaticAberrationEnabled = renderer3dConfig.ChromaticAberrationEnabled
+            let mutable smaaEnabled = renderer3dConfig.SmaaEnabled
+            let mutable smaaEdgeDetection = renderer3dConfig.SmaaEdgeDetection.Enumerate
+            let mutable smaaThreshold = renderer3dConfig.SmaaThreshold
+            let mutable smaaSearchSteps = renderer3dConfig.SmaaSearchSteps
+            let mutable smaaSearchStepsDiagonal = renderer3dConfig.SmaaSearchStepsDiagonal
+            let mutable smaaCornerRounding = renderer3dConfig.SmaaCornerRounding
             let mutable fxaaEnabled = renderer3dConfig.FxaaEnabled
             let mutable fxaaSpanMax = renderer3dConfig.FxaaSpanMax
             let mutable fxaaReduceMinDivisor = renderer3dConfig.FxaaReduceMinDivisor
             let mutable fxaaReduceMulDivisor = renderer3dConfig.FxaaReduceMulDivisor
+            let mutable chromaticAberrationEnabled = renderer3dConfig.ChromaticAberrationEnabled
             renderer3dEdited <- ImGui.Checkbox ("Sky Box Enabled", &skyBoxEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Light Mapping Enabled", &lightMappingEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Light Shadowing Enabled", &lightShadowingEnabled) || renderer3dEdited
@@ -4041,11 +4047,17 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             renderer3dEdited <- ImGui.Checkbox ("Ssrr Enabled", &ssrrEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Bloom Enabled", &bloomEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Depth Of Field Enabled", &depthOfFieldEnabled) || renderer3dEdited
-            renderer3dEdited <- ImGui.Checkbox ("Chromatic Aberration Enabled", &chromaticAberrationEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Smaa Enabled", &smaaEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Combo ("Smaa Edge Detection", &smaaEdgeDetection, SmaaEdgeDetection.Names, SmaaEdgeDetection.Names.Length) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderFloat ("Smaa Threshold", &smaaThreshold, 0.0f, 0.5f) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderInt ("Smaa Search Steps", &smaaSearchSteps, 0, 112) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderInt ("Smaa Search Steps Diagonal", &smaaSearchStepsDiagonal, 0, 20) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderFloat ("Smaa Corner Rounding", &smaaCornerRounding, 0.0f, 1.0f) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Fxaa Enabled", &fxaaEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.InputFloat ("Fxaa Span Max", &fxaaSpanMax) || renderer3dEdited
             renderer3dEdited <- ImGui.InputFloat ("Fxaa Reduce Min Divisor", &fxaaReduceMinDivisor) || renderer3dEdited
             renderer3dEdited <- ImGui.InputFloat ("Fxaa Reduce Mul Divisor", &fxaaReduceMulDivisor) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Chromatic Aberration Enabled", &chromaticAberrationEnabled) || renderer3dEdited
             if renderer3dEdited then
                 let renderer3dConfig =
                     { SkyBoxEnabled = skyBoxEnabled
@@ -4059,11 +4071,17 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                       SsrrEnabled = ssrrEnabled
                       BloomEnabled = bloomEnabled
                       DepthOfFieldEnabled = depthOfFieldEnabled
-                      ChromaticAberrationEnabled = chromaticAberrationEnabled
+                      SmaaEnabled = smaaEnabled
+                      SmaaEdgeDetection = SmaaEdgeDetection.makeFromEnumeration smaaEdgeDetection
+                      SmaaThreshold = smaaThreshold
+                      SmaaSearchSteps = smaaSearchSteps
+                      SmaaSearchStepsDiagonal = smaaSearchStepsDiagonal
+                      SmaaCornerRounding = smaaCornerRounding
                       FxaaEnabled = fxaaEnabled
                       FxaaSpanMax = fxaaSpanMax
                       FxaaReduceMinDivisor = fxaaReduceMinDivisor
-                      FxaaReduceMulDivisor = fxaaReduceMulDivisor }
+                      FxaaReduceMulDivisor = fxaaReduceMulDivisor
+                      ChromaticAberrationEnabled = chromaticAberrationEnabled }
                 World.enqueueRenderMessage3d (ConfigureRenderer3d renderer3dConfig) world
         ImGui.End ()
 
@@ -5122,7 +5140,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let lightProbeModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
-                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
+                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
                 |> SList.ofSeq
             if SList.notEmpty lightProbeModels then
                 World.enqueueRenderMessage3d
@@ -5138,7 +5156,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let lightModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
-                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
+                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
                 |> SList.ofSeq
             if SList.notEmpty lightModels then
                 World.enqueueRenderMessage3d
@@ -5195,6 +5213,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                             (RenderStaticModel
                                 { ModelMatrix = boundsMatrix
                                   CastShadow = false
+                                  Static = false
                                   Presence = Omnipresent
                                   InsetOpt = None
                                   Material = { Material.empty with ClippedOpt = ValueSome true }
