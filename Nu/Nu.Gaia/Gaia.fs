@@ -101,6 +101,7 @@ module Gaia =
     let mutable private InteractiveInputStr = ""
     let mutable private InteractiveOutputStr = ""
     let mutable private FsiSessionHasProjectCode = false
+    let mutable private SplitterFocusIdOpt = Option<uint32>.None
     let mutable private LogStr = ""
     let private EntityHierarchyIndexed = List<Entity> () // indexed lookup of hierarchy's displayed entities
     let private PropagationSourcesIndexed = List<Entity> () // indexed lookup of the propagation sources displayed
@@ -970,11 +971,16 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
         World.synchronizeNav3d true navFilePathOpt SelectedScreen world
 
     let private rerenderLightMaps world =
+
+        // set light probes to stale
         World.getGroups SelectedScreen world
         |> Seq.map (fun group -> World.getEntities group world)
         |> Seq.concat
         |> Seq.filter (fun entity -> entity.Has<LightProbeFacet> world)
         |> Seq.iter (fun lightProbe -> lightProbe.SetProbeStale true world)
+
+        // request atmosphere light map render
+        World.enqueueRenderMessage3d (RenderLightMap RenderAtmosphereLightMap) world // NOTE: rerenders it even without light probes.
 
     let private tryMoveSelectedEntityToOrigin skipSnapshot world =
         match getSelectedEntityRoots true world with
@@ -1558,20 +1564,26 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
          | None -> false) &&
         getEntityModified entity
 
+    let private getSelectedEntitiesRevertible world =
+        world
+        |> getSelectedEntityRoots false
+        |> List.filter (fun entity -> getEntityRevertible entity world)
+
     let private tryRevertSelectedEntity world =
-        match Seq.tryExactlyOne SelectedEntities with
-        | Some entity when getEntityRevertible entity world ->
+        match getSelectedEntitiesRevertible world with
+        | [] -> false
+        | entities ->
             let worldStateOld = world.CurrentState
             try snapshot RevertEntity world
-                World.revertEntity entity GroupWorldStates[entity.Group] world
+                for entity in entities do World.revertEntity entity GroupWorldStates[entity.Group] world
                 tryRefreshEntitiesModified world // NOTE: keeping the other entities' modifications shown.
-                selectEntities true (Set.singleton entity) world
+                let entitiesSelected = Set.filter (fun (entity : Entity) -> entity.GetExists world) SelectedEntities
+                selectEntities true entitiesSelected world
                 true
             with exn ->
                 MessageBoxOpt <- Some ("Could not revert entity due to: " + scstring exn)
                 World.switch worldStateOld world
                 false
-        | Some _ | None -> false
 
     let private tryReloadAssets world =
         let assetSourceDir = TargetDir + "/../../.."
@@ -2231,8 +2243,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             elif ImGui.IsKeyPressed ImGuiKey.F11 then toggleViewMode FreeMode world
             elif ImGui.IsKeyPressed ImGuiKey.F12 then toggleViewMode CaptureMode world
             elif ImGui.IsKeyPressed ImGuiKey.Enter && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then World.tryToggleWindowFullScreen world
-            elif ImGui.IsKeyPressed ImGuiKey.UpArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then tryReorderSelectedEntity true world
-            elif ImGui.IsKeyPressed ImGuiKey.DownArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then tryReorderSelectedEntity false world
+            elif ImGui.IsKeyPressed ImGuiKey.UpArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () && entityHierarchyFocused then tryReorderSelectedEntity true world
+            elif ImGui.IsKeyPressed ImGuiKey.DownArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () && entityHierarchyFocused then tryReorderSelectedEntity false world
             elif ImGui.IsKeyPressed ImGuiKey.C && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then LogStr <- ""
             elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then ImGuiIniResetRequested <- true
             elif ImGui.IsKeyPressed ImGuiKey.S && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then step world
@@ -2360,9 +2372,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                         | None -> EntityFileDialogState.FileName <- ""
                         ShowSaveEntityDialog <- true
                     | Some _ | None -> ()
-                if getEntityRevertible entity world then
-                    if ImGui.MenuItem "Revert Entity" then
-                        tryRevertSelectedEntity world |> ignore<bool>
+            if List.notEmpty (getSelectedEntitiesRevertible world) then
+                if ImGui.MenuItem "Revert Entity" then
+                    tryRevertSelectedEntity world |> ignore<bool>
             ImGui.Separator ()
             if singular then
                 if NewEntityParentOpt = Some entity then
@@ -3149,7 +3161,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                             | None -> EntityFileDialogState.FileName <- ""
                             ShowSaveEntityDialog <- true
                         | Some _ | None -> ()
-                    let revertible = (match Seq.tryExactlyOne SelectedEntities with Some entity -> getEntityRevertible entity world | None -> false)
+                    let revertible = List.notEmpty (getSelectedEntitiesRevertible world)
                     if ImGui.MenuItem ("Revert Entity", null, false, revertible) then tryRevertSelectedEntity world |> ignore<bool>
                     ImGui.Separator ()
                     if (Seq.tryExactlyOne SelectedEntities).IsSome && NewEntityParentOpt = Seq.tryExactlyOne SelectedEntities then
@@ -4981,20 +4993,33 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                         let simulantPropertiesFocused = gamePropertiesFocused || screenPropertiesFocused || groupPropertiesFocused || entityPropertiesFocused
                         (entityHierarchyFocused, simulantPropertiesFocused)
 
-                // HACK: keep the arrow keys from navigating a focused property window, leaving them to eye travel
-                // while tab still navigates, or to the text field being edited there
+                // HACK: keep the arrow keys from navigating a focused property window while tab still navigates,
+                // leaving them to the text field being edited there, or otherwise to eye travel or the advancing game
                 if simulantPropertiesFocused then
-                    let arrowOwnerIdOpt =
-                        if canEditWithKeyboard world then Some keyOwnerId
-                        elif io.WantTextInput then
+                    let arrowOwnerId =
+                        if io.WantTextInput then
                             let activeId = ImGuiInternal.getActiveId ()
-                            if activeId <> 0u then Some activeId else None // 0 is any owner, which imgui disallows
-                        else None
-                    match arrowOwnerIdOpt with
-                    | Some arrowOwnerId ->
-                        for key in [ImGuiKey.UpArrow; ImGuiKey.DownArrow; ImGuiKey.LeftArrow; ImGuiKey.RightArrow] do
-                            ImGuiInternal.setKeyOwner key arrowOwnerId
-                    | None -> ()
+                            if activeId <> 0u then activeId else keyOwnerId // 0 is any owner, which imgui disallows
+                        else keyOwnerId
+                    for key in [ImGuiKey.UpArrow; ImGuiKey.DownArrow; ImGuiKey.LeftArrow; ImGuiKey.RightArrow] do
+                        ImGuiInternal.setKeyOwner key arrowOwnerId
+
+                // HACK: keep enter and space from activating a splitter (such as the bar between docked windows) that
+                // has nav focus. Unlike its scrollbars and resize grips, imgui's SplitterBehavior doesn't pass
+                // ImGuiButtonFlags_NoNavFocus, so clicking a splitter gives it nav focus, after which those keys hold
+                // it as if dragged, snapping it to the mouse. A clicked splitter is told apart by taking the nav focus
+                // while hovered under a resize cursor.
+                if ImGui.IsMouseClicked ImGuiMouseButton.Left then
+                    let cursor = ImGui.GetMouseCursor ()
+                    let resizing = cursor = ImGuiMouseCursor.ResizeEW || cursor = ImGuiMouseCursor.ResizeNS
+                    let focusId = ImGuiInternal.getFocusId ()
+                    let splitterFocused = focusId <> 0u && focusId = ImGuiInternal.getHoveredId () && resizing
+                    SplitterFocusIdOpt <- if splitterFocused then Some focusId else None
+                match SplitterFocusIdOpt with
+                | Some splitterFocusId when splitterFocusId = ImGuiInternal.getFocusId () ->
+                    for key in [ImGuiKey.Enter; ImGuiKey.KeypadEnter; ImGuiKey.Space] do
+                        ImGuiInternal.setKeyOwner key keyOwnerId
+                | Some _ | None -> ()
 
                 // prompt dialogs
                 match MessageBoxOpt with

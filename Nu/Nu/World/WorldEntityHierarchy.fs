@@ -127,8 +127,8 @@ module WorldEntityHierarchyExtensions =
                             let subsurfaceCutoff = Vulkan.PhysicallyBasedSurfaceFns.extractSubsurfaceCutoff Constants.Render.SubsurfaceCutoffDefault staticModelMetadata.SceneOpt surface
                             let subsurfaceCutoffMargin = Vulkan.PhysicallyBasedSurfaceFns.extractSubsurfaceCutoffMargin Constants.Render.SubsurfaceCutoffMarginDefault staticModelMetadata.SceneOpt surface
                             let refractiveIndex = Vulkan.PhysicallyBasedSurfaceFns.extractRefractiveIndex Constants.Render.RefractiveIndexDefault staticModelMetadata.SceneOpt surface
-                            let clearCoat = Vulkan.PhysicallyBasedSurfaceFns.extractClearCoat Constants.Render.ClearCoatDefault staticModelMetadata.SceneOpt surface
-                            let clearCoatRoughness = Vulkan.PhysicallyBasedSurfaceFns.extractClearCoatRoughness Constants.Render.ClearCoatRoughnessDefault staticModelMetadata.SceneOpt surface
+                            let sharedSetting0 = Vulkan.PhysicallyBasedSurfaceFns.extractSharedSetting0 surface.SurfaceMaterialProperties.SharedSetting0 staticModelMetadata.SceneOpt surface
+                            let sharedSetting1 = Vulkan.PhysicallyBasedSurfaceFns.extractSharedSetting1 surface.SurfaceMaterialProperties.SharedSetting1 staticModelMetadata.SceneOpt surface
                             let userDefinedSettings =
                                 [for i in 0 .. dec 8 do
                                     Vulkan.PhysicallyBasedSurfaceFns.extractUserDefinedSetting i 0.0f staticModelMetadata.SceneOpt surface]
@@ -150,9 +150,9 @@ module WorldEntityHierarchyExtensions =
                                       SubdermalImageOpt = Metadata.tryGetStaticModelSubdermalImage surface.SurfaceMaterialIndex staticModel
                                       FinenessImageOpt = Metadata.tryGetStaticModelFinenessImage surface.SurfaceMaterialIndex staticModel
                                       ScatterImageOpt = Metadata.tryGetStaticModelScatterImage surface.SurfaceMaterialIndex staticModel
-                                      ClearCoatImageOpt = Metadata.tryGetStaticModelClearCoatImage surface.SurfaceMaterialIndex staticModel
-                                      ClearCoatRoughnessImageOpt = Metadata.tryGetStaticModelClearCoatRoughnessImage surface.SurfaceMaterialIndex staticModel
-                                      ClearCoatNormalImageOpt = Metadata.tryGetStaticModelClearCoatNormalImage surface.SurfaceMaterialIndex staticModel
+                                      SharedImage0Opt = Metadata.tryGetStaticModelSharedImage0 surface.SurfaceMaterialIndex staticModel
+                                      SharedImage1Opt = Metadata.tryGetStaticModelSharedImage1 surface.SurfaceMaterialIndex staticModel
+                                      SharedImage2Opt = Metadata.tryGetStaticModelSharedImage2 surface.SurfaceMaterialIndex staticModel
                                       UserDefinedImage0Opt = Metadata.tryGetStaticModelUserDefinedImage0 surface.SurfaceMaterialIndex staticModel
                                       UserDefinedImage1Opt = Metadata.tryGetStaticModelUserDefinedImage1 surface.SurfaceMaterialIndex staticModel
                                       UserDefinedImage2Opt = Metadata.tryGetStaticModelUserDefinedImage2 surface.SurfaceMaterialIndex staticModel
@@ -179,8 +179,14 @@ module WorldEntityHierarchyExtensions =
                                   SubsurfaceCutoffOpt = ValueSome subsurfaceCutoff
                                   SubsurfaceCutoffMarginOpt = ValueSome subsurfaceCutoffMargin
                                   RefractiveIndexOpt = ValueSome refractiveIndex
-                                  ClearCoatOpt = ValueSome clearCoat
-                                  ClearCoatRoughnessOpt = ValueSome clearCoatRoughness
+                                  SharedSetting0Opt = ValueSome sharedSetting0
+                                  SharedSetting1Opt = ValueSome sharedSetting1
+                                  SharedSetting2Opt = ValueSome surface.SurfaceMaterialProperties.SharedSetting2
+                                  SharedSetting3Opt = ValueSome surface.SurfaceMaterialProperties.SharedSetting3
+                                  SharedSetting4Opt = ValueSome surface.SurfaceMaterialProperties.SharedSetting4
+                                  SharedSetting5Opt = ValueSome surface.SurfaceMaterialProperties.SharedSetting5
+                                  SharedSetting6Opt = ValueSome surface.SurfaceMaterialProperties.SharedSetting6
+                                  SharedSetting7Opt = ValueSome surface.SurfaceMaterialProperties.SharedSetting7
                                   UserDefinedSetting0Opt = ValueSome userDefinedSettings[0]
                                   UserDefinedSetting1Opt = ValueSome userDefinedSettings[1]
                                   UserDefinedSetting2Opt = ValueSome userDefinedSettings[2]
@@ -213,6 +219,7 @@ module WorldEntityHierarchyExtensions =
                         elif entity.Has<StaticModelSurfaceFacet> world then
                             let mutable transform = entity.GetTransform world
                             let castShadow = transform.CastShadow
+                            let shadowObstructs = transform.ShadowObstructs
                             let affineMatrix = transform.AffineMatrix
                             let entityBounds = transform.Bounds3d
                             let presence = transform.Presence
@@ -230,6 +237,7 @@ module WorldEntityHierarchyExtensions =
                             let frozenValue =
                                 { ModelMatrix = affineMatrix
                                   CastShadow = castShadow
+                                  ShadowObstructs = shadowObstructs
                                   Presence = presence
                                   Inset = Option.defaultValue box2Zero insetOpt
                                   MaterialProperties = properties
@@ -245,6 +253,7 @@ module WorldEntityHierarchyExtensions =
                         else
                             let mutable transform = entity.GetTransform world
                             let castShadow = transform.CastShadow
+                            let shadowObstructs = transform.ShadowObstructs
                             let affineMatrix = transform.AffineMatrix
                             let insetOpt = match entity.GetInsetOpt world with Some inset -> Some inset | None -> None // OPTIMIZATION: localize boxed value in memory.
                             let material = entity.GetMaterial world
@@ -276,9 +285,9 @@ module WorldEntityHierarchyExtensions =
                                           SubdermalImageOpt = Metadata.tryGetStaticModelSubdermalImage surface.SurfaceMaterialIndex staticModel
                                           FinenessImageOpt = Metadata.tryGetStaticModelFinenessImage surface.SurfaceMaterialIndex staticModel
                                           ScatterImageOpt = Metadata.tryGetStaticModelScatterImage surface.SurfaceMaterialIndex staticModel
-                                          ClearCoatImageOpt = Metadata.tryGetStaticModelClearCoatImage surface.SurfaceMaterialIndex staticModel
-                                          ClearCoatRoughnessImageOpt = Metadata.tryGetStaticModelClearCoatRoughnessImage surface.SurfaceMaterialIndex staticModel
-                                          ClearCoatNormalImageOpt = Metadata.tryGetStaticModelClearCoatNormalImage surface.SurfaceMaterialIndex staticModel
+                                          SharedImage0Opt = Metadata.tryGetStaticModelSharedImage0 surface.SurfaceMaterialIndex staticModel
+                                          SharedImage1Opt = Metadata.tryGetStaticModelSharedImage1 surface.SurfaceMaterialIndex staticModel
+                                          SharedImage2Opt = Metadata.tryGetStaticModelSharedImage2 surface.SurfaceMaterialIndex staticModel
                                           UserDefinedImage0Opt = Metadata.tryGetStaticModelUserDefinedImage0 surface.SurfaceMaterialIndex staticModel
                                           UserDefinedImage1Opt = Metadata.tryGetStaticModelUserDefinedImage1 surface.SurfaceMaterialIndex staticModel
                                           UserDefinedImage2Opt = Metadata.tryGetStaticModelUserDefinedImage2 surface.SurfaceMaterialIndex staticModel
@@ -296,6 +305,7 @@ module WorldEntityHierarchyExtensions =
                                 let frozenValue =
                                     { ModelMatrix = surfaceMatrix
                                       CastShadow = castShadow
+                                      ShadowObstructs = shadowObstructs
                                       Presence = presence
                                       Inset = Option.defaultValue box2Zero insetOpt
                                       MaterialProperties = properties
@@ -375,9 +385,6 @@ module Permafreezer3dDispatcherExtensions =
         member this.GetPermafrozenShapes world : (Box3 * Matrix4x4 * StaticModel AssetTag * int * NavShape * Affine * BodyShape) array = this.Get (nameof this.PermafrozenShapes) world
         member this.SetPermafrozenShapes (value : (Box3 * Matrix4x4 * StaticModel AssetTag * int * NavShape * Affine * BodyShape) array) world = this.Set (nameof this.PermafrozenShapes) value world
         member this.PermafrozenShapes = lens (nameof this.PermafrozenShapes) this this.GetPermafrozenShapes this.SetPermafrozenShapes
-        member this.GetPresenceConferred world : Presence = this.Get (nameof this.PresenceConferred) world
-        member this.SetPresenceConferred (value : Presence) world = this.Set (nameof this.PresenceConferred) value world
-        member this.PresenceConferred = lens (nameof this.PresenceConferred) this this.GetPresenceConferred this.SetPresenceConferred
 
         member internal this.RegisterFrozenShapesNav getFrozenShapes world =
             let mutable index = 0
@@ -459,6 +466,7 @@ module Permafreezer3dDispatcherExtensions =
                     match renderPass with
                     | LightMapPass (_, lightMapBounds) -> not probe && not light && lightMapBounds.Intersects bounds
                     | ShadowPass (_, _, _, _, _, frustum) -> not probe && not light && frustum.Intersects bounds
+                    | ObstructionPass (_, _, frustum) -> not probe && not light && frustum.Intersects bounds
                     | ReflectionPass (_, _) -> false
                     | NormalPass -> Presence.intersects3d interiorOpt exterior imposter probe presence bounds
 

@@ -112,9 +112,9 @@ type [<SymbolicExpansion; CustomEquality; NoComparison>] Material =
       SubdermalImageOpt : Image AssetTag voption
       FinenessImageOpt : Image AssetTag voption
       ScatterImageOpt : Image AssetTag voption
-      ClearCoatImageOpt : Image AssetTag voption
-      ClearCoatRoughnessImageOpt : Image AssetTag voption
-      ClearCoatNormalImageOpt : Image AssetTag voption
+      SharedImage0Opt : Image AssetTag voption
+      SharedImage1Opt : Image AssetTag voption
+      SharedImage2Opt : Image AssetTag voption
       UserDefinedImage0Opt : Image AssetTag voption
       UserDefinedImage1Opt : Image AssetTag voption
       UserDefinedImage2Opt : Image AssetTag voption
@@ -134,9 +134,9 @@ type [<SymbolicExpansion; CustomEquality; NoComparison>] Material =
     member this.SubdermalImage = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.SubdermalName) this.SubdermalImageOpt
     member this.FinenessImage = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.FinenessName) this.FinenessImageOpt
     member this.ScatterImage = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.ScatterName) this.ScatterImageOpt
-    member this.ClearCoatImage = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.ClearCoatName) this.ClearCoatImageOpt
-    member this.ClearCoatRoughnessImage = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.ClearCoatRoughnessName) this.ClearCoatRoughnessImageOpt
-    member this.ClearCoatNormalImage = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.ClearCoatNormalName) this.ClearCoatNormalImageOpt
+    member this.SharedImage0 = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.SharedImage0Name) this.SharedImage0Opt
+    member this.SharedImage1 = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.SharedImage1Name) this.SharedImage1Opt
+    member this.SharedImage2 = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.SharedImage2Name) this.SharedImage2Opt
     member this.UserDefinedImage0 = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.UserDefinedImage0Name) this.UserDefinedImage0Opt
     member this.UserDefinedImage1 = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.UserDefinedImage1Name) this.UserDefinedImage1Opt
     member this.UserDefinedImage2 = ValueOption.defaultValue (asset Assets.Default.PackageName Assets.Default.UserDefinedImage2Name) this.UserDefinedImage2Opt
@@ -158,9 +158,9 @@ type [<SymbolicExpansion; CustomEquality; NoComparison>] Material =
         hash material.SubdermalImageOpt ^^^
         hash material.FinenessImageOpt ^^^
         hash material.ScatterImageOpt ^^^
-        hash material.ClearCoatImageOpt ^^^
-        hash material.ClearCoatRoughnessImageOpt ^^^
-        hash material.ClearCoatNormalImageOpt ^^^
+        hash material.SharedImage0Opt ^^^
+        hash material.SharedImage1Opt ^^^
+        hash material.SharedImage2Opt ^^^
         hash material.UserDefinedImage0Opt ^^^
         hash material.UserDefinedImage1Opt ^^^
         hash material.UserDefinedImage2Opt ^^^
@@ -181,9 +181,9 @@ type [<SymbolicExpansion; CustomEquality; NoComparison>] Material =
         this.SubdermalImageOpt = that.SubdermalImageOpt &&
         this.FinenessImageOpt = that.FinenessImageOpt &&
         this.ScatterImageOpt = that.ScatterImageOpt &&
-        this.ClearCoatImageOpt = that.ClearCoatImageOpt &&
-        this.ClearCoatRoughnessImageOpt = that.ClearCoatRoughnessImageOpt &&
-        this.ClearCoatNormalImageOpt = that.ClearCoatNormalImageOpt &&
+        this.SharedImage0Opt = that.SharedImage0Opt &&
+        this.SharedImage1Opt = that.SharedImage1Opt &&
+        this.SharedImage2Opt = that.SharedImage2Opt &&
         this.UserDefinedImage0Opt = that.UserDefinedImage0Opt &&
         this.UserDefinedImage1Opt = that.UserDefinedImage1Opt &&
         this.UserDefinedImage2Opt = that.UserDefinedImage2Opt &&
@@ -205,9 +205,9 @@ type [<SymbolicExpansion; CustomEquality; NoComparison>] Material =
           SubdermalImageOpt = ValueSome (asset Assets.Default.PackageName Assets.Default.SubdermalName)
           FinenessImageOpt = ValueSome (asset Assets.Default.PackageName Assets.Default.FinenessName)
           ScatterImageOpt = ValueSome (asset Assets.Default.PackageName Assets.Default.ScatterName)
-          ClearCoatImageOpt = ValueSome (asset Assets.Default.PackageName Assets.Default.ClearCoatName)
-          ClearCoatRoughnessImageOpt = ValueSome (asset Assets.Default.PackageName Assets.Default.ClearCoatRoughnessName)
-          ClearCoatNormalImageOpt = ValueSome (asset Assets.Default.PackageName Assets.Default.ClearCoatNormalName)
+          SharedImage0Opt = ValueSome (asset Assets.Default.PackageName Assets.Default.SharedImage0Name)
+          SharedImage1Opt = ValueSome (asset Assets.Default.PackageName Assets.Default.SharedImage1Name)
+          SharedImage2Opt = ValueSome (asset Assets.Default.PackageName Assets.Default.SharedImage2Name)
           UserDefinedImage0Opt = ValueSome (asset Assets.Default.PackageName Assets.Default.UserDefinedImage0Name)
           UserDefinedImage1Opt = ValueSome (asset Assets.Default.PackageName Assets.Default.UserDefinedImage1Name)
           UserDefinedImage2Opt = ValueSome (asset Assets.Default.PackageName Assets.Default.UserDefinedImage2Name)
@@ -229,9 +229,9 @@ type [<SymbolicExpansion; CustomEquality; NoComparison>] Material =
           SubdermalImageOpt = ValueNone
           FinenessImageOpt = ValueNone
           ScatterImageOpt = ValueNone
-          ClearCoatImageOpt = ValueNone
-          ClearCoatRoughnessImageOpt = ValueNone
-          ClearCoatNormalImageOpt = ValueNone
+          SharedImage0Opt = ValueNone
+          SharedImage1Opt = ValueNone
+          SharedImage2Opt = ValueNone
           UserDefinedImage0Opt = ValueNone
           UserDefinedImage1Opt = ValueNone
           UserDefinedImage2Opt = ValueNone
@@ -271,9 +271,14 @@ type [<SymbolicExpansion>] MaterialProperties =
       SubsurfaceCutoffOpt : single voption // forward only
       SubsurfaceCutoffMarginOpt : single voption // forward only
       RefractiveIndexOpt : single voption // forward only
-      ClearCoatOpt : single voption // deferred only - TODO: consider implementing clear coat for forward surfaces as well.
-      ClearCoatRoughnessOpt : single voption // deferred only
-      // NOTE: 6 fields here are reserved for engine use.
+      SharedSetting0Opt : single voption
+      SharedSetting1Opt : single voption
+      SharedSetting2Opt : single voption
+      SharedSetting3Opt : single voption
+      SharedSetting4Opt : single voption
+      SharedSetting5Opt : single voption
+      SharedSetting6Opt : single voption
+      SharedSetting7Opt : single voption
       UserDefinedSetting0Opt : single voption
       UserDefinedSetting1Opt : single voption
       UserDefinedSetting2Opt : single voption
@@ -297,8 +302,14 @@ type [<SymbolicExpansion>] MaterialProperties =
     member this.SubsurfaceCutoff = ValueOption.defaultValue Constants.Render.SubsurfaceCutoffDefault this.SubsurfaceCutoffOpt
     member this.SubsurfaceCutoffMargin = ValueOption.defaultValue Constants.Render.SubsurfaceCutoffMarginDefault this.SubsurfaceCutoffMarginOpt
     member this.RefractiveIndex = ValueOption.defaultValue Constants.Render.RefractiveIndexDefault this.RefractiveIndexOpt
-    member this.ClearCoat = ValueOption.defaultValue Constants.Render.ClearCoatDefault this.ClearCoatOpt
-    member this.ClearCoatRoughness = ValueOption.defaultValue Constants.Render.ClearCoatRoughnessDefault this.ClearCoatRoughnessOpt
+    member this.SharedSetting0 = ValueOption.defaultValue 0.0f this.SharedSetting0Opt
+    member this.SharedSetting1 = ValueOption.defaultValue 0.0f this.SharedSetting1Opt
+    member this.SharedSetting2 = ValueOption.defaultValue 0.0f this.SharedSetting2Opt
+    member this.SharedSetting3 = ValueOption.defaultValue 0.0f this.SharedSetting3Opt
+    member this.SharedSetting4 = ValueOption.defaultValue 0.0f this.SharedSetting4Opt
+    member this.SharedSetting5 = ValueOption.defaultValue 0.0f this.SharedSetting5Opt
+    member this.SharedSetting6 = ValueOption.defaultValue 0.0f this.SharedSetting6Opt
+    member this.SharedSetting7 = ValueOption.defaultValue 0.0f this.SharedSetting7Opt
     member this.UserDefinedSetting0 = ValueOption.defaultValue 0.0f this.UserDefinedSetting0Opt
     member this.UserDefinedSetting1 = ValueOption.defaultValue 0.0f this.UserDefinedSetting1Opt
     member this.UserDefinedSetting2 = ValueOption.defaultValue 0.0f this.UserDefinedSetting2Opt
@@ -307,6 +318,39 @@ type [<SymbolicExpansion>] MaterialProperties =
     member this.UserDefinedSetting5 = ValueOption.defaultValue 0.0f this.UserDefinedSetting5Opt
     member this.UserDefinedSetting6 = ValueOption.defaultValue 0.0f this.UserDefinedSetting6Opt
     member this.UserDefinedSetting7 = ValueOption.defaultValue 0.0f this.UserDefinedSetting7Opt
+
+    /// Override material properties.
+    static member overrideProperties (properties : MaterialProperties) (override_ : MaterialProperties) =
+        { AlbedoOpt = match override_.AlbedoOpt with ValueSome _ as opt -> opt | ValueNone -> properties.AlbedoOpt
+          RoughnessOpt = match override_.RoughnessOpt with ValueSome _ as opt -> opt | ValueNone -> properties.RoughnessOpt
+          MetallicOpt = match override_.MetallicOpt with ValueSome _ as opt -> opt | ValueNone -> properties.MetallicOpt
+          AmbientOcclusionOpt = match override_.AmbientOcclusionOpt with ValueSome _ as opt -> opt | ValueNone -> properties.AmbientOcclusionOpt
+          EmissionOpt = match override_.EmissionOpt with ValueSome _ as opt -> opt | ValueNone -> properties.EmissionOpt
+          IgnoreLightMapsOpt = match override_.IgnoreLightMapsOpt with ValueSome _ as opt -> opt | ValueNone -> properties.IgnoreLightMapsOpt
+          AnisotropyOpt = match override_.AnisotropyOpt with ValueSome _ as opt -> opt | ValueNone -> properties.AnisotropyOpt
+          OpaqueDistanceOpt = match override_.OpaqueDistanceOpt with ValueSome _ as opt -> opt | ValueNone -> properties.OpaqueDistanceOpt
+          FinenessOffsetOpt = match override_.FinenessOffsetOpt with ValueSome _ as opt -> opt | ValueNone -> properties.FinenessOffsetOpt
+          ScatterTypeOpt = match override_.ScatterTypeOpt with ValueSome _ as opt -> opt | ValueNone -> properties.ScatterTypeOpt
+          SpecularScalarOpt = match override_.SpecularScalarOpt with ValueSome _ as opt -> opt | ValueNone -> properties.SpecularScalarOpt
+          SubsurfaceCutoffOpt = match override_.SubsurfaceCutoffOpt with ValueSome _ as opt -> opt | ValueNone -> properties.SubsurfaceCutoffOpt
+          SubsurfaceCutoffMarginOpt = match override_.SubsurfaceCutoffMarginOpt with ValueSome _ as opt -> opt | ValueNone -> properties.SubsurfaceCutoffMarginOpt
+          RefractiveIndexOpt = match override_.RefractiveIndexOpt with ValueSome _ as opt -> opt | ValueNone -> properties.RefractiveIndexOpt
+          SharedSetting0Opt = match override_.SharedSetting0Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting0Opt
+          SharedSetting1Opt = match override_.SharedSetting1Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting1Opt
+          SharedSetting2Opt = match override_.SharedSetting2Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting2Opt
+          SharedSetting3Opt = match override_.SharedSetting3Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting3Opt
+          SharedSetting4Opt = match override_.SharedSetting4Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting4Opt
+          SharedSetting5Opt = match override_.SharedSetting5Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting5Opt
+          SharedSetting6Opt = match override_.SharedSetting6Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting6Opt
+          SharedSetting7Opt = match override_.SharedSetting7Opt with ValueSome _ as opt -> opt | ValueNone -> properties.SharedSetting7Opt
+          UserDefinedSetting0Opt = match override_.UserDefinedSetting0Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting0Opt
+          UserDefinedSetting1Opt = match override_.UserDefinedSetting1Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting1Opt
+          UserDefinedSetting2Opt = match override_.UserDefinedSetting2Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting2Opt
+          UserDefinedSetting3Opt = match override_.UserDefinedSetting3Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting3Opt
+          UserDefinedSetting4Opt = match override_.UserDefinedSetting4Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting4Opt
+          UserDefinedSetting5Opt = match override_.UserDefinedSetting5Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting5Opt
+          UserDefinedSetting6Opt = match override_.UserDefinedSetting6Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting6Opt
+          UserDefinedSetting7Opt = match override_.UserDefinedSetting7Opt with ValueSome _ as opt -> opt | ValueNone -> properties.UserDefinedSetting7Opt }
 
     /// Material properties with populated default properties.
     static member val defaultProperties =
@@ -324,8 +368,14 @@ type [<SymbolicExpansion>] MaterialProperties =
           SubsurfaceCutoffOpt = ValueSome Constants.Render.SubsurfaceCutoffDefault
           SubsurfaceCutoffMarginOpt = ValueSome Constants.Render.SubsurfaceCutoffMarginDefault
           RefractiveIndexOpt = ValueSome Constants.Render.RefractiveIndexDefault
-          ClearCoatOpt = ValueSome Constants.Render.ClearCoatDefault
-          ClearCoatRoughnessOpt = ValueSome Constants.Render.ClearCoatRoughnessDefault
+          SharedSetting0Opt = ValueSome 0.0f
+          SharedSetting1Opt = ValueSome 0.0f
+          SharedSetting2Opt = ValueSome 0.0f
+          SharedSetting3Opt = ValueSome 0.0f
+          SharedSetting4Opt = ValueSome 0.0f
+          SharedSetting5Opt = ValueSome 0.0f
+          SharedSetting6Opt = ValueSome 0.0f
+          SharedSetting7Opt = ValueSome 0.0f
           UserDefinedSetting0Opt = ValueSome 0.0f
           UserDefinedSetting1Opt = ValueSome 0.0f
           UserDefinedSetting2Opt = ValueSome 0.0f
@@ -351,8 +401,14 @@ type [<SymbolicExpansion>] MaterialProperties =
           SubsurfaceCutoffOpt = ValueNone
           SubsurfaceCutoffMarginOpt = ValueNone
           RefractiveIndexOpt = ValueNone
-          ClearCoatOpt = ValueNone
-          ClearCoatRoughnessOpt = ValueNone
+          SharedSetting0Opt = ValueNone
+          SharedSetting1Opt = ValueNone
+          SharedSetting2Opt = ValueNone
+          SharedSetting3Opt = ValueNone
+          SharedSetting4Opt = ValueNone
+          SharedSetting5Opt = ValueNone
+          SharedSetting6Opt = ValueNone
+          SharedSetting7Opt = ValueNone
           UserDefinedSetting0Opt = ValueNone
           UserDefinedSetting1Opt = ValueNone
           UserDefinedSetting2Opt = ValueNone
@@ -361,6 +417,97 @@ type [<SymbolicExpansion>] MaterialProperties =
           UserDefinedSetting5Opt = ValueNone
           UserDefinedSetting6Opt = ValueNone
           UserDefinedSetting7Opt = ValueNone }
+
+/// Describes the properties of a physically-based atmosphere. Distances are in meters, while the scattering and
+/// absorption coefficients are per kilometer, as their names say, since they'd be unreadably small per meter.
+type [<SymbolicExpansion>] AtmosphereProperties =
+    { PlanetRadius : single
+      AtmosphereHeight : single
+      RayleighScatteringPerKm : Vector3
+      RayleighScaleHeight : single
+      MieScatteringPerKm : single
+      MieAbsorptionPerKm : single
+      MieScaleHeight : single
+      MieAsymmetry : single
+      OzoneAbsorptionPerKm : Vector3
+      OzoneCenterAltitude : single
+      OzoneWidth : single
+      GroundAlbedo : Color
+      GroundAltitude : single
+      AerialPerspectiveScalar : single
+      SkyBrightness : single
+      StarBrightness : single
+      CloudsEnabled : bool
+      CloudAltitudeBottom : single
+      CloudAltitudeTop : single
+      CloudDensity : single
+      CloudScale : single
+      CloudAmbientScalar : single
+      CloudDiffusionScalar : single
+      CloudGroundBounceScalar : single
+      CloudShadowScalar : single
+      CloudShadowSpan : single }
+
+    /// Compute the extinction per kilometer at the given altitude in meters. Must match computeExtinction in the
+    /// atmosphere shaders.
+    static member computeExtinction (altitude : single) config =
+        let rayleighDensity = exp (-altitude / config.RayleighScaleHeight)
+        let mieDensity = exp (-altitude / config.MieScaleHeight)
+        let ozoneDensity = max 0.0f (1.0f - abs (altitude - config.OzoneCenterAltitude) / (config.OzoneWidth * 0.5f))
+        config.RayleighScatteringPerKm * rayleighDensity +
+        v3Dup ((config.MieScatteringPerKm + config.MieAbsorptionPerKm) * mieDensity) +
+        config.OzoneAbsorptionPerKm * ozoneDensity
+
+    /// Compute the transmittance from the given altitude in meters to the top of the atmosphere along the given
+    /// direction, being zero where the planet blocks the way.
+    static member computeTransmittance (altitude : single) (direction : Vector3) config =
+        let groundRadius = config.PlanetRadius
+        let topRadius = groundRadius + config.AtmosphereHeight
+        let altitude = Math.Clamp (altitude, 0.0f, config.AtmosphereHeight)
+        let origin = v3 0.0f (groundRadius + altitude) 0.0f
+        let b = Vector3.Dot (origin, direction)
+        let groundDiscriminant = b * b - altitude * (2.0f * groundRadius + altitude) // NOTE: avoids r^2 - R^2 cancellation.
+        if b < 0.0f && groundDiscriminant >= 0.0f then v3Zero
+        else
+            let topDiscriminant = b * b - (origin.LengthSquared () - topRadius * topRadius)
+            let pathLength = if topDiscriminant >= 0.0f then max 0.0f (-b + sqrt topDiscriminant) else 0.0f
+            let steps = 32
+            let stepLength = pathLength / single steps
+            let mutable opticalDepth = v3Zero
+            for i in 0 .. dec steps do
+                let position = origin + direction * ((single i + 0.5f) * stepLength)
+                let altitude = position.Length () - groundRadius
+                opticalDepth <- opticalDepth + AtmosphereProperties.computeExtinction altitude config * (stepLength * 0.001f)
+            v3 (exp -opticalDepth.X) (exp -opticalDepth.Y) (exp -opticalDepth.Z)
+
+    /// The default properties, which approximate Earth's atmosphere.
+    static member defaultProperties =
+        { PlanetRadius = 6360000.0f
+          AtmosphereHeight = 100000.0f
+          RayleighScatteringPerKm = v3 0.005802f 0.013558f 0.0331f
+          RayleighScaleHeight = 8000.0f
+          MieScatteringPerKm = 0.003996f
+          MieAbsorptionPerKm = 0.000444f
+          MieScaleHeight = 1200.0f
+          MieAsymmetry = 0.8f
+          OzoneAbsorptionPerKm = v3 0.000650f 0.001881f 0.000085f
+          OzoneCenterAltitude = 25000.0f
+          OzoneWidth = 30000.0f
+          GroundAlbedo = Color (0.3f, 0.3f, 0.3f, 1.0f)
+          GroundAltitude = 0.0f
+          AerialPerspectiveScalar = 1.0f
+          SkyBrightness = 1.0f
+          StarBrightness = 0.5f
+          CloudsEnabled = true
+          CloudAltitudeBottom = 1500.0f
+          CloudAltitudeTop = 4000.0f
+          CloudDensity = 0.032f // extinction per meter at full density
+          CloudScale = 12000.0f // the span over which the clouds' noise repeats
+          CloudAmbientScalar = 1.0f
+          CloudDiffusionScalar = 0.25f // light diffusing through thick cloud, which overcast skies want more of
+          CloudGroundBounceScalar = 0.25f // light reflected onto cloud bases by the sunlit ground
+          CloudShadowScalar = 0.5f // how dark cloud shadows may be, from 0 to 1, since skylight still reaches them
+          CloudShadowSpan = 1024.0f } // the span of ground around the eye that clouds shadow
 
 /// A mutable light probe value.
 type [<Struct>] LightProbeValue =
@@ -565,9 +712,9 @@ type StaticModelSurfaceDescriptor =
       SubdermalImage : Image AssetTag
       FinenessImage : Image AssetTag
       ScatterImage : Image AssetTag
-      ClearCoatImage : Image AssetTag
-      ClearCoatRoughnessImage : Image AssetTag
-      ClearCoatNormalImage : Image AssetTag
+      SharedImage0 : Image AssetTag
+      SharedImage1 : Image AssetTag
+      SharedImage2 : Image AssetTag
       UserDefinedImage0 : Image AssetTag
       UserDefinedImage1 : Image AssetTag
       UserDefinedImage2 : Image AssetTag
@@ -597,6 +744,53 @@ type RenderSkyBox =
       CubeMap : CubeMap AssetTag
       RenderPass : RenderPass }
 
+/// Describes how to render a physically-based atmosphere, which draws the sky in place of any sky box.
+type RenderAtmosphere =
+    { AmbientColor : Color // tints the atmosphere's light map, which lights where no light probe applies
+      AmbientBrightness : single // scales the atmosphere's light map, which lights where no light probe applies
+      AtmosphereProperties : AtmosphereProperties
+      SunDirection : Vector3
+      SunColor : Color
+      SunBrightness : single
+      SunAngularRadius : single
+      MoonDirection : Vector3
+      MoonBrightness : single
+      MoonAngularRadius : single
+      StarRotation : Matrix4x4
+      CloudCoverage : single
+      CloudOffset : Vector3 // how far the clouds have drifted
+      GroundHeight : single // the scene height at which the atmosphere's ground lies
+      RenderPass : RenderPass }
+
+/// Describes how to render rain and snow around the eye.
+type RenderPrecipitation =
+    { Rain : single
+      Snow : single
+      Wind : Vector3
+      WindOffset : Vector2 // how far the wind has carried precipitation, wrapped seamlessly
+      FallOffsets : Vector2 // how far rain and snow have fallen, wrapped seamlessly
+      SwayTime : GameTime // the time that snow has swayed for, wrapped seamlessly
+      Illuminance : Color // light from the sun, moon, and lightning, scattered evenly
+      RainAsymmetry : single // how far rain scatters point and spot light forward, from -1 to 1
+      SnowAsymmetry : single // how far snow scatters point and spot light forward, from -1 to 1
+      CeilingOpt : Vector2 option // the heights between which precipitation fades out toward its clouds
+      RenderPass : RenderPass }
+
+/// Describes how to render a lightning strike's bolt and the glow of the clouds it leaves.
+type RenderLightning =
+    { LightningColor : Color
+      LightningBrightness : single
+      LightningTop : Vector3 // where the bolt leaves the sky
+      LightningBottom : Vector3 // where the bolt meets the ground
+      LightningSeed : int // shapes the bolt
+      RenderPass : RenderPass }
+
+/// Describes how to wet surfaces and cover them in snow where they're open to the sky.
+type RenderSurfaceWeather =
+    { Wetness : single // from 0 to 1
+      SnowCover : single // from 0 to 1
+      RenderPass : RenderPass }
+
 /// Describes how to render a light probe.
 type RenderLightProbe =
     { LightProbeId : uint64
@@ -607,10 +801,15 @@ type RenderLightProbe =
       Bounds : Box3
       RenderPass : RenderPass }
 
-/// Describes how to render a light map.
-type RenderLightMap =
+/// Describes how to render a light probe's light map, which falls back on the sky box where it can't see anything.
+type RenderSkyBoxLightMap =
     { LightProbeId : uint64
       RenderPass : RenderPass }
+
+/// Describes how to render a light map.
+type RenderLightMap =
+    | RenderSkyBoxLightMap of RenderSkyBoxLightMap
+    | RenderAtmosphereLightMap // the atmosphere's light map, which lights where no light probe applies
 
 /// Describes how to render a 3d light.
 type RenderLight3d =
@@ -679,7 +878,8 @@ type RenderStaticModelSurface =
 /// Represents a batchable static model surface.
 type [<Struct>] StaticModelSurfacePreBatchItem =
     { ModelMatrix : Matrix4x4
-      CastShadow : bool 
+      CastShadow : bool
+      ShadowObstructs : bool
       Presence : Presence
       Inset : Box2
       MaterialProperties : MaterialProperties
@@ -702,6 +902,20 @@ type RenderStaticModelSurfacePreBatch =
 /// Describes how to render multiple static model surface pre-batches with shared attributes.
 type RenderStaticModelSurfacePreBatches =
     { StaticModelSurfacePreBatches : StaticModelSurfacePreBatch array
+      RenderPass : RenderPass }
+
+/// Represents a pre-composed batch of foliage, which is always rendered deferred.
+type FoliagePreBatch =
+    { PreBatchId : Guid
+      PreBatchItems : StaticModelSurfacePreBatchItem array
+      Material : Material
+      MaterialPropertiesOverride : MaterialProperties voption
+      StaticModel : StaticModel AssetTag
+      SurfaceIndex : int }
+
+/// Describes how to render multiple foliage pre-batches with foliage pipelines.
+type RenderFoliage =
+    { FoliagePreBatches : FoliagePreBatch array
       RenderPass : RenderPass }
 
 /// Describes how to render a static model.
@@ -809,6 +1023,11 @@ type [<SymbolicExpansion>] Lighting3dConfig =
       FogFinish : single
       FogDensity : single
       FogColor : Color
+      FogVariance : single // how far the density of distance and volumetric fog varies, from 0 to 1
+      FogVarianceScale : single // the span over which fog's density varies before repeating
+      FogVarianceOffset : Vector3 // how far fog's variance has drifted
+      FogBaseHeight : single // the height at which distance fog has its full density
+      FogThickness : single // the height over which distance fog thins, 0 keeping it uniform
       SssEnabled : bool
       SsaoEnabled : bool
       SsaoIntensity : single
@@ -886,6 +1105,11 @@ type [<SymbolicExpansion>] Lighting3dConfig =
           FogFinish = Constants.Render.FogFinishDefault
           FogDensity = Constants.Render.FogDensityDefault
           FogColor = Constants.Render.FogColorDefault
+          FogVariance = Constants.Render.FogVarianceDefault
+          FogVarianceScale = Constants.Render.FogVarianceScaleDefault
+          FogVarianceOffset = Constants.Render.FogVarianceOffsetDefault
+          FogBaseHeight = Constants.Render.FogBaseHeightDefault
+          FogThickness = Constants.Render.FogThicknessDefault
           SssEnabled = Constants.Render.SssEnabledLocalDefault
           SsaoEnabled = Constants.Render.SsaoEnabledLocalDefault
           SsaoIntensity = Constants.Render.SsaoIntensityDefault
@@ -980,6 +1204,10 @@ type RenderMessage3d =
     | CreateUserDefinedStaticModel of CreateUserDefinedStaticModel
     | DestroyUserDefinedStaticModel of DestroyUserDefinedStaticModel
     | RenderSkyBox of RenderSkyBox
+    | RenderAtmosphere of RenderAtmosphere
+    | RenderPrecipitation of RenderPrecipitation
+    | RenderSurfaceWeather of RenderSurfaceWeather
+    | RenderLightning of RenderLightning
     | RenderLightProbe of RenderLightProbe
     | RenderLightMap of RenderLightMap
     | RenderLight3d of RenderLight3d
@@ -990,6 +1218,7 @@ type RenderMessage3d =
     | RenderStaticModelSurface of RenderStaticModelSurface
     | RenderStaticModelSurfacePreBatch of RenderStaticModelSurfacePreBatch
     | RenderStaticModelSurfacePreBatches of RenderStaticModelSurfacePreBatches
+    | RenderFoliage of RenderFoliage
     | RenderStaticModel of RenderStaticModel
     | RenderStaticModels of RenderStaticModels
     | RenderCachedStaticModel of CachedStaticModelMessage
@@ -1229,6 +1458,10 @@ type [<CustomEquality; NoComparison; Struct>] private AnimatedModelSurfaceKey =
 /// A collection of tasks in a render pass.
 type [<ReferenceEquality>] private RenderTasks =
     { SkyBoxes : (Color * single * Color * single * CubeMap AssetTag) List
+      Atmospheres : RenderAtmosphere List
+      Precipitations : RenderPrecipitation List
+      SurfaceWeathers : RenderSurfaceWeather List
+      Lightnings : RenderLightning List
       LightProbes : Dictionary<uint64, struct (bool * Vector3 * Color * single * Box3)>
       LightMaps : SortableLightMap List
       LightMapRenders : uint64 HashSet
@@ -1237,6 +1470,8 @@ type [<ReferenceEquality>] private RenderTasks =
       DeferredStaticPreBatches : Dictionary<string, Dictionary<Guid, struct (PhysicallyBasedSurface * StaticModelSurfacePreBatchItem array)>>
       DeferredStaticClipped : Dictionary<string, Dictionary<PhysicallyBasedSurface, struct (Matrix4x4 * bool * Presence * Box2 * MaterialProperties) List>>
       DeferredStaticClippedPreBatches : Dictionary<string, Dictionary<Guid, struct (PhysicallyBasedSurface * StaticModelSurfacePreBatchItem array)>>
+      DeferredFoliage : Dictionary<string, Dictionary<Guid, struct (PhysicallyBasedSurface * MaterialProperties voption * StaticModelSurfacePreBatchItem array)>>
+      DeferredFoliageClipped : Dictionary<string, Dictionary<Guid, struct (PhysicallyBasedSurface * MaterialProperties voption * StaticModelSurfacePreBatchItem array)>>
       DeferredAnimated : Dictionary<string, Dictionary<AnimatedModelSurfaceKey, struct (Matrix4x4 * bool * Presence * Box2 * MaterialProperties) List>>
       DeferredTerrains : Dictionary<string, struct (TerrainDescriptor * TerrainPatchDescriptor * PhysicallyBasedGeometry) List>
       Forward : struct (single * single * Matrix4x4 * bool * Presence * Box2 * MaterialProperties * Matrix4x4 array voption * PhysicallyBasedSurface) List
@@ -1248,6 +1483,10 @@ type [<ReferenceEquality>] private RenderTasks =
 
     static member make () =
         { SkyBoxes = List ()
+          Atmospheres = List ()
+          Precipitations = List ()
+          SurfaceWeathers = List ()
+          Lightnings = List ()
           LightProbes = Dictionary HashIdentity.Structural
           LightMapRenders = HashSet HashIdentity.Structural
           LightMaps = List ()
@@ -1256,6 +1495,8 @@ type [<ReferenceEquality>] private RenderTasks =
           DeferredStaticPreBatches = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, dictPlus HashIdentity.Structural [])]
           DeferredStaticClipped = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, dictPlus PhysicallyBasedSurfaceFns.comparer [])]
           DeferredStaticClippedPreBatches = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, dictPlus HashIdentity.Structural [])]
+          DeferredFoliage = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, dictPlus HashIdentity.Structural [])]
+          DeferredFoliageClipped = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, dictPlus HashIdentity.Structural [])]
           DeferredAnimated = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, dictPlus AnimatedModelSurfaceKey.comparer [])]
           DeferredTerrains = dictPlus StringComparer.Ordinal [(Constants.Render.PipelineNameDefault, List ())]
           Forward = List ()
@@ -1268,6 +1509,10 @@ type [<ReferenceEquality>] private RenderTasks =
     static member clear lightProbesIncluded renderTasks =
 
         renderTasks.SkyBoxes.Clear ()
+        renderTasks.Atmospheres.Clear ()
+        renderTasks.Precipitations.Clear ()
+        renderTasks.SurfaceWeathers.Clear ()
+        renderTasks.Lightnings.Clear ()
         if lightProbesIncluded then renderTasks.LightProbes.Clear ()
         renderTasks.LightMapRenders.Clear ()
         renderTasks.LightMaps.Clear ()
@@ -1285,6 +1530,12 @@ type [<ReferenceEquality>] private RenderTasks =
                 entry.Value.Clear ()
 
         for entry in renderTasks.DeferredStaticClippedPreBatches do
+            entry.Value.Clear ()
+
+        for entry in renderTasks.DeferredFoliage do
+            entry.Value.Clear ()
+
+        for entry in renderTasks.DeferredFoliageClipped do
             entry.Value.Clear ()
 
         for item in renderTasks.DeferredAnimated.Values do
@@ -1413,6 +1664,28 @@ type [<ReferenceEquality>] private RenderTasks =
                     | (false, _) -> false)
                     renderTasks.DeferredStaticClippedPreBatches
 
+            let deferredFoliageCached =
+                renderTasks.DeferredFoliage.Count = renderTasksCached.DeferredFoliage.Count &&
+                Seq.forall (fun (entryOuter : KeyValuePair<_, Dictionary<_, _>>) ->
+                    match renderTasksCached.DeferredFoliage.TryGetValue entryOuter.Key with
+                    | (true, innerCached) ->
+                        let inner = entryOuter.Value
+                        inner.Count = innerCached.Count &&
+                        Seq.forall (fun (preBatch : KeyValuePair<_, _>) -> innerCached.ContainsKey preBatch.Key) inner
+                    | (false, _) -> false)
+                    renderTasks.DeferredFoliage
+
+            let deferredFoliageClippedCached =
+                renderTasks.DeferredFoliageClipped.Count = renderTasksCached.DeferredFoliageClipped.Count &&
+                Seq.forall (fun (entryOuter : KeyValuePair<_, Dictionary<_, _>>) ->
+                    match renderTasksCached.DeferredFoliageClipped.TryGetValue entryOuter.Key with
+                    | (true, innerCached) ->
+                        let inner = entryOuter.Value
+                        inner.Count = innerCached.Count &&
+                        Seq.forall (fun (preBatch : KeyValuePair<_, _>) -> innerCached.ContainsKey preBatch.Key) inner
+                    | (false, _) -> false)
+                    renderTasks.DeferredFoliageClipped
+
             let deferredAnimatedCached =
                 renderTasks.DeferredAnimated.Count = renderTasksCached.DeferredAnimated.Count &&
                 let mutable changed = false
@@ -1467,6 +1740,8 @@ type [<ReferenceEquality>] private RenderTasks =
             deferredStaticPreBatchesCached &&
             deferredStaticClippedCached &&
             deferredStaticClippedPreBatchesCached &&
+            deferredFoliageCached &&
+            deferredFoliageClippedCached &&
             deferredAnimatedCached &&
             deferredTerrainsCached &&
             forwardCached
@@ -1531,6 +1806,21 @@ type [<ReferenceEquality>] VulkanRenderer3d =
           mutable RenderPassIndex : int
           GeometryInstanced : PhysicallyBasedGeometry HashSet
           mutable SkyBoxPipeline : SkyBoxPipeline
+          mutable AtmosphereTransmittancePipeline : AtmosphereLookupPipeline
+          mutable AtmosphereMultiScatteringPipeline : AtmosphereLookupPipeline
+          mutable AtmosphereCloudsPipeline : AtmosphereCloudsPipeline
+          mutable PrecipitationPipeline : PrecipitationPipeline
+          mutable SurfaceWeatherPipeline : SurfaceWeatherPipeline
+          mutable LightningPipeline : LightningPipeline
+          SurfaceWeatherAttachments : SurfaceWeatherAttachments
+          ObstructionColorTexture : Texture
+          ObstructionDepthTexture : Texture
+          mutable ObstructionOpt : struct (Matrix4x4 * single) voption // flipped matrix and depth span
+          mutable AtmosphereCloudShadowPipeline : AtmosphereCloudShadowPipeline
+          mutable AtmosphereCloudShadowOpt : struct (Vector2 * single * single) voption // center, span, ground height
+          AtmosphereLookups : AtmosphereLookups
+          NoiseSampler : Sampler // tiles the cloud and fog 3d noise textures
+          FogNoiseTexture : Texture
           mutable IrradiancePipeline : IrradiancePipeline
           mutable EnvironmentFilterPipeline : EnvironmentFilterPipeline
           mutable PhysicallyBasedPipelines : PhysicallyBasedPipelines
@@ -1554,6 +1844,8 @@ type [<ReferenceEquality>] VulkanRenderer3d =
           PhysicallyBasedMaterial : PhysicallyBasedMaterial
           mutable PhysicallyBasedAttachments : PhysicallyBasedAttachments3d
           LightMaps : Dictionary<uint64, LightMap>
+          mutable AtmosphereLightMapOpt : LightMap option // lights where no light probe applies
+          mutable AtmosphereLightMapRequested : bool
           mutable LightingConfig : Lighting3dConfig
           mutable LightShadowConfigChanged : bool
           mutable RendererConfig : Renderer3dConfig
@@ -1967,7 +2259,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
         let (blends, cullModes) =
             match descriptor.Pipeline3dType with
-            | DeferredStaticPipeline | DeferredStaticClippedPipeline | DeferredAnimatedPipeline ->
+            | DeferredStaticPipeline | DeferredStaticClippedPipeline | DeferredAnimatedPipeline | FoliagePipeline | FoliageClippedPipeline ->
                 ([|VulkanUnblended|], [|CullNone; CullBack; CullFront|])
             | ForwardStaticPipeline | ForwardAnimatedPipeline ->
                 ([|VulkanUnblended; VulkanTransparent; VulkanAdditive; VulkanSummation; VulkanOverwrite|], [|CullNone; CullBack; CullFront|])
@@ -1976,7 +2268,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
         let (colorAttachmentFormats, depthAttachmentFormat) =
             match descriptor.Pipeline3dType with
-            | DeferredStaticPipeline | DeferredStaticClippedPipeline | DeferredAnimatedPipeline | TerrainPipeline ->
+            | DeferredStaticPipeline | DeferredStaticClippedPipeline | DeferredAnimatedPipeline | FoliagePipeline | FoliageClippedPipeline | TerrainPipeline ->
                 let deferredColorAttachmentFormats =
                     [|depth.ImageFormat; albedo.ImageFormat; material.ImageFormat; normalPlus.ImageFormat; subdermalPlus.ImageFormat; scatterPlus.ImageFormat; clearCoatPlus.ImageFormat; userDefinedBuffer.ImageFormat|]
                 (deferredColorAttachmentFormats, depthBuffer.ImageFormat)
@@ -1986,7 +2278,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
         let (lightMapsMax, lightsMax, vertexBindings) =
             match descriptor.Pipeline3dType with
-            | DeferredStaticPipeline | DeferredStaticClippedPipeline | ForwardStaticPipeline ->
+            | DeferredStaticPipeline | DeferredStaticClippedPipeline | FoliagePipeline | FoliageClippedPipeline | ForwardStaticPipeline ->
                 (Constants.Render.LightMapsMaxDeferred, Constants.Render.LightsMaxDeferred, PhysicallyBased.StaticVertices)
             | DeferredAnimatedPipeline | ForwardAnimatedPipeline ->
                 (Constants.Render.LightMapsMaxForward, Constants.Render.LightsMaxForward, PhysicallyBased.AnimatedVertices)
@@ -2014,6 +2306,24 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             pipelines[descriptor.PipelineName] <- pipeline
         | DeferredAnimatedPipeline ->
             let pipelines = renderer.PhysicallyBasedPipelines.UserDefinedDeferredAnimatedPipelines
+            let pipeline = PhysicallyBased.createPhysicallyBasedPipeline lightMapsMax lightsMax descriptor.ShaderPath blends cullModes vertexBindings colorAttachmentFormats depthAttachmentFormat renderer.VulkanContext
+            match pipelines.TryGetValue descriptor.PipelineName with
+            | (true, pipeline) ->                
+                ConcurrentCommandQueue.waitIdle renderer.VulkanContext.RenderQueue // pipeline may still be in use by previous frame
+                PhysicallyBased.destroyPhysicallyBasedPipeline pipeline renderer.VulkanContext
+            | (false, _) -> ()
+            pipelines[descriptor.PipelineName] <- pipeline
+        | FoliagePipeline ->
+            let pipelines = renderer.PhysicallyBasedPipelines.UserDefinedFoliagePipelines
+            let pipeline = PhysicallyBased.createPhysicallyBasedPipeline lightMapsMax lightsMax descriptor.ShaderPath blends cullModes vertexBindings colorAttachmentFormats depthAttachmentFormat renderer.VulkanContext
+            match pipelines.TryGetValue descriptor.PipelineName with
+            | (true, pipeline) ->                
+                ConcurrentCommandQueue.waitIdle renderer.VulkanContext.RenderQueue // pipeline may still be in use by previous frame
+                PhysicallyBased.destroyPhysicallyBasedPipeline pipeline renderer.VulkanContext
+            | (false, _) -> ()
+            pipelines[descriptor.PipelineName] <- pipeline
+        | FoliageClippedPipeline ->
+            let pipelines = renderer.PhysicallyBasedPipelines.UserDefinedFoliageClippedPipelines
             let pipeline = PhysicallyBased.createPhysicallyBasedPipeline lightMapsMax lightsMax descriptor.ShaderPath blends cullModes vertexBindings colorAttachmentFormats depthAttachmentFormat renderer.VulkanContext
             match pipelines.TryGetValue descriptor.PipelineName with
             | (true, pipeline) ->                
@@ -2085,9 +2395,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                       SubdermalTexture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.SubdermalImage renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.SubdermalTexture
                       FinenessTexture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.FinenessImage renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.FinenessTexture
                       ScatterTexture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.ScatterImage renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.ScatterTexture
-                      ClearCoatTexture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.ClearCoatImage renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.ClearCoatTexture
-                      ClearCoatRoughnessTexture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.ClearCoatRoughnessImage renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.ClearCoatRoughnessTexture
-                      ClearCoatNormalTexture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.ClearCoatNormalImage renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.ClearCoatNormalTexture
+                      SharedImage0Texture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.SharedImage0 renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.SharedImage0Texture
+                      SharedImage1Texture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.SharedImage1 renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.SharedImage1Texture
+                      SharedImage2Texture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.SharedImage2 renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.SharedImage2Texture
                       UserDefinedImage0Texture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.UserDefinedImage0 renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.UserDefinedImage0Texture
                       UserDefinedImage1Texture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.UserDefinedImage1 renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.UserDefinedImage1Texture
                       UserDefinedImage2Texture = match VulkanRenderer3d.tryGetRenderAsset surfaceDescriptor.UserDefinedImage2 renderer with ValueSome (TextureAsset texture) -> texture | _ -> renderer.PhysicallyBasedMaterial.UserDefinedImage2Texture
@@ -2115,8 +2425,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                       SubsurfaceCutoff = surfaceDescriptor.MaterialProperties.SubsurfaceCutoff
                       SubsurfaceCutoffMargin = surfaceDescriptor.MaterialProperties.SubsurfaceCutoffMargin
                       RefractiveIndex = surfaceDescriptor.MaterialProperties.RefractiveIndex
-                      ClearCoat = surfaceDescriptor.MaterialProperties.ClearCoat
-                      ClearCoatRoughness = surfaceDescriptor.MaterialProperties.ClearCoatRoughness
+                      SharedSetting0 = surfaceDescriptor.MaterialProperties.SharedSetting0
+                      SharedSetting1 = surfaceDescriptor.MaterialProperties.SharedSetting1
+                      SharedSetting2 = surfaceDescriptor.MaterialProperties.SharedSetting2
+                      SharedSetting3 = surfaceDescriptor.MaterialProperties.SharedSetting3
+                      SharedSetting4 = surfaceDescriptor.MaterialProperties.SharedSetting4
+                      SharedSetting5 = surfaceDescriptor.MaterialProperties.SharedSetting5
+                      SharedSetting6 = surfaceDescriptor.MaterialProperties.SharedSetting6
+                      SharedSetting7 = surfaceDescriptor.MaterialProperties.SharedSetting7
                       UserDefinedSetting0 = surfaceDescriptor.MaterialProperties.UserDefinedSetting0
                       UserDefinedSetting1 = surfaceDescriptor.MaterialProperties.UserDefinedSetting1
                       UserDefinedSetting2 = surfaceDescriptor.MaterialProperties.UserDefinedSetting2
@@ -2246,8 +2562,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             renderTasks
 
     static member private getLastSkyBoxOpt renderPass renderer =
+        // NOTE: the sky is global, so a pass without a sky box of its own, such as a light map's that renders only
+        // static entities, takes the normal pass's.
         let renderTasks = VulkanRenderer3d.getRenderTasks renderPass renderer
-        match Seq.tryLast renderTasks.SkyBoxes with
+        let skyBoxOpt =
+            match Seq.tryLast renderTasks.SkyBoxes with
+            | Some _ as skyBoxOpt -> skyBoxOpt
+            | None -> Seq.tryLast (VulkanRenderer3d.getRenderTasks NormalPass renderer).SkyBoxes
+        match skyBoxOpt with
         | Some (lightAmbientColor, lightAmbientBrightness, cubeMapColor, cubeMapBrightness, cubeMapAsset) when renderer.RendererConfig.SkyBoxEnabled ->
             match VulkanRenderer3d.tryGetRenderAsset cubeMapAsset renderer with
             | ValueSome asset ->
@@ -2262,6 +2584,69 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 Log.info "Could not utilize sky box due to non-existent cube map asset."
                 (lightAmbientColor, lightAmbientBrightness, None)
         | Some _ | None -> (Color.White, 1.0f, None)
+
+    static member private getLastAtmosphereOpt renderPass renderer =
+        // NOTE: the sky is global, so a pass without an atmosphere of its own, such as a light map's that renders only
+        // static entities, takes the normal pass's.
+        if renderer.RendererConfig.SkyBoxEnabled then
+            let renderTasks = VulkanRenderer3d.getRenderTasks renderPass renderer
+            match Seq.tryLast renderTasks.Atmospheres with
+            | Some _ as atmosphereOpt -> atmosphereOpt
+            | None -> Seq.tryLast (VulkanRenderer3d.getRenderTasks NormalPass renderer).Atmospheres
+        else None
+
+    static member private makeAtmosphereStruct (atmosphere : RenderAtmosphere) (lightningOpt : RenderLightning option) (fogColor : Color) (fogParams : Vector4) (fogHeight : Vector4) =
+        let (lightningPosition, lightningBrightness, lightningColor) =
+            match lightningOpt with
+            | Some lightning ->
+                // place the strike's top in the atmosphere's kilometers, its height as an altitude above the planet
+                let top = lightning.LightningTop
+                let altitude = atmosphere.AtmosphereProperties.GroundAltitude + top.Y - atmosphere.GroundHeight
+                ((v3 top.X altitude top.Z) * 0.001f, lightning.LightningBrightness, lightning.LightningColor.V3)
+            | None -> (v3Zero, 0.0f, v3Zero)
+        let properties = atmosphere.AtmosphereProperties
+        AtmosphereStruct
+            (starRotation = atmosphere.StarRotation,
+             sunDirection = atmosphere.SunDirection,
+             sunBrightness = atmosphere.SunBrightness,
+             sunColor = atmosphere.SunColor.V3,
+             sunAngularRadius = atmosphere.SunAngularRadius,
+             moonDirection = atmosphere.MoonDirection,
+             moonBrightness = atmosphere.MoonBrightness,
+             moonAngularRadius = atmosphere.MoonAngularRadius,
+             starBrightness = properties.StarBrightness,
+             skyBrightness = properties.SkyBrightness,
+             aerialPerspectiveScalar = properties.AerialPerspectiveScalar,
+             rayleighScattering = properties.RayleighScatteringPerKm,
+             rayleighScaleHeight = properties.RayleighScaleHeight * 0.001f,
+             ozoneAbsorption = properties.OzoneAbsorptionPerKm,
+             ozoneCenterAltitude = properties.OzoneCenterAltitude * 0.001f,
+             ozoneWidth = properties.OzoneWidth * 0.001f,
+             mieScattering = properties.MieScatteringPerKm,
+             mieAbsorption = properties.MieAbsorptionPerKm,
+             mieScaleHeight = properties.MieScaleHeight * 0.001f,
+             mieAsymmetry = properties.MieAsymmetry,
+             planetRadius = properties.PlanetRadius * 0.001f,
+             atmosphereRadius = (properties.PlanetRadius + properties.AtmosphereHeight) * 0.001f,
+             groundAltitude = properties.GroundAltitude * 0.001f,
+             groundAlbedo = properties.GroundAlbedo.V3,
+             groundHeight = atmosphere.GroundHeight,
+             cloudOffset = atmosphere.CloudOffset * 0.001f, // to kilometers
+             cloudCoverage = atmosphere.CloudCoverage,
+             cloudBottom = properties.CloudAltitudeBottom * 0.001f,
+             cloudTop = max properties.CloudAltitudeTop (properties.CloudAltitudeBottom + 10.0f) * 0.001f,
+             cloudDensity = properties.CloudDensity * 1000.0f,
+             cloudScale = max properties.CloudScale 10.0f * 0.001f,
+             cloudAmbientScalar = properties.CloudAmbientScalar,
+             cloudsEnabled = (if properties.CloudsEnabled then 1 else 0),
+             cloudDiffusionScalar = properties.CloudDiffusionScalar,
+             cloudGroundBounceScalar = properties.CloudGroundBounceScalar,
+             lightningPosition = lightningPosition,
+             lightningBrightness = lightningBrightness,
+             lightningColor = lightningColor,
+             fogColor = Vector4 (fogColor.R, fogColor.G, fogColor.B, fogColor.A),
+             fogParams = fogParams,
+             fogHeight = fogHeight)
         
     static member private tryComputeTerrainPatches (geometryDescriptor : TerrainGeometryDescriptor) (heightMapMetadata : HeightMapMetadata) =
 
@@ -2505,18 +2890,18 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             match VulkanRenderer3d.tryGetRenderAsset material.ScatterImage renderer with
             | ValueSome (TextureAsset texture) -> texture
             | _ -> renderer.PhysicallyBasedMaterial.ScatterTexture
-        let clearCoatTexture =
-            match VulkanRenderer3d.tryGetRenderAsset material.ClearCoatImage renderer with
+        let sharedImage0Texture =
+            match VulkanRenderer3d.tryGetRenderAsset material.SharedImage0 renderer with
             | ValueSome (TextureAsset texture) -> texture
-            | _ -> renderer.PhysicallyBasedMaterial.ClearCoatTexture
-        let clearCoatRoughnessTexture =
-            match VulkanRenderer3d.tryGetRenderAsset material.ClearCoatRoughnessImage renderer with
+            | _ -> renderer.PhysicallyBasedMaterial.SharedImage0Texture
+        let sharedImage1Texture =
+            match VulkanRenderer3d.tryGetRenderAsset material.SharedImage1 renderer with
             | ValueSome (TextureAsset texture) -> texture
-            | _ -> renderer.PhysicallyBasedMaterial.ClearCoatRoughnessTexture
-        let clearCoatNormalTexture =
-            match VulkanRenderer3d.tryGetRenderAsset material.ClearCoatNormalImage renderer with
+            | _ -> renderer.PhysicallyBasedMaterial.SharedImage1Texture
+        let sharedImage2Texture =
+            match VulkanRenderer3d.tryGetRenderAsset material.SharedImage2 renderer with
             | ValueSome (TextureAsset texture) -> texture
-            | _ -> renderer.PhysicallyBasedMaterial.ClearCoatNormalTexture
+            | _ -> renderer.PhysicallyBasedMaterial.SharedImage2Texture
         let userDefinedImage0Texture =
             match VulkanRenderer3d.tryGetRenderAsset material.UserDefinedImage0 renderer with
             | ValueSome (TextureAsset texture) -> texture
@@ -2539,9 +2924,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               SubdermalTexture = subdermalTexture
               FinenessTexture = finenessTexture
               ScatterTexture = scatterTexture
-              ClearCoatTexture = clearCoatTexture
-              ClearCoatRoughnessTexture = clearCoatRoughnessTexture
-              ClearCoatNormalTexture = clearCoatNormalTexture
+              SharedImage0Texture = sharedImage0Texture
+              SharedImage1Texture = sharedImage1Texture
+              SharedImage2Texture = sharedImage2Texture
               UserDefinedImage0Texture = userDefinedImage0Texture
               UserDefinedImage1Texture = userDefinedImage1Texture
               UserDefinedImage2Texture = userDefinedImage2Texture
@@ -2567,8 +2952,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               SubsurfaceCutoff = properties.SubsurfaceCutoff
               SubsurfaceCutoffMargin = properties.SubsurfaceCutoffMargin
               RefractiveIndex = properties.RefractiveIndex
-              ClearCoat = properties.ClearCoat
-              ClearCoatRoughness = properties.ClearCoatRoughness
+              SharedSetting0 = properties.SharedSetting0
+              SharedSetting1 = properties.SharedSetting1
+              SharedSetting2 = properties.SharedSetting2
+              SharedSetting3 = properties.SharedSetting3
+              SharedSetting4 = properties.SharedSetting4
+              SharedSetting5 = properties.SharedSetting5
+              SharedSetting6 = properties.SharedSetting6
+              SharedSetting7 = properties.SharedSetting7
               UserDefinedSetting0 = properties.UserDefinedSetting0
               UserDefinedSetting1 = properties.UserDefinedSetting1
               UserDefinedSetting2 = properties.UserDefinedSetting2
@@ -2643,27 +3034,27 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 | ValueSome (TextureAsset texture) -> texture
                 | _ -> surfaceMaterial.ScatterTexture
             | ValueNone -> surfaceMaterial.ScatterTexture
-        let clearCoatTexture =
-            match material.ClearCoatImageOpt with
+        let sharedImage0Texture =
+            match material.SharedImage0Opt with
             | ValueSome image ->
                 match VulkanRenderer3d.tryGetRenderAsset image renderer with
                 | ValueSome (TextureAsset texture) -> texture
-                | _ -> surfaceMaterial.ClearCoatTexture
-            | ValueNone -> surfaceMaterial.ClearCoatTexture
-        let clearCoatRoughnessTexture =
-            match material.ClearCoatRoughnessImageOpt with
+                | _ -> surfaceMaterial.SharedImage0Texture
+            | ValueNone -> surfaceMaterial.SharedImage0Texture
+        let sharedImage1Texture =
+            match material.SharedImage1Opt with
             | ValueSome image ->
                 match VulkanRenderer3d.tryGetRenderAsset image renderer with
                 | ValueSome (TextureAsset texture) -> texture
-                | _ -> surfaceMaterial.ClearCoatRoughnessTexture
-            | ValueNone -> surfaceMaterial.ClearCoatRoughnessTexture
-        let clearCoatNormalTexture =
-            match material.ClearCoatNormalImageOpt with
+                | _ -> surfaceMaterial.SharedImage1Texture
+            | ValueNone -> surfaceMaterial.SharedImage1Texture
+        let sharedImage2Texture =
+            match material.SharedImage2Opt with
             | ValueSome image ->
                 match VulkanRenderer3d.tryGetRenderAsset image renderer with
                 | ValueSome (TextureAsset texture) -> texture
-                | _ -> surfaceMaterial.ClearCoatNormalTexture
-            | ValueNone -> surfaceMaterial.ClearCoatNormalTexture
+                | _ -> surfaceMaterial.SharedImage2Texture
+            | ValueNone -> surfaceMaterial.SharedImage2Texture
         let userDefinedImage0Texture =
             match material.UserDefinedImage0Opt with
             | ValueSome image ->
@@ -2711,9 +3102,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               SubdermalTexture = subdermalTexture
               FinenessTexture = finenessTexture
               ScatterTexture = scatterTexture
-              ClearCoatTexture = clearCoatTexture
-              ClearCoatRoughnessTexture = clearCoatRoughnessTexture
-              ClearCoatNormalTexture = clearCoatNormalTexture
+              SharedImage0Texture = sharedImage0Texture
+              SharedImage1Texture = sharedImage1Texture
+              SharedImage2Texture = sharedImage2Texture
               UserDefinedImage0Texture = userDefinedImage0Texture
               UserDefinedImage1Texture = userDefinedImage1Texture
               UserDefinedImage2Texture = userDefinedImage2Texture
@@ -2728,6 +3119,13 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
     static member private handleReloadShaders renderer =
         Pipeline.reloadShaders renderer.SkyBoxPipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.AtmosphereTransmittancePipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.AtmosphereMultiScatteringPipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.AtmosphereCloudsPipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.PrecipitationPipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.SurfaceWeatherPipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.LightningPipeline.Pipeline renderer.VulkanContext
+        Pipeline.reloadShaders renderer.AtmosphereCloudShadowPipeline.Pipeline renderer.VulkanContext
         Pipeline.reloadShaders renderer.IrradiancePipeline.Pipeline renderer.VulkanContext
         Pipeline.reloadShaders renderer.EnvironmentFilterPipeline.Pipeline renderer.VulkanContext
         PhysicallyBased.reloadPhysicallyBasedShaders renderer.PhysicallyBasedPipelines renderer.VulkanContext
@@ -3091,12 +3489,43 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                                         let shadowFrustumInteriorOpt = if LightType.shouldShadowInterior shadowLightType then ValueSome shadowFrustum else ValueNone
                                         Presence.intersects3d shadowFrustumInteriorOpt shadowFrustum shadowFrustum false item.Presence item.Bounds
                                     else false
+                                | ObstructionPass (_, _, obstructionFrustum) -> item.CastShadow && item.ShadowObstructs && Presence.intersects3d ValueNone obstructionFrustum obstructionFrustum false item.Presence item.Bounds
                                 | ReflectionPass (_, reflFrustum) -> Presence.intersects3d ValueNone reflFrustum reflFrustum false item.Presence item.Bounds
                                 | NormalPass -> Presence.intersects3d (ValueSome frustumInterior) frustumExterior frustumImposter false item.Presence item.Bounds
                             if unculled then
                                 renderTasks.Forward.Add struct (subsort, sort, item.ModelMatrix, item.CastShadow, item.Presence, item.Inset, item.MaterialProperties, ValueNone, surface)
             | _ -> ()
         | ValueNone -> ()
+
+    static member private categorizeFoliagePreBatch
+        (preBatch : FoliagePreBatch,
+         renderTasks : RenderTasks,
+         renderer) =
+        match VulkanRenderer3d.tryGetRenderAsset preBatch.StaticModel renderer with
+        | ValueSome renderAsset ->
+            match renderAsset with
+            | StaticModelAsset (_, modelAsset) ->
+                if preBatch.SurfaceIndex > -1 && preBatch.SurfaceIndex < modelAsset.Surfaces.Length then
+                    let surface = modelAsset.Surfaces[preBatch.SurfaceIndex]
+                    let surface = // OPTIMIZATION: apply surface material only if effective.
+                        if preBatch.Material <> Material.empty then
+                            let surfaceMaterial = VulkanRenderer3d.applySurfaceMaterial preBatch.Material surface.SurfaceMaterial renderer
+                            { surface with HashCode = surface.HashCode ^^^ hash surfaceMaterial; SurfaceMaterial = surfaceMaterial }
+                        else surface
+                    let foliage = if surface.SurfaceMaterial.Clipped then renderTasks.DeferredFoliageClipped else renderTasks.DeferredFoliage
+                    let item =
+                        match foliage.TryGetValue surface.SurfaceMaterial.PipelineName with
+                        | (true, item) -> item
+                        | (false, _) ->
+                            let item = dictPlus HashIdentity.Structural []
+                            foliage.Add (surface.SurfaceMaterial.PipelineName, item)
+                            item
+                    if item.ContainsKey preBatch.PreBatchId then
+                        Log.warnOnce "Multiple foliage pre-batches with the same PreBatchId may indicate undesired usage. Only the last submitted will be rendered."
+                    item[preBatch.PreBatchId] <- struct (surface, preBatch.MaterialPropertiesOverride, preBatch.PreBatchItems)
+                else Log.infoOnce ("Foliage surface index '" + string preBatch.SurfaceIndex + "' out of range for '" + scstring preBatch.StaticModel + "'.")
+            | _ -> Log.infoOnce ("Cannot render foliage with a non-static model asset for '" + scstring preBatch.StaticModel + "'.")
+        | ValueNone -> Log.infoOnce ("Cannot render foliage due to unloadable asset(s) for '" + scstring preBatch.StaticModel + "'.")
 
     static member private categorizeStaticModel
         (frustumInterior : Frustum,
@@ -3171,6 +3600,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                         | ShadowPass (_, _, shadowLightType, _, _, shadowFrustum) ->
                             let shadowFrustumInteriorOpt = if LightType.shouldShadowInterior shadowLightType then ValueSome shadowFrustum else ValueNone
                             Presence.intersects3d shadowFrustumInteriorOpt shadowFrustum shadowFrustum false presence surfaceBounds
+                        | ObstructionPass (_, _, obstructionFrustum) -> Presence.intersects3d ValueNone obstructionFrustum obstructionFrustum false presence surfaceBounds
                         | ReflectionPass (_, reflFrustum) -> Presence.intersects3d ValueNone reflFrustum reflFrustum false presence surfaceBounds
                         | NormalPass -> Presence.intersects3d (ValueSome frustumInterior) frustumExterior frustumImposter false presence surfaceBounds
                     if unculled then
@@ -3578,6 +4008,18 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             | RenderSkyBox rsb ->
                 let renderTasks = VulkanRenderer3d.getRenderTasks rsb.RenderPass renderer
                 renderTasks.SkyBoxes.Add (rsb.AmbientColor, rsb.AmbientBrightness, rsb.CubeMapColor, rsb.CubeMapBrightness, rsb.CubeMap)
+            | RenderAtmosphere ra ->
+                let renderTasks = VulkanRenderer3d.getRenderTasks ra.RenderPass renderer
+                renderTasks.Atmospheres.Add ra
+            | RenderPrecipitation rp ->
+                let renderTasks = VulkanRenderer3d.getRenderTasks rp.RenderPass renderer
+                renderTasks.Precipitations.Add rp
+            | RenderSurfaceWeather rsw ->
+                let renderTasks = VulkanRenderer3d.getRenderTasks rsw.RenderPass renderer
+                renderTasks.SurfaceWeathers.Add rsw
+            | RenderLightning rl ->
+                let renderTasks = VulkanRenderer3d.getRenderTasks rl.RenderPass renderer
+                renderTasks.Lightnings.Add rl
             | RenderLightProbe rlp ->
                 let renderTasks = VulkanRenderer3d.getRenderTasks rlp.RenderPass renderer
                 if renderTasks.LightProbes.ContainsKey rlp.LightProbeId then
@@ -3585,8 +4027,12 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                     renderTasks.LightProbes.Remove rlp.LightProbeId |> ignore<bool>
                 renderTasks.LightProbes.Add (rlp.LightProbeId, struct (rlp.Enabled, rlp.Origin, rlp.AmbientColor, rlp.AmbientBrightness, rlp.Bounds))
             | RenderLightMap rlm ->
-                let renderTasks = VulkanRenderer3d.getRenderTasks rlm.RenderPass renderer
-                renderTasks.LightMapRenders.Add rlm.LightProbeId |> ignore<bool>
+                match rlm with
+                | RenderSkyBoxLightMap rsblm ->
+                    let renderTasks = VulkanRenderer3d.getRenderTasks rsblm.RenderPass renderer
+                    renderTasks.LightMapRenders.Add rsblm.LightProbeId |> ignore<bool>
+                | RenderAtmosphereLightMap ->
+                    renderer.AtmosphereLightMapRequested <- true
             | RenderLight3d rl ->
                 let direction = rl.Rotation.Down
                 let renderTasks = VulkanRenderer3d.getRenderTasks rl.RenderPass renderer
@@ -3652,6 +4098,10 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 let renderTasks = VulkanRenderer3d.getRenderTasks renderPass renderer
                 for preBatch in rsmsbs.StaticModelSurfacePreBatches do
                     VulkanRenderer3d.categorizeStaticModelSurfacePreBatch (preBatch.PreBatchId, preBatch.PreBatchItems, preBatch.Material, preBatch.StaticModel, preBatch.SurfaceIndex, preBatch.RenderType, frustumInterior, frustumExterior, frustumImposter, renderPass, renderTasks, renderer)
+            | RenderFoliage rf ->
+                let renderTasks = VulkanRenderer3d.getRenderTasks rf.RenderPass renderer
+                for preBatch in rf.FoliagePreBatches do
+                    VulkanRenderer3d.categorizeFoliagePreBatch (preBatch, renderTasks, renderer)
             | RenderStaticModel rsm ->
                 let insetOpt = Option.toValueOption rsm.InsetOpt
                 let renderTasks = VulkanRenderer3d.getRenderTasks rsm.RenderPass renderer
@@ -3700,7 +4150,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                     // NOTE: World sends a light's shadow passes in priority order, each preceded by its empty pass, so
                     // recording light ids here captures World's shadow light priority.
                     if renderer.ShadowLightIdSet.Add lightId then renderer.ShadowLightIdList.Add lightId
-                | LightMapPass (_, _) | ReflectionPass (_, _) | NormalPass -> ()
+                | LightMapPass (_, _) | ObstructionPass (_, _, _) | ReflectionPass (_, _) | NormalPass -> ()
             | ConfigureLighting3d l3c ->
                 // NOTE: only the lighting config fields that affect shadow map contents invalidate cached shadows.
                 if  renderer.LightingConfig.LightShadowExponent <> l3c.LightShadowExponent ||
@@ -3746,7 +4196,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         renderer.GeometryInstanced.Add surface.PhysicallyBasedGeometry |> ignore<bool>
 
     static member private renderPhysicallyBasedShadowSurfacePreBatch
-        shadowLightType shadowFrustum bones (parameters : StaticModelSurfacePreBatchItem array) (surface : PhysicallyBasedSurface)
+        obstruction shadowLightType shadowFrustum bones (parameters : StaticModelSurfacePreBatchItem array) (surface : PhysicallyBasedSurface)
         uniformsDescriptorSet pipeline renderer =
 
         // ensure we have a large enough instance fields array
@@ -3760,7 +4210,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         for j in 0 .. dec parameters.Length do
             let item = &parameters[j]
             let unculled =
-                item.CastShadow &&
+                item.CastShadow && (not obstruction || item.ShadowObstructs) &&
                 let shadowFrustumInteriorOpt = if LightType.shouldShadowInterior shadowLightType then ValueSome shadowFrustum else ValueNone
                 Presence.intersects3d shadowFrustumInteriorOpt shadowFrustum shadowFrustum false item.Presence item.Bounds
             if unculled then
@@ -3812,8 +4262,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             let ignoreLightMaps = match properties.IgnoreLightMapsOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.IgnoreLightMaps
             let finenessOffset = match properties.FinenessOffsetOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.FinenessOffset
             let scatterType = match properties.ScatterTypeOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ScatterType
-            let clearCoat = match properties.ClearCoatOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ClearCoat
-            let clearCoatRoughness = match properties.ClearCoatRoughnessOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ClearCoatRoughness
+            let sharedSetting0 = match properties.SharedSetting0Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting0
+            let sharedSetting1 = match properties.SharedSetting1Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting1
+            let sharedSetting2 = match properties.SharedSetting2Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting2
+            let sharedSetting3 = match properties.SharedSetting3Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting3
+            let sharedSetting4 = match properties.SharedSetting4Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting4
+            let sharedSetting5 = match properties.SharedSetting5Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting5
+            let sharedSetting6 = match properties.SharedSetting6Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting6
+            let sharedSetting7 = match properties.SharedSetting7Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting7
             let userDefinedSetting0 = match properties.UserDefinedSetting0Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting0
             let userDefinedSetting1 = match properties.UserDefinedSetting1Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting1
             let userDefinedSetting2 = match properties.UserDefinedSetting2Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting2
@@ -3838,14 +4294,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 33] <- scatterType.Enumerate
             renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 34] <- 0.0f // free
             renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 35] <- 0.0f // free
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 36] <- clearCoat
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 37] <- clearCoatRoughness
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 38] <- 0.0f // reserved
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 39] <- 0.0f // reserved
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 40] <- 0.0f // reserved
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 41] <- 0.0f // reserved
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 42] <- 0.0f // reserved
-            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 43] <- 0.0f // reserved
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 36] <- sharedSetting0
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 37] <- sharedSetting1
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 38] <- sharedSetting2
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 39] <- sharedSetting3
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 40] <- sharedSetting4
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 41] <- sharedSetting5
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 42] <- sharedSetting6
+            renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 43] <- sharedSetting7
             renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 44] <- userDefinedSetting0
             renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 45] <- userDefinedSetting1
             renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 46] <- userDefinedSetting2
@@ -3864,7 +4320,8 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         renderer.GeometryInstanced.Add surface.PhysicallyBasedGeometry |> ignore<bool>
 
     static member private renderPhysicallyBasedDeferredSurfacePreBatch
-        frustumInterior frustumExterior frustumImposter renderPass bones (parameters : StaticModelSurfacePreBatchItem array) (surface : PhysicallyBasedSurface)
+        frustumInterior frustumExterior frustumImposter renderPass bones (parameters : StaticModelSurfacePreBatchItem array)
+        (propertiesOverride : MaterialProperties voption) (surface : PhysicallyBasedSurface)
         eyeDescriptorSet samplerDescriptorSet pipeline renderer =
 
         // ensure we have a large enough instance fields array
@@ -3872,6 +4329,32 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         while parameters.Length * Constants.Render.InstanceFieldCount > length do length <- length * 2
         if renderer.InstanceFields.Length < length then
             renderer.InstanceFields <- Array.zeroCreate<single> length
+
+        // extract override material properties once for the whole pre-batch, leaving each unset when there's no override
+        let albedoOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.AlbedoOpt | ValueNone -> ValueNone
+        let roughnessOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.RoughnessOpt | ValueNone -> ValueNone
+        let metallicOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.MetallicOpt | ValueNone -> ValueNone
+        let ambientOcclusionOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.AmbientOcclusionOpt | ValueNone -> ValueNone
+        let emissionOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.EmissionOpt | ValueNone -> ValueNone
+        let ignoreLightMapsOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.IgnoreLightMapsOpt | ValueNone -> ValueNone
+        let finenessOffsetOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.FinenessOffsetOpt | ValueNone -> ValueNone
+        let scatterTypeOverride = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.ScatterTypeOpt | ValueNone -> ValueNone
+        let sharedSetting0Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting0Opt | ValueNone -> ValueNone
+        let sharedSetting1Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting1Opt | ValueNone -> ValueNone
+        let sharedSetting2Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting2Opt | ValueNone -> ValueNone
+        let sharedSetting3Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting3Opt | ValueNone -> ValueNone
+        let sharedSetting4Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting4Opt | ValueNone -> ValueNone
+        let sharedSetting5Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting5Opt | ValueNone -> ValueNone
+        let sharedSetting6Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting6Opt | ValueNone -> ValueNone
+        let sharedSetting7Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.SharedSetting7Opt | ValueNone -> ValueNone
+        let userDefinedSetting0Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting0Opt | ValueNone -> ValueNone
+        let userDefinedSetting1Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting1Opt | ValueNone -> ValueNone
+        let userDefinedSetting2Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting2Opt | ValueNone -> ValueNone
+        let userDefinedSetting3Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting3Opt | ValueNone -> ValueNone
+        let userDefinedSetting4Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting4Opt | ValueNone -> ValueNone
+        let userDefinedSetting5Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting5Opt | ValueNone -> ValueNone
+        let userDefinedSetting6Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting6Opt | ValueNone -> ValueNone
+        let userDefinedSetting7Override = match propertiesOverride with ValueSome propertiesOverride -> propertiesOverride.UserDefinedSetting7Opt | ValueNone -> ValueNone
 
         // blit parameters to instance fields
         let mutable i = 0
@@ -3883,6 +4366,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 | ShadowPass (_, _, shadowLightType, _, _, shadowFrustum) ->
                     let shadowFrustumInteriorOpt = if LightType.shouldShadowInterior shadowLightType then ValueSome shadowFrustum else ValueNone
                     Presence.intersects3d shadowFrustumInteriorOpt shadowFrustum shadowFrustum false item.Presence item.Bounds
+                | ObstructionPass (_, _, obstructionFrustum) -> Presence.intersects3d ValueNone obstructionFrustum obstructionFrustum false item.Presence item.Bounds
                 | ReflectionPass (_, reflFrustum) -> Presence.intersects3d ValueNone reflFrustum reflFrustum false item.Presence item.Bounds
                 | NormalPass -> Presence.intersects3d (ValueSome frustumInterior) frustumExterior frustumImposter false item.Presence item.Bounds
             if unculled then
@@ -3891,24 +4375,102 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 16 + 1] <- item.Inset.Min.Y
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 16 + 2] <- item.Inset.Min.X + item.Inset.Size.X
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 16 + 3] <- item.Inset.Min.Y + item.Inset.Size.Y
-                let albedo = match item.MaterialProperties.AlbedoOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Albedo
-                let roughness = match item.MaterialProperties.RoughnessOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Roughness
-                let metallic = match item.MaterialProperties.MetallicOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Metallic
-                let ambientOcclusion = match item.MaterialProperties.AmbientOcclusionOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.AmbientOcclusion
-                let emission = match item.MaterialProperties.EmissionOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Emission
-                let ignoreLightMaps = match item.MaterialProperties.IgnoreLightMapsOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.IgnoreLightMaps
-                let finenessOffset = match item.MaterialProperties.FinenessOffsetOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.FinenessOffset
-                let scatterType = match item.MaterialProperties.ScatterTypeOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ScatterType
-                let clearCoat = match item.MaterialProperties.ClearCoatOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ClearCoat
-                let clearCoatRoughness = match item.MaterialProperties.ClearCoatRoughnessOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ClearCoatRoughness
-                let userDefinedSetting0 = match item.MaterialProperties.UserDefinedSetting0Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting0
-                let userDefinedSetting1 = match item.MaterialProperties.UserDefinedSetting1Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting1
-                let userDefinedSetting2 = match item.MaterialProperties.UserDefinedSetting2Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting2
-                let userDefinedSetting3 = match item.MaterialProperties.UserDefinedSetting3Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting3
-                let userDefinedSetting4 = match item.MaterialProperties.UserDefinedSetting4Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting4
-                let userDefinedSetting5 = match item.MaterialProperties.UserDefinedSetting5Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting5
-                let userDefinedSetting6 = match item.MaterialProperties.UserDefinedSetting6Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting6
-                let userDefinedSetting7 = match item.MaterialProperties.UserDefinedSetting7Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting7
+                let albedo =
+                    match albedoOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.AlbedoOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Albedo
+                let roughness =
+                    match roughnessOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.RoughnessOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Roughness
+                let metallic =
+                    match metallicOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.MetallicOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Metallic
+                let ambientOcclusion =
+                    match ambientOcclusionOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.AmbientOcclusionOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.AmbientOcclusion
+                let emission =
+                    match emissionOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.EmissionOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.Emission
+                let ignoreLightMaps =
+                    match ignoreLightMapsOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.IgnoreLightMapsOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.IgnoreLightMaps
+                let finenessOffset =
+                    match finenessOffsetOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.FinenessOffsetOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.FinenessOffset
+                let scatterType =
+                    match scatterTypeOverride with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.ScatterTypeOpt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.ScatterType
+                let sharedSetting0 =
+                    match sharedSetting0Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting0Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting0
+                let sharedSetting1 =
+                    match sharedSetting1Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting1Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting1
+                let sharedSetting2 =
+                    match sharedSetting2Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting2Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting2
+                let sharedSetting3 =
+                    match sharedSetting3Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting3Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting3
+                let sharedSetting4 =
+                    match sharedSetting4Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting4Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting4
+                let sharedSetting5 =
+                    match sharedSetting5Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting5Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting5
+                let sharedSetting6 =
+                    match sharedSetting6Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting6Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting6
+                let sharedSetting7 =
+                    match sharedSetting7Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.SharedSetting7Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.SharedSetting7
+                let userDefinedSetting0 =
+                    match userDefinedSetting0Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting0Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting0
+                let userDefinedSetting1 =
+                    match userDefinedSetting1Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting1Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting1
+                let userDefinedSetting2 =
+                    match userDefinedSetting2Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting2Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting2
+                let userDefinedSetting3 =
+                    match userDefinedSetting3Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting3Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting3
+                let userDefinedSetting4 =
+                    match userDefinedSetting4Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting4Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting4
+                let userDefinedSetting5 =
+                    match userDefinedSetting5Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting5Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting5
+                let userDefinedSetting6 =
+                    match userDefinedSetting6Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting6Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting6
+                let userDefinedSetting7 =
+                    match userDefinedSetting7Override with
+                    | ValueSome value -> value
+                    | ValueNone -> match item.MaterialProperties.UserDefinedSetting7Opt with ValueSome value -> value | ValueNone -> surface.SurfaceMaterialProperties.UserDefinedSetting7
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 20] <- albedo.R
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 20 + 1] <- albedo.G
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 20 + 2] <- albedo.B
@@ -3925,14 +4487,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 33] <- scatterType.Enumerate
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 34] <- 0.0f // free
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 35] <- 0.0f // free
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 36] <- clearCoat
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 37] <- clearCoatRoughness
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 38] <- 0.0f // reserved
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 39] <- 0.0f // reserved
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 40] <- 0.0f // reserved
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 41] <- 0.0f // reserved
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 42] <- 0.0f // reserved
-                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 43] <- 0.0f // reserved
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 36] <- sharedSetting0
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 37] <- sharedSetting1
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 38] <- sharedSetting2
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 39] <- sharedSetting3
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 40] <- sharedSetting4
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 41] <- sharedSetting5
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 42] <- sharedSetting6
+                renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 43] <- sharedSetting7
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 44] <- userDefinedSetting0
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 45] <- userDefinedSetting1
                 renderer.InstanceFields[i * Constants.Render.InstanceFieldCount + 46] <- userDefinedSetting2
@@ -3959,11 +4521,11 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
     static member private beginPhysicallyBasedForwardSurfaces
         eyeCenter view projection lightCutoffMargin lightAmbientColor lightAmbientBrightness lightAmbientBoostCutoff lightAmbientBoostScalar lightShadowSamples lightShadowBias lightShadowSampleScalar lightShadowExponent lightShadowDensity
-        fogEnabled fogType fogStart fogFinish fogDensity fogColor ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
+        fogEnabled fogType fogStart fogFinish fogDensity fogColor fogBaseHeight fogHeightFalloff ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
         depthTexture colorTexture brdfTexture irradianceMap environmentFilterMap materialSamplers colorAttachments depthAttachment resolution renderPass pipeline context =
         PhysicallyBased.beginPhysicallyBasedForwardSurfaces
             eyeCenter view projection lightCutoffMargin lightAmbientColor lightAmbientBrightness lightAmbientBoostCutoff lightAmbientBoostScalar lightShadowSamples lightShadowBias lightShadowSampleScalar lightShadowExponent lightShadowDensity
-            fogEnabled fogType fogStart fogFinish fogDensity fogColor ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
+            fogEnabled fogType fogStart fogFinish fogDensity fogColor fogBaseHeight fogHeightFalloff ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
             depthTexture colorTexture brdfTexture irradianceMap environmentFilterMap materialSamplers colorAttachments depthAttachment resolution renderPass pipeline context
 
     static member private renderPhysicallyBasedForwardSurfaces
@@ -4073,6 +4635,13 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
         // begin pipeline frames
         Pipeline.beginFrame renderer.SkyBoxPipeline.Pipeline
+        Pipeline.beginFrame renderer.AtmosphereTransmittancePipeline.Pipeline
+        Pipeline.beginFrame renderer.AtmosphereMultiScatteringPipeline.Pipeline
+        Pipeline.beginFrame renderer.AtmosphereCloudsPipeline.Pipeline
+        Pipeline.beginFrame renderer.PrecipitationPipeline.Pipeline
+        Pipeline.beginFrame renderer.SurfaceWeatherPipeline.Pipeline
+        Pipeline.beginFrame renderer.LightningPipeline.Pipeline
+        Pipeline.beginFrame renderer.AtmosphereCloudShadowPipeline.Pipeline
         Pipeline.beginFrame renderer.IrradiancePipeline.Pipeline
         Pipeline.beginFrame renderer.EnvironmentFilterPipeline.Pipeline
         PhysicallyBased.beginPhysicallyBasedPipelines renderer.PhysicallyBasedPipelines
@@ -4090,7 +4659,58 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         frustumInterior
         frustumExterior
         frustumImposter
+        (eyeCenter : Vector3)
         renderer =
+
+        // render the atmosphere's light map from the eye when requested, when any light map rerenders, or when an
+        // atmosphere first appears, doing so before light maps render since it lights them where they have no probe
+        let lightMapRendersRequested = renderer.RenderPasses.Pairs |> Seq.exists (fun (_, renderTasks) -> renderTasks.LightMapRenders.Count > 0)
+        match VulkanRenderer3d.getLastAtmosphereOpt NormalPass renderer with
+        | Some _ when renderer.AtmosphereLightMapRequested || lightMapRendersRequested || renderer.AtmosphereLightMapOpt.IsNone ->
+
+            // render the atmosphere alone into a reflection map from the normal pass's atmosphere, with no geometry
+            let atmosphereRenderTasks = RenderTasks.make ()
+            let reflectionMap =
+                LightMap.createReflectionMap
+                    (VulkanRenderer3d.renderGeometry frustumInterior frustumExterior frustumImposter NormalPass atmosphereRenderTasks renderer)
+                    Constants.Render.ReflectionMapResolution
+                    eyeCenter
+                    Color.White
+                    1.0f
+                    (fun () -> renderer.VulkanContext.RenderCommandBuffer)
+                    renderer.VulkanContext
+
+            // convolve it into irradiance and env filter maps
+            let irradianceMap =
+                LightMap.createIrradianceMap
+                    (CubeMapSurface.make reflectionMap renderer.CubeMapGeometry)
+                    renderer.FilteredSampler
+                    renderer.IrradianceMap.ImageFormat
+                    renderer.IrradiancePipeline
+                    (fun () -> renderer.VulkanContext.RenderCommandBuffer)
+                    (fun () -> VulkanContext.advanceRenderCommandBuffer renderer.VulkanContext)
+                    renderer.VulkanContext
+            let environmentFilterMap =
+                LightMap.createEnvironmentFilterMap
+                    Constants.Render.EnvironmentFilterResolution
+                    (CubeMapSurface.make reflectionMap renderer.CubeMapGeometry)
+                    renderer.FilteredSampler
+                    renderer.EnvironmentFilterMap.ImageFormat
+                    renderer.EnvironmentFilterPipeline
+                    (fun () -> renderer.VulkanContext.RenderCommandBuffer)
+                    (fun () -> VulkanContext.advanceRenderCommandBuffer renderer.VulkanContext)
+                    renderer.VulkanContext
+
+            // replace any previous atmosphere light map, its ambient lighting being taken from the atmosphere when used
+            match renderer.AtmosphereLightMapOpt with
+            | Some lightMapOld ->
+                TextureDumpster.toss lightMapOld.IrradianceMap renderer.TextureDumpster
+                TextureDumpster.toss lightMapOld.EnvironmentFilterMap renderer.TextureDumpster
+            | None -> ()
+            renderer.AtmosphereLightMapOpt <- Some (LightMap.createLightMap true v3Zero Color.White 1.0f box3Zero irradianceMap environmentFilterMap)
+            renderer.AtmosphereLightMapRequested <- false
+            TextureDumpster.toss reflectionMap renderer.TextureDumpster
+        | Some _ | None -> ()
 
         // render light maps as needed
         for (renderPass, renderTasks) in renderer.RenderPasses.Pairs do
@@ -4195,15 +4815,16 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 | _ -> ()
 
     static member private renderShadow
+        obstruction
         lightOrigin
         (lightView : Matrix4x4)
         (lightProjection : Matrix4x4)
-        lightFrustum
+        (lightFrustum : Frustum)
         lightType
         lightCutoff
-        resolution
-        colorAttachment
-        depthAttachment
+        (resolution : Vector2i)
+        (colorAttachment : VkImageView)
+        (depthAttachment : Texture)
         renderTasks
         renderer =
 
@@ -4223,32 +4844,44 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                  renderer.PhysicallyBasedPipelines.ShadowAnimatedDirectionalPipeline,
                  renderer.PhysicallyBasedPipelines.ShadowTerrainDirectionalPipeline)
 
+        // clear shadow attachments
+        let shadowClearColor =
+            match lightType with
+            | PointLight _ -> Color (lightCutoff, 0.0f, 0.0f, 0.0f) // TODO: make derived from constant.
+            | SpotLight _ | DirectionalLight _ | CascadedLight -> Color (1.0f, Single.MaxValue, 0.0f, 0.0f) // TODO: make derived from constant.
+        let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
+        Hl.withRenderingInfo [|colorAttachment|] (Some depthAttachment.ImageView) renderArea (ClearAttachments shadowClearColor) $ fun renderingInfo ->
+            let mutable renderingInfo = renderingInfo
+            DeviceApi.vkCmdBeginRendering (renderer.VulkanContext.RenderCommandBuffer, &&renderingInfo)
+        DeviceApi.vkCmdEndRendering renderer.VulkanContext.RenderCommandBuffer
+
+        // deferred render terrain shadows, ahead of other shadows so that it occludes what's behind it early
+        for item in renderTasks.DeferredTerrains.Values do
+            for struct (descriptor, patchDescriptor, geometry) in item do
+                if lightFrustum.Intersects patchDescriptor.PatchBounds then
+                    VulkanRenderer3d.renderPhysicallyBasedTerrain
+                        lightType.ShadowsUseCubeMap lightOrigin lightView lightProjection
+                        renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponent renderer.LightingConfig.LightShadowDensity
+                        descriptor renderer.MaterialSamplers geometry [|colorAttachment|] depthAttachment resolution renderer.RenderPassIndex shadowTerrainPipeline renderer
+
         // begin deferred static surface shadow rendering
         let mutable counted = 0
         let mutable committed = 0
         let mutable uniformsDescriptorSet = Unchecked.defaultof<_>
-        let beginBatch = fun clear ->
-            let loadOperation =
-                if clear then
-                    match lightType with
-                    | PointLight _ ->
-                        ClearAttachments (Color (lightCutoff, 0.0f, 0.0f, 0.0f)) // TODO: make derived from constant.
-                    | SpotLight _ | DirectionalLight _ | CascadedLight ->
-                        ClearAttachments (Color (1.0f, Single.MaxValue, 0.0f, 0.0f)) // TODO: make derived from constant.
-                else LoadAttachments
+        let beginBatch = fun () ->
             uniformsDescriptorSet <-
                 VulkanRenderer3d.beginPhysicallyBasedShadowSurfaces
                     lightType.ShadowsUseCubeMap lightOrigin lightView lightProjection renderer.LightingConfig.LightShadowExponent
-                    loadOperation colorAttachment depthAttachment resolution renderer.RenderPassIndex shadowStaticPipeline renderer
+                    LoadAttachments colorAttachment depthAttachment resolution renderer.RenderPassIndex shadowStaticPipeline renderer
         let endBatch = fun () -> VulkanRenderer3d.endPhysicallyBasedShadowSurfaces shadowStaticPipeline renderer.VulkanContext
         let advanceBatch = fun instances ->
             counted <- counted + instances
             let delta = counted - committed
             if delta >= Constants.Vulkan.ShadowSurfaceInstanceThreshold then
                 endBatch ()
-                beginBatch false
+                beginBatch ()
                 committed <- counted
-        beginBatch true
+        beginBatch ()
 
         // deferred render static surface shadows
         for item in renderTasks.DeferredStatic.Values do
@@ -4260,7 +4893,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         for item in renderTasks.DeferredStaticPreBatches.Values do
             for entry in item do
                 let struct (surface, preBatch) = entry.Value
-                advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedShadowSurfacePreBatch lightType lightFrustum [||] preBatch surface uniformsDescriptorSet shadowStaticPipeline renderer
+                advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedShadowSurfacePreBatch obstruction lightType lightFrustum [||] preBatch surface uniformsDescriptorSet shadowStaticPipeline renderer
 
         // deferred render static surface clipped shadows (TODO: consider implementing clipped shadow rendering.)
         for item in renderTasks.DeferredStaticClipped.Values do
@@ -4272,7 +4905,15 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         for item in renderTasks.DeferredStaticClippedPreBatches.Values do
             for entry in item do
                 let struct (surface, preBatch) = entry.Value
-                advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedShadowSurfacePreBatch lightType lightFrustum [||] preBatch surface uniformsDescriptorSet shadowStaticPipeline renderer
+                advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedShadowSurfacePreBatch obstruction lightType lightFrustum [||] preBatch surface uniformsDescriptorSet shadowStaticPipeline renderer
+
+        // deferred render foliage shadows, both opaque and clipped, with the static shadow pipeline
+        // TODO: consider implementing a foliage shadow pipeline so that shadows can be animated by wind and collapsed.
+        for foliage in [|renderTasks.DeferredFoliage; renderTasks.DeferredFoliageClipped|] do
+            for item in foliage.Values do
+                for entry in item do
+                    let struct (surface, _, preBatch) = entry.Value
+                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedShadowSurfacePreBatch obstruction lightType lightFrustum [||] preBatch surface uniformsDescriptorSet shadowStaticPipeline renderer
 
         // end deferred static surface shadow rendering
         endBatch ()
@@ -4293,15 +4934,6 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         
         // end shadow animated pipeline
         VulkanRenderer3d.endPhysicallyBasedShadowSurfaces shadowAnimatedPipeline renderer.VulkanContext
-
-        // attempt to deferred render terrain shadows
-        for item in renderTasks.DeferredTerrains.Values do
-            for struct (descriptor, patchDescriptor, geometry) in item do
-                if lightFrustum.Intersects patchDescriptor.PatchBounds then
-                    VulkanRenderer3d.renderPhysicallyBasedTerrain
-                        lightType.ShadowsUseCubeMap lightOrigin lightView lightProjection
-                        renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponent renderer.LightingConfig.LightShadowDensity
-                        descriptor renderer.MaterialSamplers geometry [|colorAttachment|] depthAttachment resolution renderer.RenderPassIndex shadowTerrainPipeline renderer
 
         // render forward (static and animated) surface shadows
         let mutable counted = 0
@@ -4351,6 +4983,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
     static member private renderShadowTexture
         renderTasks
         renderer
+        (obstruction : bool)
         (lightOrigin : Vector3)
         (lightView : Matrix4x4)
         (lightProjection : Matrix4x4)
@@ -4366,7 +4999,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             renderTasks.ForwardSorted.Add struct (model, castShadow, presence, texCoordsOffset, properties, boneTransformsOpt, surface)
 
         // actually render shadow
-        VulkanRenderer3d.renderShadow lightOrigin lightView lightProjection lightFrustum lightType lightCutoff shadowResolution colorAttachment depthAttachment renderTasks renderer
+        VulkanRenderer3d.renderShadow obstruction lightOrigin lightView lightProjection lightFrustum lightType lightCutoff shadowResolution colorAttachment depthAttachment renderTasks renderer
 
     static member private renderShadowMapFace
         (lightOrigin : Vector3)
@@ -4385,7 +5018,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             renderTasks.ForwardSorted.Add struct (model, castShadow, presence, texCoordsOffset, properties, boneTransformsOpt, surface)
 
         // actually render to shadow cube map face
-        VulkanRenderer3d.renderShadow lightOrigin shadowView shadowProjection shadowFrustum (PointLight (0.0f, None)) lightCutoff shadowResolution colorAttachment depthAttachment renderTasks renderer
+        VulkanRenderer3d.renderShadow false lightOrigin shadowView shadowProjection shadowFrustum (PointLight (0.0f, None)) lightCutoff shadowResolution colorAttachment depthAttachment renderTasks renderer
 
     static member private renderShadowCascade
         (lightOrigin : Vector3)
@@ -4404,7 +5037,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             renderTasks.ForwardSorted.Add struct (model, castShadow, presence, texCoordsOffset, properties, boneTransformsOpt, surface)
 
         // actually render to shadow cube map face
-        VulkanRenderer3d.renderShadow lightOrigin shadowView shadowProjection shadowFrustum CascadedLight lightCutoff shadowResolution colorAttachment depthAttachment renderTasks renderer
+        VulkanRenderer3d.renderShadow false lightOrigin shadowView shadowProjection shadowFrustum CascadedLight lightCutoff shadowResolution colorAttachment depthAttachment renderTasks renderer
 
     static member private renderShadows renderer =
 
@@ -4472,7 +5105,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                             Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite shadowColorTexture renderer.VulkanContext.RenderCommandBuffer
                             Texture.recordTransitionLayout DepthAttachmentRead DepthAttachmentWrite shadowDepthTexture renderer.VulkanContext.RenderCommandBuffer
                             VulkanRenderer3d.renderShadowTexture
-                                renderTasks renderer shadowOrigin shadowView shadowProjection shadowFrustum
+                                renderTasks renderer false shadowOrigin shadowView shadowProjection shadowFrustum
                                 shadowLightType shadowCutoff shadowResolution shadowColorTexture.LayerViews[shadowTextureIndex] shadowDepthTexture
                             Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead shadowColorTexture renderer.VulkanContext.RenderCommandBuffer
                             Texture.recordTransitionLayout DepthAttachmentWrite DepthAttachmentRead shadowDepthTexture renderer.VulkanContext.RenderCommandBuffer
@@ -4773,8 +5406,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               SubsurfaceCutoff = Constants.Render.SubsurfaceCutoffDefault
               SubsurfaceCutoffMargin = Constants.Render.SubsurfaceCutoffMarginDefault
               RefractiveIndex = Constants.Render.RefractiveIndexDefault
-              ClearCoat = Constants.Render.ClearCoatDefault
-              ClearCoatRoughness = Constants.Render.ClearCoatRoughnessDefault
+              SharedSetting0 = 0.0f
+              SharedSetting1 = 0.0f
+              SharedSetting2 = 0.0f
+              SharedSetting3 = 0.0f
+              SharedSetting4 = 0.0f
+              SharedSetting5 = 0.0f
+              SharedSetting6 = 0.0f
+              SharedSetting7 = 0.0f
               UserDefinedSetting0 = Option.defaultValue 0.0f terrainMaterialProperties.UserDefinedSetting0Opt
               UserDefinedSetting1 = Option.defaultValue 0.0f terrainMaterialProperties.UserDefinedSetting1Opt
               UserDefinedSetting2 = Option.defaultValue 0.0f terrainMaterialProperties.UserDefinedSetting2Opt
@@ -4820,14 +5459,14 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         instanceFields[33] <- 0.0f // free
         instanceFields[34] <- 0.0f // free
         instanceFields[35] <- 0.0f // free
-        instanceFields[36] <- 0.0f // free
-        instanceFields[37] <- 0.0f // free
-        instanceFields[38] <- 0.0f // reserved
-        instanceFields[39] <- 0.0f // reserved
-        instanceFields[40] <- 0.0f // reserved
-        instanceFields[41] <- 0.0f // reserved
-        instanceFields[42] <- 0.0f // reserved
-        instanceFields[43] <- 0.0f // reserved
+        instanceFields[36] <- 0.0f // shared
+        instanceFields[37] <- 0.0f // shared
+        instanceFields[38] <- 0.0f // shared
+        instanceFields[39] <- 0.0f // shared
+        instanceFields[40] <- 0.0f // shared
+        instanceFields[41] <- 0.0f // shared
+        instanceFields[42] <- 0.0f // shared
+        instanceFields[43] <- 0.0f // shared
         instanceFields[44] <- materialProperties.UserDefinedSetting0
         instanceFields[45] <- materialProperties.UserDefinedSetting1
         instanceFields[46] <- materialProperties.UserDefinedSetting2
@@ -4863,18 +5502,28 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         targetLayer
         targetImage =
 
-        // get ambient lighting, sky box opt, and fallback light map
+        // get ambient lighting, sky box opt, and fallback light map, taking the ambient lighting from the atmosphere
+        // when there is one since its light map replaces the sky box's
+        let atmosphereOpt = VulkanRenderer3d.getLastAtmosphereOpt renderPass renderer
         let (lightAmbientColor, lightAmbientBrightness, skyBoxOpt) = VulkanRenderer3d.getLastSkyBoxOpt renderPass renderer
+        let (lightAmbientColor, lightAmbientBrightness) =
+            match atmosphereOpt with
+            | Some atmosphere -> (atmosphere.AmbientColor, atmosphere.AmbientBrightness)
+            | None -> (lightAmbientColor, lightAmbientBrightness)
         let (lightAmbientColor, lightAmbientBrightness) = Option.defaultValue (lightAmbientColor, lightAmbientBrightness) lightAmbientOverride
         let lightMapFallback =
-            match skyBoxOpt with
-            | Some (_, _, _, (irradianceAndEnvironmentMapsOptRef : (Texture * Texture) option ref)) ->
-                let (irradianceMap, environmentFilterMap) =
-                    match irradianceAndEnvironmentMapsOptRef.Value with
-                    | Some irradianceAndEnvironmentMaps -> irradianceAndEnvironmentMaps
-                    | None -> (renderer.IrradianceMap, renderer.EnvironmentFilterMap)
-                LightMap.createLightMap true v3Zero lightAmbientColor lightAmbientBrightness box3Zero irradianceMap environmentFilterMap
-            | None -> LightMap.createLightMap true v3Zero Color.White 1.0f box3Zero renderer.IrradianceMap renderer.EnvironmentFilterMap
+            match (atmosphereOpt, renderer.AtmosphereLightMapOpt) with
+            | (Some _, Some atmosphereLightMap) ->
+                { atmosphereLightMap with AmbientColor = lightAmbientColor; AmbientBrightness = lightAmbientBrightness }
+            | (_, _) ->
+                match skyBoxOpt with
+                | Some (_, _, _, (irradianceAndEnvironmentMapsOptRef : (Texture * Texture) option ref)) ->
+                    let (irradianceMap, environmentFilterMap) =
+                        match irradianceAndEnvironmentMapsOptRef.Value with
+                        | Some irradianceAndEnvironmentMaps -> irradianceAndEnvironmentMaps
+                        | None -> (renderer.IrradianceMap, renderer.EnvironmentFilterMap)
+                    LightMap.createLightMap true v3Zero lightAmbientColor lightAmbientBrightness box3Zero irradianceMap environmentFilterMap
+                | None -> LightMap.createLightMap true v3Zero Color.White 1.0f box3Zero renderer.IrradianceMap renderer.EnvironmentFilterMap
 
         // destroy cached light maps whose originating probe no longer exists (top-level only)
         if topLevelRender then
@@ -4982,6 +5631,24 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             DeviceApi.vkCmdBeginRendering (renderer.VulkanContext.RenderCommandBuffer, &&renderingInfo)
         DeviceApi.vkCmdEndRendering renderer.VulkanContext.RenderCommandBuffer
 
+        // deferred terrain rendering, ahead of other geometry so that it occludes what's behind it early
+        let pipelineNames = hashSetPlus StringComparer.Ordinal renderTasks.DeferredTerrains.Keys
+        for pipelineName in pipelineNames do
+
+            // compute pipeline
+            let pipeline =
+                match renderer.PhysicallyBasedPipelines.UserDefinedTerrainPipelines.TryGetValue pipelineName with
+                | (true, pipeline) -> pipeline
+                | (false, _) -> renderer.PhysicallyBasedPipelines.DeferredTerrainPipeline
+
+            // render terrains deferred
+            for struct (descriptor, _, geometry) in renderTasks.DeferredTerrains[pipelineName] do
+                VulkanRenderer3d.renderPhysicallyBasedTerrain
+                    false eyeCenter view geometryProjection
+                    renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponent renderer.LightingConfig.LightShadowDensity
+                    descriptor renderer.MaterialSamplers geometry geometryTextureViews depthBufferTexture
+                    geometryResolution renderer.RenderPassIndex pipeline renderer
+
         // deferred static surface rendering
         // TODO: consider getting rid of frame-based allocation here.
         let pipelineNames =
@@ -5036,7 +5703,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             | (true, item) ->
                 for entry in item do
                     let struct (surface, preBatch) = entry.Value
-                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedDeferredSurfacePreBatch frustumInterior frustumExterior frustumImposter renderPass [||] preBatch surface eyeDescriptorSet samplerDescriptorSet pipeline renderer
+                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedDeferredSurfacePreBatch frustumInterior frustumExterior frustumImposter renderPass [||] preBatch ValueNone surface eyeDescriptorSet samplerDescriptorSet pipeline renderer
             | (false, _) -> ()
 
             // end deferred static surface rendering
@@ -5096,10 +5763,108 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             | (true, item) ->
                 for entry in item do
                     let struct (surface, preBatch) = entry.Value
-                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedDeferredSurfacePreBatch frustumInterior frustumExterior frustumImposter renderPass [||] preBatch surface eyeDescriptorSet samplerDescriptorSet pipeline renderer
+                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedDeferredSurfacePreBatch frustumInterior frustumExterior frustumImposter renderPass [||] preBatch ValueNone surface eyeDescriptorSet samplerDescriptorSet pipeline renderer
             | (false, _) -> ()
 
             // end deferred static surface clipped rendering
+            endBatch ()
+
+        // deferred foliage rendering
+        // TODO: consider getting rid of frame-based allocation here.
+        let pipelineNames =
+            renderTasks.DeferredFoliage.Keys
+            |> Seq.map (fun name -> if name = Constants.Render.PipelineNameDefault || renderer.PhysicallyBasedPipelines.UserDefinedFoliagePipelines.ContainsKey name then Some name else None)
+            |> Seq.definitize
+            |> Seq.filter (fun name -> match renderTasks.DeferredFoliage.TryGetValue name with (true, item) -> item.Count > 0 | (false, _) -> false)
+            |> hashSetPlus StringComparer.Ordinal
+        for pipelineName in pipelineNames do
+
+            // compute pipeline
+            let pipeline =
+                match renderer.PhysicallyBasedPipelines.UserDefinedFoliagePipelines.TryGetValue pipelineName with
+                | (true, pipeline) -> pipeline
+                | (false, _) -> renderer.PhysicallyBasedPipelines.DeferredFoliagePipeline
+
+            // begin deferred foliage rendering
+            let mutable counted = 0
+            let mutable committed = 0
+            let mutable eyeDescriptorSet = Unchecked.defaultof<_>
+            let mutable samplerDescriptorSet = Unchecked.defaultof<_>
+            let beginBatch = fun () ->
+                let (eyeDescriptorSet', samplerDescriptorSet') =
+                    VulkanRenderer3d.beginPhysicallyBasedDeferredSurfaces
+                        eyeCenter view geometryProjection renderer.MaterialSamplers LoadAttachments geometryTextureViews depthBufferTexture
+                        geometryResolution renderer.RenderPassIndex pipeline renderer
+                eyeDescriptorSet <- eyeDescriptorSet'
+                samplerDescriptorSet <- samplerDescriptorSet'
+            let endBatch = fun () -> VulkanRenderer3d.endPhysicallyBasedDeferredSurfaces pipeline renderer.VulkanContext
+            let advanceBatch = fun instances ->
+                counted <- counted + instances
+                let delta = counted - committed
+                if delta >= Constants.Vulkan.DeferredSurfaceInstanceThreshold then
+                    endBatch ()
+                    beginBatch ()
+                    committed <- counted
+            beginBatch ()
+
+            // render deferred foliage pre-batches
+            match renderTasks.DeferredFoliage.TryGetValue pipelineName with
+            | (true, item) ->
+                for entry in item do
+                    let struct (surface, propertiesOverride, preBatch) = entry.Value
+                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedDeferredSurfacePreBatch frustumInterior frustumExterior frustumImposter renderPass [||] preBatch propertiesOverride surface eyeDescriptorSet samplerDescriptorSet pipeline renderer
+            | (false, _) -> ()
+
+            // end deferred foliage rendering
+            endBatch ()
+
+        // deferred foliage clipped rendering
+        // TODO: consider getting rid of frame-based allocation here.
+        let pipelineNames =
+            renderTasks.DeferredFoliageClipped.Keys
+            |> Seq.map (fun name -> if name = Constants.Render.PipelineNameDefault || renderer.PhysicallyBasedPipelines.UserDefinedFoliageClippedPipelines.ContainsKey name then Some name else None)
+            |> Seq.definitize
+            |> Seq.filter (fun name -> match renderTasks.DeferredFoliageClipped.TryGetValue name with (true, item) -> item.Count > 0 | (false, _) -> false)
+            |> hashSetPlus StringComparer.Ordinal
+        for pipelineName in pipelineNames do
+
+            // compute pipeline
+            let pipeline =
+                match renderer.PhysicallyBasedPipelines.UserDefinedFoliageClippedPipelines.TryGetValue pipelineName with
+                | (true, pipeline) -> pipeline
+                | (false, _) -> renderer.PhysicallyBasedPipelines.DeferredFoliageClippedPipeline
+
+            // begin deferred foliage clipped rendering
+            let mutable counted = 0
+            let mutable committed = 0
+            let mutable eyeDescriptorSet = Unchecked.defaultof<_>
+            let mutable samplerDescriptorSet = Unchecked.defaultof<_>
+            let beginBatch = fun () ->
+                let (eyeDescriptorSet', samplerDescriptorSet') =
+                    VulkanRenderer3d.beginPhysicallyBasedDeferredSurfaces
+                        eyeCenter view geometryProjection renderer.MaterialSamplers LoadAttachments geometryTextureViews depthBufferTexture
+                        geometryResolution renderer.RenderPassIndex pipeline renderer
+                eyeDescriptorSet <- eyeDescriptorSet'
+                samplerDescriptorSet <- samplerDescriptorSet'
+            let endBatch = fun () -> VulkanRenderer3d.endPhysicallyBasedDeferredSurfaces pipeline renderer.VulkanContext
+            let advanceBatch = fun instances ->
+                counted <- counted + instances
+                let delta = counted - committed
+                if delta >= Constants.Vulkan.DeferredSurfaceInstanceThreshold then
+                    endBatch ()
+                    beginBatch ()
+                    committed <- counted
+            beginBatch ()
+
+            // render deferred foliage clipped pre-batches
+            match renderTasks.DeferredFoliageClipped.TryGetValue pipelineName with
+            | (true, item) ->
+                for entry in item do
+                    let struct (surface, propertiesOverride, preBatch) = entry.Value
+                    advanceBatch $ VulkanRenderer3d.renderPhysicallyBasedDeferredSurfacePreBatch frustumInterior frustumExterior frustumImposter renderPass [||] preBatch propertiesOverride surface eyeDescriptorSet samplerDescriptorSet pipeline renderer
+            | (false, _) -> ()
+
+            // end deferred foliage clipped rendering
             endBatch ()
 
         // deferred animated rendering
@@ -5135,24 +5900,6 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             VulkanRenderer3d.endPhysicallyBasedDeferredSurfaces
                 pipeline renderer.VulkanContext
 
-        // deferred terrain rendering
-        let pipelineNames = hashSetPlus StringComparer.Ordinal renderTasks.DeferredTerrains.Keys
-        for pipelineName in pipelineNames do
-
-            // compute pipeline
-            let pipeline =
-                match renderer.PhysicallyBasedPipelines.UserDefinedTerrainPipelines.TryGetValue pipelineName with
-                | (true, pipeline) -> pipeline
-                | (false, _) -> renderer.PhysicallyBasedPipelines.DeferredTerrainPipeline
-
-            // render terrains deferred
-            for struct (descriptor, _, geometry) in renderTasks.DeferredTerrains[pipelineName] do
-                VulkanRenderer3d.renderPhysicallyBasedTerrain
-                    false eyeCenter view geometryProjection
-                    renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponent renderer.LightingConfig.LightShadowDensity
-                    descriptor renderer.MaterialSamplers geometry geometryTextureViews depthBufferTexture
-                    geometryResolution renderer.RenderPassIndex pipeline renderer
-
         // transition geometry textures (except depthBufferTexture) back to reading
         Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead depthTexture renderer.VulkanContext.RenderCommandBuffer
         Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead albedoTexture renderer.VulkanContext.RenderCommandBuffer
@@ -5162,6 +5909,20 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead scatterPlusTexture renderer.VulkanContext.RenderCommandBuffer
         Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead clearCoatPlusTexture renderer.VulkanContext.RenderCommandBuffer
         Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead userDefinedBufferTexture renderer.VulkanContext.RenderCommandBuffer
+
+        // weather the geometry buffers' surfaces when the top-level weather wets them or covers them in snow, the
+        // passes that follow reading the weathered buffers in place of the originals
+        let (albedoTexture, materialTexture, normalPlusTexture, clearCoatPlusTexture) =
+            match (if topLevelRender then Seq.tryLast renderTasks.SurfaceWeathers else None) with
+            | Some surfaceWeather when surfaceWeather.Wetness > 0.0f || surfaceWeather.SnowCover > 0.0f ->
+                let attachments = renderer.SurfaceWeatherAttachments
+                Weather.drawSurfaceWeather
+                    eyeCenter view geometryProjection surfaceWeather.Wetness surfaceWeather.SnowCover
+                    renderer.ObstructionOpt renderer.ObstructionColorTexture
+                    depthTexture albedoTexture materialTexture normalPlusTexture clearCoatPlusTexture renderer.UnfilteredSampler
+                    attachments geometryResolution renderer.RenderPassIndex renderer.QuadGeometry renderer.SurfaceWeatherPipeline renderer.VulkanContext
+                (attachments.WeatheredAlbedoTexture, attachments.WeatheredMaterialTexture, attachments.WeatheredNormalPlusTexture, attachments.WeatheredClearCoatPlusTexture)
+            | Some _ | None -> (albedoTexture, materialTexture, normalPlusTexture, clearCoatPlusTexture)
 
         // gather shadow resources
         let shadowTextureArray = fst renderer.PhysicallyBasedAttachments.ShadowTextureArrayAttachments
@@ -5175,13 +5936,15 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite lightAccumTexture renderer.VulkanContext.RenderCommandBuffer
         PhysicallyBased.drawPhysicallyBasedDeferredLighting3dSurface
             eyeCenter view geometryProjection renderer.LightingConfig.LightCutoffMargin renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponent renderer.LightingConfig.LightShadowDensity sssEnabled
-            depthTexture albedoTexture materialTexture normalPlusTexture subdermalPlusTexture scatterPlusTexture clearCoatPlusTexture userDefinedBufferTexture shadowTextureArray shadowMaps shadowCascades
-            lightOrigins lightDirections lightColors lightBrightnesses lightAttenuationLinears lightAttenuationQuadratics lightSpecularities lightCutoffs lightTypes lightRadii lightConeInners lightConeOuters lightDesireFogs lightShadowIndices (min lightIds.Length renderTasks.Lights.Count) shadowNear renderer.ShadowMatricesFlipped renderer.UnfilteredSampler renderer.FilteredSampler
+            depthTexture albedoTexture materialTexture normalPlusTexture subdermalPlusTexture scatterPlusTexture clearCoatPlusTexture userDefinedBufferTexture shadowTextureArray shadowMaps shadowCascades renderer.AtmosphereLookups.CloudShadowTexture
+            lightOrigins lightDirections lightColors lightBrightnesses lightAttenuationLinears lightAttenuationQuadratics lightSpecularities lightCutoffs lightTypes lightRadii lightConeInners lightConeOuters lightDesireFogs lightShadowIndices (min lightIds.Length renderTasks.Lights.Count) shadowNear renderer.ShadowMatricesFlipped
+            renderer.AtmosphereCloudShadowOpt renderer.UnfilteredSampler renderer.FilteredSampler
             geometryResolution renderer.RenderPassIndex renderer.QuadGeometry lightAccumTexture renderer.PhysicallyBasedPipelines.DeferredLighting3dPipeline renderer.VulkanContext
         Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead lightAccumTexture renderer.VulkanContext.RenderCommandBuffer
 
         // setup fogging textures and viewport
         let ssvfEnabled = if renderer.RendererConfig.SsvfEnabled && renderer.LightingConfig.SsvfEnabled then 1 else 0
+        let fogHeightFalloff = if renderer.LightingConfig.FogThickness > 0.0f then 1.0f / renderer.LightingConfig.FogThickness else 0.0f
         let fogAccumTexture =
 
             // but only when desired
@@ -5191,10 +5954,12 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 let fogAccumTexture = renderer.PhysicallyBasedAttachments.FoggingAttachment
                 Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite fogAccumTexture renderer.VulkanContext.RenderCommandBuffer
                 PhysicallyBased.drawPhysicallyBasedDeferredFogging3dSurface
-                    eyeCenter view geometryProjection renderer.LightingConfig.LightCutoffMargin renderer.LightingConfig.SsvfIntensity renderer.LightingConfig.SsvfSteps renderer.LightingConfig.SsvfAsymmetry shadowNear
-                    depthTexture shadowTextureArray shadowMaps shadowCascades lightMaps.Length renderer.LightingConfig.LightMapSingletonBlendMargin
+                    eyeCenter view geometryProjection renderer.LightingConfig.LightCutoffMargin
+                    renderer.LightingConfig.FogVarianceOffset renderer.LightingConfig.FogVariance renderer.LightingConfig.FogVarianceScale renderer.LightingConfig.FogBaseHeight fogHeightFalloff
+                    renderer.LightingConfig.SsvfIntensity renderer.LightingConfig.SsvfSteps renderer.LightingConfig.SsvfAsymmetry shadowNear
+                    depthTexture shadowTextureArray shadowMaps shadowCascades renderer.FogNoiseTexture lightMaps.Length renderer.LightingConfig.LightMapSingletonBlendMargin
                     lightOrigins lightDirections lightColors lightBrightnesses lightAttenuationLinears lightAttenuationQuadratics lightSpecularities lightCutoffs lightTypes lightRadii lightConeInners lightConeOuters lightDesireFogs lightShadowIndices (min lightIds.Length renderTasks.Lights.Count)
-                    renderer.ShadowMatricesFlipped renderer.UnfilteredSampler renderer.FilteredSampler fogAccumTexture
+                    renderer.ShadowMatricesFlipped renderer.UnfilteredSampler renderer.FilteredSampler renderer.NoiseSampler fogAccumTexture
                     geometryResolution renderer.RenderPassIndex renderer.QuadGeometry renderer.PhysicallyBasedPipelines.DeferredFogging3dPipeline renderer.VulkanContext
                 Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead fogAccumTexture renderer.VulkanContext.RenderCommandBuffer
 
@@ -5328,16 +6093,57 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         let fogType = renderer.LightingConfig.FogType.Enumerate
         PhysicallyBased.drawPhysicallyBasedDeferredCompositionSurface
             eyeCenter view geometryProjection fogEnabled fogType renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity renderer.LightingConfig.FogColor
-            depth2Texture userDefinedBufferTexture colorTexture fogAccumTexture renderer.UnfilteredSampler compositionTexture
+            renderer.LightingConfig.FogVarianceOffset renderer.LightingConfig.FogVariance renderer.LightingConfig.FogVarianceScale renderer.LightingConfig.FogBaseHeight fogHeightFalloff
+            depth2Texture userDefinedBufferTexture colorTexture fogAccumTexture renderer.FogNoiseTexture renderer.UnfilteredSampler renderer.NoiseSampler compositionTexture
             geometryResolution renderer.RenderPassIndex renderer.QuadGeometry renderer.PhysicallyBasedPipelines.DeferredCompositionPipeline renderer.VulkanContext
 
-        // attempt to render sky box to composition attachment
-        match skyBoxOpt with
-        | Some (cubeMapColor, cubeMapBrightness, cubeMap, _) ->
-            SkyBox.drawSkyBox
-                eyeCenter viewSkyBox windowProjection cubeMapColor cubeMapBrightness cubeMap renderer.CubeMapGeometry renderer.FilteredSampler
-                compositionTexture depthBufferTexture geometryResolution renderer.SkyBoxPipeline renderer.VulkanContext
-        | None -> ()
+        // attempt to render atmosphere, otherwise sky box, to composition attachment, fogging it as distance fog fogs
+        // what's infinitely far away
+        let skyFogColor = if fogEnabled = 1 then renderer.LightingConfig.FogColor else Color.Zero
+        let skyFogParams = v4 renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity (single fogType)
+        let skyFogHeight = v4 renderer.LightingConfig.FogBaseHeight fogHeightFalloff eyeCenter.Y 0.0f
+        match VulkanRenderer3d.getLastAtmosphereOpt renderPass renderer with
+        | Some atmosphere ->
+            let lightningOpt = if topLevelRender then Seq.tryLast renderTasks.Lightnings else None
+            let atmosphereStruct = VulkanRenderer3d.makeAtmosphereStruct atmosphere lightningOpt skyFogColor skyFogParams skyFogHeight
+            Atmosphere.drawAtmosphereClouds
+                eyeCenter view geometryProjection atmosphereStruct renderer.AtmosphereLookups renderer.FilteredSampler renderer.NoiseSampler
+                renderer.RenderPassIndex renderer.QuadGeometry renderer.AtmosphereCloudsPipeline renderer.VulkanContext
+            let lookups = renderer.AtmosphereLookups
+            PhysicallyBased.drawPhysicallyBasedDeferredAtmosphereSurface
+                eyeCenter view geometryProjection atmosphereStruct
+                depth2Texture fogAccumTexture lookups.TransmittanceTexture lookups.MultiScatteringTexture lookups.CloudTexture lookups.CloudDistanceTexture
+                renderer.UnfilteredSampler renderer.FilteredSampler compositionTexture
+                geometryResolution renderer.RenderPassIndex renderer.QuadGeometry renderer.PhysicallyBasedPipelines.DeferredAtmospherePipeline renderer.VulkanContext
+        | None ->
+            match skyBoxOpt with
+            | Some (cubeMapColor, cubeMapBrightness, cubeMap, _) ->
+                SkyBox.drawSkyBox
+                    eyeCenter viewSkyBox windowProjection cubeMapColor cubeMapBrightness skyFogColor skyFogParams skyFogHeight cubeMap fogAccumTexture renderer.CubeMapGeometry renderer.FilteredSampler
+                    compositionTexture depthBufferTexture geometryResolution renderer.SkyBoxPipeline renderer.VulkanContext
+            | None -> ()
+
+        // attempt to render a lightning bolt over the scene, only from the eye since light maps shouldn't capture it
+        if topLevelRender then
+            match Seq.tryLast renderTasks.Lightnings with
+            | Some lightning ->
+                Weather.drawLightning
+                    eyeCenter view geometryProjection
+                    lightning.LightningColor lightning.LightningBrightness lightning.LightningTop lightning.LightningBottom lightning.LightningSeed
+                    compositionTexture depthBufferTexture geometryResolution renderer.RenderPassIndex renderer.QuadGeometry renderer.LightningPipeline renderer.VulkanContext
+            | None -> ()
+
+        // attempt to render precipitation over the scene, only from the eye since light maps shouldn't capture it
+        if topLevelRender then
+            match Seq.tryLast renderTasks.Precipitations with
+            | Some precipitation ->
+                Weather.drawPrecipitation
+                    eyeCenter view geometryProjection precipitation.Rain precipitation.Snow precipitation.Wind precipitation.WindOffset precipitation.FallOffsets precipitation.SwayTime.SecondsF precipitation.Illuminance precipitation.CeilingOpt
+                    precipitation.RainAsymmetry precipitation.SnowAsymmetry renderer.LightingConfig.LightCutoffMargin
+                    lightOrigins lightDirections lightColors lightBrightnesses lightAttenuationLinears lightAttenuationQuadratics lightCutoffs lightTypes lightConeInners lightConeOuters (min lightIds.Length renderTasks.Lights.Count)
+                    renderer.ObstructionOpt renderer.ObstructionColorTexture renderer.UnfilteredSampler
+                    compositionTexture depthBufferTexture geometryResolution renderer.RenderPassIndex renderer.QuadGeometry renderer.PrecipitationPipeline renderer.VulkanContext
+            | None -> ()
 
         // render forward (static and animated) surfaces to depth and composition attachments
         let mutable counted = 0
@@ -5352,7 +6158,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 VulkanRenderer3d.beginPhysicallyBasedForwardSurfaces
                     eyeCenter view geometryProjection renderer.LightingConfig.LightCutoffMargin lightAmbientColor lightAmbientBrightness renderer.LightingConfig.LightAmbientBoostCutoff renderer.LightingConfig.LightAmbientBoostScalar
                     renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponent renderer.LightingConfig.LightShadowDensity
-                    fogEnabled fogType renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity renderer.LightingConfig.FogColor ssvfEnabled renderer.LightingConfig.SsvfIntensity forwardSsvfSteps renderer.LightingConfig.SsvfAsymmetry
+                    fogEnabled fogType renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity renderer.LightingConfig.FogColor renderer.LightingConfig.FogBaseHeight fogHeightFalloff ssvfEnabled renderer.LightingConfig.SsvfIntensity forwardSsvfSteps renderer.LightingConfig.SsvfAsymmetry
                     ssrrEnabled renderer.LightingConfig.SsrrIntensity renderer.LightingConfig.SsrrDetail renderer.LightingConfig.SsrrRefinementsMax renderer.LightingConfig.SsrrRayThickness renderer.LightingConfig.SsrrDistanceCutoff renderer.LightingConfig.SsrrDistanceCutoffMargin renderer.LightingConfig.SsrrEdgeHorizontalMargin renderer.LightingConfig.SsrrEdgeVerticalMargin shadowNear
                     depth2Texture colorTexture renderer.BrdfTexture lightMapFallback.IrradianceMap lightMapFallback.EnvironmentFilterMap renderer.MaterialSamplers [|depthTexture.ImageView; compositionTexture.ImageView|] depthBufferTexture.ImageView geometryResolution renderer.RenderPassIndex forwardPipeline renderer.VulkanContext
             uniformsDescriptorSet <- uniformsDescriptorSet'
@@ -5599,7 +6405,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         frustumInterior
         frustumExterior
         frustumImposter
-        eyeCenter
+        (eyeCenter : Vector3)
         eyeRotation
         eyeFieldOfView
         geometryViewport
@@ -5619,15 +6425,74 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // update attachment sizes
         PhysicallyBased.updatePhysicallyBasedAttachmentsSize
             geometryViewport renderer.PhysicallyBasedAttachments renderer.VulkanContext
+        let cloudResolution = geometryViewport.Bounds.Size / max Constants.Render.AtmosphereCloudResolutionDivisor 1
+        Atmosphere.updateAtmosphereCloudAttachmentsSize
+            (max cloudResolution.X 1) (max cloudResolution.Y 1) renderer.AtmosphereLookups renderer.VulkanContext
+        Weather.updateSurfaceWeatherAttachmentsSize
+            geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y renderer.SurfaceWeatherAttachments renderer.VulkanContext
 
         // delete textures as requested on previous frame
         TextureDumpster.dump renderer.TextureDumpster renderer.VulkanContext
 
+        // render atmosphere lookup tables and cloud shadow map from the first atmosphere found since every pass that
+        // draws one reads them
+        renderer.AtmosphereCloudShadowOpt <- ValueNone
+        if renderer.RendererConfig.SkyBoxEnabled then
+            match renderer.RenderPasses.Values |> Seq.tryPick (fun renderTasks -> Seq.tryLast renderTasks.Atmospheres) with
+            | Some atmosphere ->
+
+                // render lookup tables
+                let atmosphereStruct = VulkanRenderer3d.makeAtmosphereStruct atmosphere None Color.Zero v4Zero v4Zero
+                Atmosphere.drawAtmosphereLookups
+                    atmosphereStruct renderer.FilteredSampler renderer.AtmosphereLookups renderer.QuadGeometry
+                    renderer.AtmosphereTransmittancePipeline renderer.AtmosphereMultiScatteringPipeline renderer.VulkanContext
+
+                // render cloud shadow map centered on the eye, snapped to its texels so its shadows don't shimmer
+                let properties = atmosphere.AtmosphereProperties
+                if properties.CloudsEnabled && atmosphere.CloudCoverage > 0.0f && properties.CloudShadowScalar > 0.0f && properties.CloudShadowSpan > 0.0f then
+                    let resolution = max Constants.Render.AtmosphereCloudShadowResolution 1
+                    Attachment.updateColorAttachmentSize resolution resolution renderer.AtmosphereLookups.CloudShadowTexture renderer.VulkanContext
+                    let span = properties.CloudShadowSpan
+                    let texelLength = span / single resolution
+                    let center = v2 (MathF.Round (eyeCenter.X / texelLength) * texelLength) (MathF.Round (eyeCenter.Z / texelLength) * texelLength)
+                    // cast along the primary light as the clouds choose it, lifted as its light is above the horizon
+                    let lightDirection =
+                        let direction = if atmosphere.SunDirection.Y > -0.1f then atmosphere.SunDirection else atmosphere.MoonDirection
+                        if direction.Y > 0.0f then Celestial.clampLightElevation Constants.Environment.LightElevationMin direction else direction
+                    Atmosphere.drawAtmosphereCloudShadow
+                        atmosphereStruct center span properties.CloudShadowScalar lightDirection renderer.NoiseSampler
+                        renderer.AtmosphereLookups renderer.QuadGeometry renderer.AtmosphereCloudShadowPipeline renderer.VulkanContext
+                    renderer.AtmosphereCloudShadowOpt <- ValueSome struct (center, span, atmosphere.GroundHeight)
+
+            | None -> ()
+
         // render light maps
-        VulkanRenderer3d.renderLightMaps frustumInterior frustumExterior frustumImposter renderer
+        VulkanRenderer3d.renderLightMaps frustumInterior frustumExterior frustumImposter eyeCenter renderer
 
         // render shadows
         VulkanRenderer3d.renderShadows renderer
+
+        // render obstruction map from above the eye when an obstruction pass was sent, so that precipitation and the
+        // surfaces it wets can tell where they're sheltered
+        renderer.ObstructionOpt <- ValueNone
+        for (renderPass, renderTasks) in renderer.RenderPasses.Pairs do
+            match renderPass with
+            | ObstructionPass (obstructionView, obstructionProjection, obstructionFrustum) ->
+                let resolution = max Constants.Render.ObstructionResolution 1
+                Attachment.updateColorAttachmentSize resolution resolution renderer.ObstructionColorTexture renderer.VulkanContext
+                Texture.updateSize (TextureMetadata.make resolution resolution) renderer.ObstructionDepthTexture renderer.VulkanContext
+                let obstructionOrigin = obstructionView.Inverted.Translation
+                let obstructionDepth = 1.0f / abs obstructionProjection.M33 // the height the normalized depth spans
+                Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite renderer.ObstructionColorTexture renderer.VulkanContext.RenderCommandBuffer
+                Texture.recordTransitionLayout DepthAttachmentRead DepthAttachmentWrite renderer.ObstructionDepthTexture renderer.VulkanContext.RenderCommandBuffer
+                VulkanRenderer3d.renderShadowTexture
+                    renderTasks renderer true obstructionOrigin obstructionView obstructionProjection obstructionFrustum
+                    (DirectionalLight 0.0f) (obstructionDepth * 0.5f) (v2iDup resolution)
+                    renderer.ObstructionColorTexture.ImageView renderer.ObstructionDepthTexture
+                Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead renderer.ObstructionColorTexture renderer.VulkanContext.RenderCommandBuffer
+                Texture.recordTransitionLayout DepthAttachmentWrite DepthAttachmentRead renderer.ObstructionDepthTexture renderer.VulkanContext.RenderCommandBuffer
+                renderer.ObstructionOpt <- ValueSome struct (obstructionView * obstructionProjection.Flipped, obstructionDepth)
+            | _ -> ()
 
         // render top-level geometry pass
         if renderGeometry then
@@ -5712,6 +6577,36 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         let compositionTexture = physicallyBasedAttachments.CompositionAttachment
         let (_, _, _, _, _, _, _, _, depthBufferTexture) = physicallyBasedAttachments.GeometryAttachments
         let skyBoxPipeline = SkyBox.createSkyBoxPipeline compositionTexture.ImageFormat depthBufferTexture.ImageFormat context
+
+        // create atmosphere lookup tables and pipelines
+        let atmosphereLookups = Atmosphere.createAtmosphereLookups context
+        let atmosphereTransmittancePipeline = Atmosphere.createAtmosphereTransmittancePipeline atmosphereLookups.TransmittanceTexture.ImageFormat context
+        let atmosphereMultiScatteringPipeline = Atmosphere.createAtmosphereMultiScatteringPipeline atmosphereLookups.MultiScatteringTexture.ImageFormat context
+        let atmosphereCloudsPipeline =
+            Atmosphere.createAtmosphereCloudsPipeline
+                atmosphereLookups.CloudTexture.ImageFormat atmosphereLookups.CloudDistanceTexture.ImageFormat context
+        let noiseSampler = Sampler.create VkSamplerAddressMode.Repeat VkFilter.Linear VkFilter.Linear false context
+        let fogNoiseTexture =
+            let extension = match Constants.Render.TextureBlockCompression with BcCompression -> ".dds" | AstcCompression -> ".ktx"
+            match TextureInternal.tryCreate false true Uncompressed ("Assets/Default/FogNoiseUncompressed" + extension) RenderThread context with
+            | Right textureInternal -> EagerTexture textureInternal
+            | Left error -> failwith ("Could not load fog noise texture due to: " + error)
+        let atmosphereCloudShadowPipeline = Atmosphere.createAtmosphereCloudShadowPipeline atmosphereLookups.CloudShadowTexture.ImageFormat context
+
+        // create obstruction attachments
+        let obstructionResolution = max Constants.Render.ObstructionResolution 1
+        let obstructionColorTexture = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rg32f Rg obstructionResolution obstructionResolution context
+        let obstructionDepthTexture = Attachment.createDepthAttachment VkImageUsageFlags.None obstructionResolution obstructionResolution context
+
+        // create precipitation pipeline
+        let precipitationPipeline = Weather.createPrecipitationPipeline compositionTexture.ImageFormat depthBufferTexture.ImageFormat context
+
+        // create surface weather attachments and pipeline, sized to the geometry viewport each frame
+        let surfaceWeatherAttachments = Weather.createSurfaceWeatherAttachments 1 1 context
+        let surfaceWeatherPipeline = Weather.createSurfaceWeatherPipeline surfaceWeatherAttachments context
+
+        // create lightning pipeline
+        let lightningPipeline = Weather.createLightningPipeline compositionTexture.ImageFormat depthBufferTexture.ImageFormat context
 
         // create irradiance pipeline
         let irradianceFormat = Rgba16f
@@ -5861,18 +6756,18 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/Subdermal" + ext) RenderThread context with
                 | Right textureInternal -> EagerTexture textureInternal
                 | Left error -> failwith ("Could not load scatter texture due to: " + error)
-            let clearCoatTexture =
-                match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/ClearCoat" + ext) RenderThread context with
+            let sharedImage0Texture =
+                match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/SharedImage0" + ext) RenderThread context with
                 | Right textureInternal -> EagerTexture textureInternal
-                | Left error -> failwith ("Could not load clear coat texture due to: " + error)
-            let clearCoatRoughnessTexture =
-                match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/ClearCoatRoughness" + ext) RenderThread context with
+                | Left error -> failwith ("Could not load shared image 0 texture due to: " + error)
+            let sharedImage1Texture =
+                match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/SharedImage1" + ext) RenderThread context with
                 | Right textureInternal -> EagerTexture textureInternal
-                | Left error -> failwith ("Could not load clear coat roughness texture due to: " + error)
-            let clearCoatNormalTexture =
-                match TextureInternal.tryCreate false true NormalCompression ("Assets/Default/ClearCoatNormal" + ext) RenderThread context with
+                | Left error -> failwith ("Could not load shared image 1 texture due to: " + error)
+            let sharedImage2Texture =
+                match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/SharedImage2" + ext) RenderThread context with
                 | Right textureInternal -> EagerTexture textureInternal
-                | Left error -> failwith ("Could not load clear coat normal texture due to: " + error)
+                | Left error -> failwith ("Could not load shared image 2 texture due to: " + error)
             let userDefinedImage0Texture =
                 match TextureInternal.tryCreate false true ColorCompression ("Assets/Default/UserDefinedImage0.png") RenderThread context with
                 | Right textureInternal -> EagerTexture textureInternal
@@ -5894,9 +6789,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               SubdermalTexture = subdermalTexture
               FinenessTexture = finenessTexture
               ScatterTexture = scatterTexture
-              ClearCoatTexture = clearCoatTexture
-              ClearCoatRoughnessTexture = clearCoatRoughnessTexture
-              ClearCoatNormalTexture = clearCoatNormalTexture
+              SharedImage0Texture = sharedImage0Texture
+              SharedImage1Texture = sharedImage1Texture
+              SharedImage2Texture = sharedImage2Texture
               UserDefinedImage0Texture = userDefinedImage0Texture
               UserDefinedImage1Texture = userDefinedImage1Texture
               UserDefinedImage2Texture = userDefinedImage2Texture
@@ -5938,6 +6833,21 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               RenderPassIndex = 0
               GeometryInstanced = hashSetPlus HashIdentity.Reference []
               SkyBoxPipeline = skyBoxPipeline
+              AtmosphereTransmittancePipeline = atmosphereTransmittancePipeline
+              AtmosphereMultiScatteringPipeline = atmosphereMultiScatteringPipeline
+              AtmosphereCloudsPipeline = atmosphereCloudsPipeline
+              PrecipitationPipeline = precipitationPipeline
+              SurfaceWeatherPipeline = surfaceWeatherPipeline
+              LightningPipeline = lightningPipeline
+              SurfaceWeatherAttachments = surfaceWeatherAttachments
+              ObstructionColorTexture = obstructionColorTexture
+              ObstructionDepthTexture = obstructionDepthTexture
+              ObstructionOpt = ValueNone
+              AtmosphereCloudShadowPipeline = atmosphereCloudShadowPipeline
+              AtmosphereCloudShadowOpt = ValueNone
+              AtmosphereLookups = atmosphereLookups
+              NoiseSampler = noiseSampler
+              FogNoiseTexture = fogNoiseTexture
               IrradiancePipeline = irradiancePipeline
               EnvironmentFilterPipeline = environmentFilterPipeline
               PhysicallyBasedPipelines = physicallyBasedPipelines
@@ -5961,6 +6871,8 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               PhysicallyBasedMaterial = physicallyBasedMaterial
               PhysicallyBasedAttachments = physicallyBasedAttachments
               LightMaps = dictPlus HashIdentity.Structural []
+              AtmosphereLightMapOpt = None
+              AtmosphereLightMapRequested = false
               LightingConfig = Lighting3dConfig.defaultConfig
               LightShadowConfigChanged = false
               RendererConfig = Renderer3dConfig.defaultConfig
@@ -6004,6 +6916,19 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
             // destroy omnipresent pipelines
             SkyBox.destroySkyBoxPipeline renderer.SkyBoxPipeline renderer.VulkanContext
+            Atmosphere.destroyAtmosphereLookupPipeline renderer.AtmosphereTransmittancePipeline renderer.VulkanContext
+            Atmosphere.destroyAtmosphereLookupPipeline renderer.AtmosphereMultiScatteringPipeline renderer.VulkanContext
+            Atmosphere.destroyAtmosphereCloudShadowPipeline renderer.AtmosphereCloudShadowPipeline renderer.VulkanContext
+            Atmosphere.destroyAtmosphereCloudsPipeline renderer.AtmosphereCloudsPipeline renderer.VulkanContext
+            Weather.destroyPrecipitationPipeline renderer.PrecipitationPipeline renderer.VulkanContext
+            Weather.destroySurfaceWeatherPipeline renderer.SurfaceWeatherPipeline renderer.VulkanContext
+            Weather.destroyLightningPipeline renderer.LightningPipeline renderer.VulkanContext
+            Weather.destroySurfaceWeatherAttachments renderer.SurfaceWeatherAttachments renderer.VulkanContext
+            Texture.destroy renderer.ObstructionColorTexture renderer.VulkanContext
+            Texture.destroy renderer.ObstructionDepthTexture renderer.VulkanContext
+            Atmosphere.destroyAtmosphereLookups renderer.AtmosphereLookups renderer.VulkanContext
+            Sampler.destroy renderer.NoiseSampler
+            Texture.destroy renderer.FogNoiseTexture renderer.VulkanContext
             LightMap.destroyIrradiancePipeline renderer.IrradiancePipeline renderer.VulkanContext
             LightMap.destroyEnvironmentFilterPipeline renderer.EnvironmentFilterPipeline renderer.VulkanContext
             PhysicallyBased.destroyPhysicallyBasedPipelines renderer.PhysicallyBasedPipelines renderer.VulkanContext
@@ -6037,9 +6962,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             Texture.destroy renderer.PhysicallyBasedMaterial.SubdermalTexture renderer.VulkanContext
             Texture.destroy renderer.PhysicallyBasedMaterial.FinenessTexture renderer.VulkanContext
             Texture.destroy renderer.PhysicallyBasedMaterial.ScatterTexture renderer.VulkanContext
-            Texture.destroy renderer.PhysicallyBasedMaterial.ClearCoatTexture renderer.VulkanContext
-            Texture.destroy renderer.PhysicallyBasedMaterial.ClearCoatRoughnessTexture renderer.VulkanContext
-            Texture.destroy renderer.PhysicallyBasedMaterial.ClearCoatNormalTexture renderer.VulkanContext
+            Texture.destroy renderer.PhysicallyBasedMaterial.SharedImage0Texture renderer.VulkanContext
+            Texture.destroy renderer.PhysicallyBasedMaterial.SharedImage1Texture renderer.VulkanContext
+            Texture.destroy renderer.PhysicallyBasedMaterial.SharedImage2Texture renderer.VulkanContext
             Texture.destroy renderer.PhysicallyBasedMaterial.UserDefinedImage0Texture renderer.VulkanContext
             Texture.destroy renderer.PhysicallyBasedMaterial.UserDefinedImage1Texture renderer.VulkanContext
             Texture.destroy renderer.PhysicallyBasedMaterial.UserDefinedImage2Texture renderer.VulkanContext
@@ -6051,6 +6976,11 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             for lightMap in renderer.LightMaps.Values do
                 LightMap.destroyLightMap lightMap renderer.VulkanContext
             renderer.LightMaps.Clear ()
+            match renderer.AtmosphereLightMapOpt with
+            | Some atmosphereLightMap ->
+                LightMap.destroyLightMap atmosphereLightMap renderer.VulkanContext
+                renderer.AtmosphereLightMapOpt <- None
+            | None -> ()
 
             // destroy loaded assets
             let renderPackages = renderer.RenderPackages |> Seq.map (fun entry -> entry.Value)
