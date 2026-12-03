@@ -123,7 +123,7 @@ module Gaia =
     let mutable private PhysicsDebugRenderingHeightMaps3d = false
     let mutable private ImGuiDebugWindow = false
     let mutable private EntityHierarchySearchStr = ""
-    let mutable private EntityModificationsOpt = Option<Group * Entity HashSet>.None
+    let mutable private EntityModificationsOpt = Option<EntityModifications>.None
     let mutable private PropagationSourcesSearchStr = ""
     let mutable private AssetViewerSearchStr = ""
     let mutable private LoadPackageName = ""
@@ -179,6 +179,7 @@ module Gaia =
     let mutable private ReloadAssetsRequested = 0
     let mutable private ReloadCodeRequested = (false, 0)
     let mutable private ReloadAllRequested = (false, 0)
+    let mutable private HighlightModifiedEntitiesRequested = 0
     let modal () =
         MessageBoxOpt.IsSome ||
         RecoverableExceptionOpt.IsSome ||
@@ -200,7 +201,8 @@ module Gaia =
         ShowRestartDialog ||
         ReloadAssetsRequested <> 0 ||
         snd ReloadCodeRequested <> 0 ||
-        snd ReloadAllRequested <> 0
+        snd ReloadAllRequested <> 0 ||
+        HighlightModifiedEntitiesRequested <> 0
 
     (* Memoization *)
 
@@ -1119,7 +1121,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let group = simulant :?> Group
             GroupWorldStates <- Map.remove group GroupWorldStates
             match EntityModificationsOpt with
-            | Some (groupModified, _) when group = groupModified -> EntityModificationsOpt <- None
+            | Some modifications when group = modifications.Group -> EntityModificationsOpt <- None
             | Some _ | None -> ()
 
             // when currently the selected group, make sure we select another group, creating a default "Scene" group
@@ -1554,13 +1556,41 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
 
     let private getEntityModified (entity : Entity) =
         match EntityModificationsOpt with
-        | Some (group, entitiesModified) -> entity.Group = group && entitiesModified.Contains entity
+        | Some modifications -> entity.Group = modifications.Group && modifications.EntitiesModified.Contains entity
         | None -> false
 
     let private tryRefreshEntitiesModified (world : World) =
         if world.Functional then
             match Map.tryFind SelectedGroup GroupWorldStates with
-            | Some worldState -> EntityModificationsOpt <- Some (SelectedGroup, World.getEntitiesModified SelectedGroup worldState world)
+            | Some worldState ->
+                let entitiesDiffering = World.getEntitiesDiffering SelectedGroup worldState world
+                EntityModificationsOpt <-
+                    Some
+                        { Group = SelectedGroup
+                          EntitiesDiffering = entitiesDiffering
+                          EntitiesModified = World.getEntityLineages entitiesDiffering }
+            | None -> ()
+
+    /// Refresh the modifications of only the given entities' families, which is much faster than refreshing those of
+    /// the whole group.
+    let private tryRefreshEntityFamiliesModified (entities : Entity seq) (world : World) =
+        if world.Functional then
+            match EntityModificationsOpt with
+            | Some modifications ->
+                match Map.tryFind modifications.Group GroupWorldStates with
+                | Some worldState ->
+                    let entitiesDiffering = modifications.EntitiesDiffering
+                    for entity in entities do
+                        if entity.Group = modifications.Group then
+                            let names = entity.Names
+                            entitiesDiffering.RemoveWhere (fun entityDiffering ->
+                                let namesDiffering = entityDiffering.Names
+                                namesDiffering.Length >= names.Length &&
+                                Array.forall2 (=) names (Array.take names.Length namesDiffering))
+                            |> ignore<int>
+                            entitiesDiffering.UnionWith (World.getEntitiesDiffering entity worldState world)
+                    EntityModificationsOpt <- Some { modifications with EntitiesModified = World.getEntityLineages entitiesDiffering }
+                | None -> ()
             | None -> ()
 
     let private getEntityRevertible (entity : Entity) world =
@@ -1583,7 +1613,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let worldStateOld = world.CurrentState
             try snapshot RevertEntity world
                 for entity in entities do World.revertEntity entity GroupWorldStates[entity.Group] world
-                tryRefreshEntitiesModified world // NOTE: keeping the other entities' modifications shown.
+                tryRefreshEntityFamiliesModified entities world // NOTE: keeping the others' modifications shown.
                 let entitiesSelected = Set.filter (fun (entity : Entity) -> entity.GetExists world) SelectedEntities
                 selectEntities true entitiesSelected world
                 true
@@ -2286,7 +2316,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 elif ImGui.IsKeyPressed ImGuiKey.V && ImGui.IsCtrlDown () then tryPaste PasteAtLook (Option.map cast NewEntityParentOpt) world |> ignore<bool>
                 elif ImGui.IsKeyPressed ImGuiKey.Enter && ImGui.IsCtrlDown () then createEntity false false None None world |> ignore<Entity>
                 elif ImGui.IsKeyPressed ImGuiKey.Delete then tryDeleteSelectedEntity world |> ignore<bool>
-                elif ImGui.IsKeyPressed ImGuiKey.H && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then tryRefreshEntitiesModified world
+                elif ImGui.IsKeyPressed ImGuiKey.H && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then HighlightModifiedEntitiesRequested <- 1
                 elif ImGui.IsKeyPressed ImGuiKey.H && ImGui.IsCtrlUp () && ImGui.IsShiftDown () && ImGui.IsAltUp () then EntityModificationsOpt <- None
                 elif ImGui.IsKeyPressed ImGuiKey.M && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then ManipulationWorld <- not ManipulationWorld
                 elif ImGui.IsKeyPressed ImGuiKey.I && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then ShowInputsDialog <- true
@@ -3145,7 +3175,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                             selectGroup true (Seq.head groupsRemaining)
                         else MessageBoxOpt <- Some "Cannot close protected or only group."
                     if world.Functional then
-                        if ImGui.MenuItem ("Highlight Modified Entities", "H") then tryRefreshEntitiesModified world
+                        if ImGui.MenuItem ("Highlight Modified Entities", "H") then HighlightModifiedEntitiesRequested <- 1
                         if ImGui.MenuItem ("Clear Highlighting", "Shift+H", false, EntityModificationsOpt.IsSome) then EntityModificationsOpt <- None
                     ImGui.EndMenu ()
 
@@ -3376,7 +3406,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                     entityHierarchyFocused <- false
                 if world.Functional then
                     ImGui.SameLine ()
-                    if ImGui.Button "Highlight" then tryRefreshEntitiesModified world
+                    if ImGui.Button "Highlight" then HighlightModifiedEntitiesRequested <- 1
                     if ImGui.IsItemHovered () && ImGui.BeginTooltip () then
                         ImGui.Text "Highlight Modified Entities"
                         ImGui.EndTooltip ()
@@ -4034,6 +4064,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let mutable ssrrEnabled = renderer3dConfig.SsrrEnabled
             let mutable bloomEnabled = renderer3dConfig.BloomEnabled
             let mutable depthOfFieldEnabled = renderer3dConfig.DepthOfFieldEnabled
+            let mutable autoExposureEnabled = renderer3dConfig.AutoExposureEnabled
             let mutable smaaEnabled = renderer3dConfig.SmaaEnabled
             let mutable smaaEdgeDetection = renderer3dConfig.SmaaEdgeDetection.Enumerate
             let mutable smaaThreshold = renderer3dConfig.SmaaThreshold
@@ -4056,6 +4087,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             renderer3dEdited <- ImGui.Checkbox ("Ssrr Enabled", &ssrrEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Bloom Enabled", &bloomEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Depth Of Field Enabled", &depthOfFieldEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Auto Exposure Enabled", &autoExposureEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Smaa Enabled", &smaaEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Combo ("Smaa Edge Detection", &smaaEdgeDetection, SmaaEdgeDetection.Names, SmaaEdgeDetection.Names.Length) || renderer3dEdited
             renderer3dEdited <- ImGui.SliderFloat ("Smaa Threshold", &smaaThreshold, 0.0f, 0.5f) || renderer3dEdited
@@ -4080,6 +4112,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                       SsrrEnabled = ssrrEnabled
                       BloomEnabled = bloomEnabled
                       DepthOfFieldEnabled = depthOfFieldEnabled
+                      AutoExposureEnabled = autoExposureEnabled
                       SmaaEnabled = smaaEnabled
                       SmaaEdgeDetection = SmaaEdgeDetection.makeFromEnumeration smaaEdgeDetection
                       SmaaThreshold = smaaThreshold
@@ -4930,6 +4963,21 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             ReloadAllRequested <- (false, 0)
             SelectedWindowRestoreRequested <- 1 // gives focus back to the window that had it before the dialog took it
 
+    let private imGuiHighlightingModifiedEntitiesDialog world =
+        let title = "Highlighting modified entities..."
+        HighlightModifiedEntitiesRequested <- inc HighlightModifiedEntitiesRequested
+        let highlighting = HighlightModifiedEntitiesRequested = 4 // NOTE: takes multiple frames to see dialog.
+        ImGui.SetNextWindowPos (ImGui.MainViewportCenter, ImGuiCond.Appearing, v2Dup 0.5f)
+        if not (ImGui.IsPopupOpen title) then ImGui.OpenPopup title
+        if ImGui.BeginPopupModal (title, ImGuiWindowFlags.AlwaysAutoResize) then
+            ImGui.Text "Gaia is processing your request. Please wait for processing to complete."
+            if highlighting then ImGui.CloseCurrentPopup ()
+            ImGui.EndPopup ()
+        if highlighting then
+            tryRefreshEntitiesModified world
+            HighlightModifiedEntitiesRequested <- 0
+            SelectedWindowRestoreRequested <- 1 // gives focus back to the window that had it before the dialog took it
+
     let private imGuiSelectedWindowRestoration () =
         SelectedWindowRestoreRequested <- inc SelectedWindowRestoreRequested
         if SelectedWindowRestoreRequested = 4 then
@@ -5106,6 +5154,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 if ReloadAssetsRequested > 0 then imGuiReloadingAssetsDialog world
                 if snd ReloadCodeRequested > 0 then imGuiReloadingCodeDialog (fst ReloadCodeRequested) world
                 if snd ReloadAllRequested > 0 then imGuiReloadingAllDialog (fst ReloadAllRequested) world
+
+                // highlighting modified entities dialog
+                if HighlightModifiedEntitiesRequested > 0 then imGuiHighlightingModifiedEntitiesDialog world
 
                 // attempt to update window viewport
                 if OverlayMode then
