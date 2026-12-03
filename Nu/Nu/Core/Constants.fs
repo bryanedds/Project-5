@@ -294,6 +294,7 @@ module Render =
     let [<Literal>] AutoExposureEnabledLocalDefault = false
     let [<Literal>] AutoExposureReferenceDefault = 0.18f
     let [<Literal>] AutoExposureCenterWeightedDefault = true
+    let [<Literal>] AutoExposureStrengthDefault = 0.6f
     let [<Literal>] AutoExposurePercentileMinDefault = 0.7f
     let [<Literal>] AutoExposurePercentileMaxDefault = 0.95f
     let [<Literal>] AutoExposureScalarMinDefault = 0.25f
@@ -445,8 +446,8 @@ module Environment =
     let [<Literal>] SkyBrightnessDefault = 1.0f // scales the light that the sky scatters, its clouds included
     let [<Literal>] SunBrightnessDefault = 3.0f // lights the sky and the sun light, as bright as a light by default
     let [<Literal>] MoonBrightnessDefault = 0.025f // a full moon's, 1/120 of the sun's, so nights are dark but visible
-    let [<Literal>] StarDensityDefault = 0.035f // the portion of the sky's cells that hold a star
-    let [<Literal>] StarBrightnessDefault = 0.05f // faint enough that stars don't overwhelm a moonlit sky
+    let [<Literal>] StarDensityDefault = 0.005f // the portion of the sky's cells that hold a star
+    let [<Literal>] StarBrightnessDefault = 0.075f // faint enough that stars don't overwhelm a moonlit sky
 
 [<RequireQualifiedAccess>]
 module Audio =
