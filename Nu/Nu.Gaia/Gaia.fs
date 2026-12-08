@@ -101,6 +101,7 @@ module Gaia =
     let mutable private InteractiveInputStr = ""
     let mutable private InteractiveOutputStr = ""
     let mutable private FsiSessionHasProjectCode = false
+    let mutable private SplitterFocusIdOpt = Option<uint32>.None
     let mutable private LogStr = ""
     let private EntityHierarchyIndexed = List<Entity> () // indexed lookup of hierarchy's displayed entities
     let private PropagationSourcesIndexed = List<Entity> () // indexed lookup of the propagation sources displayed
@@ -122,7 +123,7 @@ module Gaia =
     let mutable private PhysicsDebugRenderingHeightMaps3d = false
     let mutable private ImGuiDebugWindow = false
     let mutable private EntityHierarchySearchStr = ""
-    let mutable private EntityModificationsOpt = Option<Group * Entity HashSet>.None
+    let mutable private EntityModificationsOpt = Option<EntityModifications>.None
     let mutable private PropagationSourcesSearchStr = ""
     let mutable private AssetViewerSearchStr = ""
     let mutable private LoadPackageName = ""
@@ -178,6 +179,7 @@ module Gaia =
     let mutable private ReloadAssetsRequested = 0
     let mutable private ReloadCodeRequested = (false, 0)
     let mutable private ReloadAllRequested = (false, 0)
+    let mutable private HighlightModifiedEntitiesRequested = 0
     let modal () =
         MessageBoxOpt.IsSome ||
         RecoverableExceptionOpt.IsSome ||
@@ -199,7 +201,8 @@ module Gaia =
         ShowRestartDialog ||
         ReloadAssetsRequested <> 0 ||
         snd ReloadCodeRequested <> 0 ||
-        snd ReloadAllRequested <> 0
+        snd ReloadAllRequested <> 0 ||
+        HighlightModifiedEntitiesRequested <> 0
 
     (* Memoization *)
 
@@ -970,11 +973,16 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
         World.synchronizeNav3d true navFilePathOpt SelectedScreen world
 
     let private rerenderLightMaps world =
+
+        // set light probes to stale
         World.getGroups SelectedScreen world
         |> Seq.map (fun group -> World.getEntities group world)
         |> Seq.concat
         |> Seq.filter (fun entity -> entity.Has<LightProbeFacet> world)
         |> Seq.iter (fun lightProbe -> lightProbe.SetProbeStale true world)
+
+        // request atmosphere light map render
+        World.enqueueRenderMessage3d (RenderLightMap RenderAtmosphereLightMap) world // NOTE: rerenders it even without light probes.
 
     let private tryMoveSelectedEntityToOrigin skipSnapshot world =
         match getSelectedEntityRoots true world with
@@ -1113,7 +1121,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let group = simulant :?> Group
             GroupWorldStates <- Map.remove group GroupWorldStates
             match EntityModificationsOpt with
-            | Some (groupModified, _) when group = groupModified -> EntityModificationsOpt <- None
+            | Some modifications when group = modifications.Group -> EntityModificationsOpt <- None
             | Some _ | None -> ()
 
             // when currently the selected group, make sure we select another group, creating a default "Scene" group
@@ -1457,6 +1465,13 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 MessageBoxOpt <- Some "Cannot copy a protected simulant (such as an entity created by the ImSim or MMCC API)."
                 false
 
+    let private tryCopySelectedEntityAddress (world : World) =
+        match Seq.tryExactlyOne SelectedEntities with
+        | Some entity when entity.GetExists world ->
+            ImGui.SetClipboardText (scstring entity.EntityAddress) // NOTE: symbolic so it pastes into any address text.
+            true
+        | Some _ | None -> false
+
     let private tryPaste atMouse parentOpt world =
         if World.canPasteEntityFromClipboard world then
             snapshot PasteEntity world
@@ -1541,13 +1556,41 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
 
     let private getEntityModified (entity : Entity) =
         match EntityModificationsOpt with
-        | Some (group, entitiesModified) -> entity.Group = group && entitiesModified.Contains entity
+        | Some modifications -> entity.Group = modifications.Group && modifications.EntitiesModified.Contains entity
         | None -> false
 
     let private tryRefreshEntitiesModified (world : World) =
         if world.Functional then
             match Map.tryFind SelectedGroup GroupWorldStates with
-            | Some worldState -> EntityModificationsOpt <- Some (SelectedGroup, World.getEntitiesModified SelectedGroup worldState world)
+            | Some worldState ->
+                let entitiesDiffering = World.getEntitiesDiffering SelectedGroup worldState world
+                EntityModificationsOpt <-
+                    Some
+                        { Group = SelectedGroup
+                          EntitiesDiffering = entitiesDiffering
+                          EntitiesModified = World.getEntityLineages entitiesDiffering }
+            | None -> ()
+
+    /// Refresh the modifications of only the given entities' families, which is much faster than refreshing those of
+    /// the whole group.
+    let private tryRefreshEntityFamiliesModified (entities : Entity seq) (world : World) =
+        if world.Functional then
+            match EntityModificationsOpt with
+            | Some modifications ->
+                match Map.tryFind modifications.Group GroupWorldStates with
+                | Some worldState ->
+                    let entitiesDiffering = modifications.EntitiesDiffering
+                    for entity in entities do
+                        if entity.Group = modifications.Group then
+                            let names = entity.Names
+                            entitiesDiffering.RemoveWhere (fun entityDiffering ->
+                                let namesDiffering = entityDiffering.Names
+                                namesDiffering.Length >= names.Length &&
+                                Array.forall2 (=) names (Array.take names.Length namesDiffering))
+                            |> ignore<int>
+                            entitiesDiffering.UnionWith (World.getEntitiesDiffering entity worldState world)
+                    EntityModificationsOpt <- Some { modifications with EntitiesModified = World.getEntityLineages entitiesDiffering }
+                | None -> ()
             | None -> ()
 
     let private getEntityRevertible (entity : Entity) world =
@@ -1558,20 +1601,26 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
          | None -> false) &&
         getEntityModified entity
 
+    let private getSelectedEntitiesRevertible world =
+        world
+        |> getSelectedEntityRoots false
+        |> List.filter (fun entity -> getEntityRevertible entity world)
+
     let private tryRevertSelectedEntity world =
-        match Seq.tryExactlyOne SelectedEntities with
-        | Some entity when getEntityRevertible entity world ->
+        match getSelectedEntitiesRevertible world with
+        | [] -> false
+        | entities ->
             let worldStateOld = world.CurrentState
             try snapshot RevertEntity world
-                World.revertEntity entity GroupWorldStates[entity.Group] world
-                tryRefreshEntitiesModified world // NOTE: keeping the other entities' modifications shown.
-                selectEntities true (Set.singleton entity) world
+                for entity in entities do World.revertEntity entity GroupWorldStates[entity.Group] world
+                tryRefreshEntityFamiliesModified entities world // NOTE: keeping the others' modifications shown.
+                let entitiesSelected = Set.filter (fun (entity : Entity) -> entity.GetExists world) SelectedEntities
+                selectEntities true entitiesSelected world
                 true
             with exn ->
                 MessageBoxOpt <- Some ("Could not revert entity due to: " + scstring exn)
                 World.switch worldStateOld world
                 false
-        | Some _ | None -> false
 
     let private tryReloadAssets world =
         let assetSourceDir = TargetDir + "/../../.."
@@ -1629,7 +1678,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                           """<PackageReference Include="JoltPhysicsSharp" Version="2.24.0" />"""
                           """<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />"""
                           """<PackageReference Include="Pfim" Version="0.11.4" />"""
-                          """<PackageReference Include="Prime" Version="11.5.5" />"""
+                          """<PackageReference Include="Prime" Version="11.6.0" />"""
                           """<PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.0" />"""
                           """<PackageReference Include="System.Drawing.Common" Version="11.0.0" />"""
                           """<PackageReference Include="Twizzle.ImGui-Bundle.NET" Version="1.91.5.2" />"""
@@ -2231,8 +2280,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             elif ImGui.IsKeyPressed ImGuiKey.F11 then toggleViewMode FreeMode world
             elif ImGui.IsKeyPressed ImGuiKey.F12 then toggleViewMode CaptureMode world
             elif ImGui.IsKeyPressed ImGuiKey.Enter && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then World.tryToggleWindowFullScreen world
-            elif ImGui.IsKeyPressed ImGuiKey.UpArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then tryReorderSelectedEntity true world
-            elif ImGui.IsKeyPressed ImGuiKey.DownArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then tryReorderSelectedEntity false world
+            elif ImGui.IsKeyPressed ImGuiKey.UpArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () && entityHierarchyFocused then tryReorderSelectedEntity true world
+            elif ImGui.IsKeyPressed ImGuiKey.DownArrow && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () && entityHierarchyFocused then tryReorderSelectedEntity false world
             elif ImGui.IsKeyPressed ImGuiKey.C && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then LogStr <- ""
             elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then ImGuiIniResetRequested <- true
             elif ImGui.IsKeyPressed ImGuiKey.S && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltDown () then step world
@@ -2267,7 +2316,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 elif ImGui.IsKeyPressed ImGuiKey.V && ImGui.IsCtrlDown () then tryPaste PasteAtLook (Option.map cast NewEntityParentOpt) world |> ignore<bool>
                 elif ImGui.IsKeyPressed ImGuiKey.Enter && ImGui.IsCtrlDown () then createEntity false false None None world |> ignore<Entity>
                 elif ImGui.IsKeyPressed ImGuiKey.Delete then tryDeleteSelectedEntity world |> ignore<bool>
-                elif ImGui.IsKeyPressed ImGuiKey.H && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then tryRefreshEntitiesModified world
+                elif ImGui.IsKeyPressed ImGuiKey.H && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then HighlightModifiedEntitiesRequested <- 1
                 elif ImGui.IsKeyPressed ImGuiKey.H && ImGui.IsCtrlUp () && ImGui.IsShiftDown () && ImGui.IsAltUp () then EntityModificationsOpt <- None
                 elif ImGui.IsKeyPressed ImGuiKey.M && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then ManipulationWorld <- not ManipulationWorld
                 elif ImGui.IsKeyPressed ImGuiKey.I && ImGui.IsCtrlUp () && ImGui.IsShiftUp () && ImGui.IsAltUp () then ShowInputsDialog <- true
@@ -2346,6 +2395,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             if ImGui.MenuItem "Cut Entity" then tryCutSelectedEntity world |> ignore<bool>
             if ImGui.MenuItem "Copy Entity" then tryCopySelectedEntity world |> ignore<bool>
             if singular then
+                if ImGui.MenuItem "Copy Entity Address" then tryCopySelectedEntityAddress world |> ignore<bool>
                 if ImGui.MenuItem "Paste Entity" then tryPaste PasteAtLook (Some entity) world |> ignore<bool>
                 if ImGui.MenuItem "Paste Entity at Local Origin" then
                     if tryPaste PasteAtLook (Some entity) world then
@@ -2360,9 +2410,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                         | None -> EntityFileDialogState.FileName <- ""
                         ShowSaveEntityDialog <- true
                     | Some _ | None -> ()
-                if getEntityRevertible entity world then
-                    if ImGui.MenuItem "Revert Entity" then
-                        tryRevertSelectedEntity world |> ignore<bool>
+            if List.notEmpty (getSelectedEntitiesRevertible world) then
+                if ImGui.MenuItem "Revert Entity" then
+                    tryRevertSelectedEntity world |> ignore<bool>
             ImGui.Separator ()
             if singular then
                 if NewEntityParentOpt = Some entity then
@@ -3125,7 +3175,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                             selectGroup true (Seq.head groupsRemaining)
                         else MessageBoxOpt <- Some "Cannot close protected or only group."
                     if world.Functional then
-                        if ImGui.MenuItem ("Highlight Modified Entities", "H") then tryRefreshEntitiesModified world
+                        if ImGui.MenuItem ("Highlight Modified Entities", "H") then HighlightModifiedEntitiesRequested <- 1
                         if ImGui.MenuItem ("Clear Highlighting", "Shift+H", false, EntityModificationsOpt.IsSome) then EntityModificationsOpt <- None
                     ImGui.EndMenu ()
 
@@ -3138,6 +3188,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                     ImGui.Separator ()
                     if ImGui.MenuItem ("Cut Entity", "Ctrl+X") then tryCutSelectedEntity world |> ignore<bool>
                     if ImGui.MenuItem ("Copy Entity", "Ctrl+C") then tryCopySelectedEntity world |> ignore<bool>
+                    if ImGui.MenuItem ("Copy Entity Address", "", false, SelectedEntities.Count = 1) then tryCopySelectedEntityAddress world |> ignore<bool>
                     if ImGui.MenuItem ("Paste Entity", "Ctrl+V") then tryPaste PasteAtLook (Option.map cast NewEntityParentOpt) world |> ignore<bool>
                     ImGui.Separator ()
                     if ImGui.MenuItem ("Open Entity", "Ctrl+Alt+O") then ShowOpenEntityDialog <- true
@@ -3149,7 +3200,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                             | None -> EntityFileDialogState.FileName <- ""
                             ShowSaveEntityDialog <- true
                         | Some _ | None -> ()
-                    let revertible = (match Seq.tryExactlyOne SelectedEntities with Some entity -> getEntityRevertible entity world | None -> false)
+                    let revertible = List.notEmpty (getSelectedEntitiesRevertible world)
                     if ImGui.MenuItem ("Revert Entity", null, false, revertible) then tryRevertSelectedEntity world |> ignore<bool>
                     ImGui.Separator ()
                     if (Seq.tryExactlyOne SelectedEntities).IsSome && NewEntityParentOpt = Seq.tryExactlyOne SelectedEntities then
@@ -3355,7 +3406,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                     entityHierarchyFocused <- false
                 if world.Functional then
                     ImGui.SameLine ()
-                    if ImGui.Button "Highlight" then tryRefreshEntitiesModified world
+                    if ImGui.Button "Highlight" then HighlightModifiedEntitiesRequested <- 1
                     if ImGui.IsItemHovered () && ImGui.BeginTooltip () then
                         ImGui.Text "Highlight Modified Entities"
                         ImGui.EndTooltip ()
@@ -4013,11 +4064,18 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let mutable ssrrEnabled = renderer3dConfig.SsrrEnabled
             let mutable bloomEnabled = renderer3dConfig.BloomEnabled
             let mutable depthOfFieldEnabled = renderer3dConfig.DepthOfFieldEnabled
-            let mutable chromaticAberrationEnabled = renderer3dConfig.ChromaticAberrationEnabled
+            let mutable autoExposureEnabled = renderer3dConfig.AutoExposureEnabled
+            let mutable smaaEnabled = renderer3dConfig.SmaaEnabled
+            let mutable smaaEdgeDetection = renderer3dConfig.SmaaEdgeDetection.Enumerate
+            let mutable smaaThreshold = renderer3dConfig.SmaaThreshold
+            let mutable smaaSearchSteps = renderer3dConfig.SmaaSearchSteps
+            let mutable smaaSearchStepsDiagonal = renderer3dConfig.SmaaSearchStepsDiagonal
+            let mutable smaaCornerRounding = renderer3dConfig.SmaaCornerRounding
             let mutable fxaaEnabled = renderer3dConfig.FxaaEnabled
             let mutable fxaaSpanMax = renderer3dConfig.FxaaSpanMax
             let mutable fxaaReduceMinDivisor = renderer3dConfig.FxaaReduceMinDivisor
             let mutable fxaaReduceMulDivisor = renderer3dConfig.FxaaReduceMulDivisor
+            let mutable chromaticAberrationEnabled = renderer3dConfig.ChromaticAberrationEnabled
             renderer3dEdited <- ImGui.Checkbox ("Sky Box Enabled", &skyBoxEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Light Mapping Enabled", &lightMappingEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Light Shadowing Enabled", &lightShadowingEnabled) || renderer3dEdited
@@ -4029,11 +4087,18 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             renderer3dEdited <- ImGui.Checkbox ("Ssrr Enabled", &ssrrEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Bloom Enabled", &bloomEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Depth Of Field Enabled", &depthOfFieldEnabled) || renderer3dEdited
-            renderer3dEdited <- ImGui.Checkbox ("Chromatic Aberration Enabled", &chromaticAberrationEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Auto Exposure Enabled", &autoExposureEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Smaa Enabled", &smaaEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Combo ("Smaa Edge Detection", &smaaEdgeDetection, SmaaEdgeDetection.Names, SmaaEdgeDetection.Names.Length) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderFloat ("Smaa Threshold", &smaaThreshold, 0.0f, 0.5f) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderInt ("Smaa Search Steps", &smaaSearchSteps, 0, 112) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderInt ("Smaa Search Steps Diagonal", &smaaSearchStepsDiagonal, 0, 20) || renderer3dEdited
+            renderer3dEdited <- ImGui.SliderFloat ("Smaa Corner Rounding", &smaaCornerRounding, 0.0f, 1.0f) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Fxaa Enabled", &fxaaEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.InputFloat ("Fxaa Span Max", &fxaaSpanMax) || renderer3dEdited
             renderer3dEdited <- ImGui.InputFloat ("Fxaa Reduce Min Divisor", &fxaaReduceMinDivisor) || renderer3dEdited
             renderer3dEdited <- ImGui.InputFloat ("Fxaa Reduce Mul Divisor", &fxaaReduceMulDivisor) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Chromatic Aberration Enabled", &chromaticAberrationEnabled) || renderer3dEdited
             if renderer3dEdited then
                 let renderer3dConfig =
                     { SkyBoxEnabled = skyBoxEnabled
@@ -4047,11 +4112,18 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                       SsrrEnabled = ssrrEnabled
                       BloomEnabled = bloomEnabled
                       DepthOfFieldEnabled = depthOfFieldEnabled
-                      ChromaticAberrationEnabled = chromaticAberrationEnabled
+                      AutoExposureEnabled = autoExposureEnabled
+                      SmaaEnabled = smaaEnabled
+                      SmaaEdgeDetection = SmaaEdgeDetection.makeFromEnumeration smaaEdgeDetection
+                      SmaaThreshold = smaaThreshold
+                      SmaaSearchSteps = smaaSearchSteps
+                      SmaaSearchStepsDiagonal = smaaSearchStepsDiagonal
+                      SmaaCornerRounding = smaaCornerRounding
                       FxaaEnabled = fxaaEnabled
                       FxaaSpanMax = fxaaSpanMax
                       FxaaReduceMinDivisor = fxaaReduceMinDivisor
-                      FxaaReduceMulDivisor = fxaaReduceMulDivisor }
+                      FxaaReduceMulDivisor = fxaaReduceMulDivisor
+                      ChromaticAberrationEnabled = chromaticAberrationEnabled }
                 World.enqueueRenderMessage3d (ConfigureRenderer3d renderer3dConfig) world
         ImGui.End ()
 
@@ -4779,6 +4851,11 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             if ImGui.Button "Copy Entity" then
                 tryCopySelectedEntity world |> ignore<bool>
                 ShowEntityContextMenu <- false
+            if (Seq.tryExactlyOne SelectedEntities).IsSome then
+                ImGui.SameLine ()
+                if ImGui.Button "Address" then
+                    tryCopySelectedEntityAddress world |> ignore<bool>
+                    ShowEntityContextMenu <- false
             if ImGui.Button "Paste Entity" then
                 tryPaste PasteAtMouse (Option.map cast NewEntityParentOpt) world |> ignore<bool>
                 ShowEntityContextMenu <- false
@@ -4843,39 +4920,63 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
 
     let private imGuiReloadingAssetsDialog world =
         let title = "Reloading assets..."
+        ReloadAssetsRequested <- inc ReloadAssetsRequested
+        let reloading = ReloadAssetsRequested = 4 // NOTE: takes multiple frames to see dialog.
         ImGui.SetNextWindowPos (ImGui.MainViewportCenter, ImGuiCond.Appearing, v2Dup 0.5f)
         if not (ImGui.IsPopupOpen title) then ImGui.OpenPopup title
         if ImGui.BeginPopupModal (title, ImGuiWindowFlags.AlwaysAutoResize) then
             ImGui.Text "Gaia is processing your request. Please wait for processing to complete."
+            if reloading then ImGui.CloseCurrentPopup ()
             ImGui.EndPopup ()
-        ReloadAssetsRequested <- inc ReloadAssetsRequested
-        if ReloadAssetsRequested = 4 then // NOTE: takes multiple frames to see dialog.
+        if reloading then
             tryReloadAssets world
             ReloadAssetsRequested <- 0
+            SelectedWindowRestoreRequested <- 1 // gives focus back to the window that had it before the dialog took it
 
     let private imGuiReloadingCodeDialog initializing world =
         let title = "Reloading code..."
+        ReloadCodeRequested <- mapSnd inc ReloadCodeRequested
+        let reloading = snd ReloadCodeRequested = 4 // NOTE: takes multiple frames to see dialog.
         ImGui.SetNextWindowPos (ImGui.MainViewportCenter, ImGuiCond.Appearing, v2Dup 0.5f)
         if not (ImGui.IsPopupOpen title) then ImGui.OpenPopup title
         if ImGui.BeginPopupModal (title, ImGuiWindowFlags.AlwaysAutoResize) then
             ImGui.Text "Gaia is processing your request. Please wait for processing to complete."
+            if reloading then ImGui.CloseCurrentPopup ()
             ImGui.EndPopup ()
-        ReloadCodeRequested <- mapSnd inc ReloadCodeRequested
-        if snd ReloadCodeRequested = 4 then // NOTE: takes multiple frames to see dialog.
+        if reloading then
             tryReloadCode initializing world
             ReloadCodeRequested <- (false, 0)
+            SelectedWindowRestoreRequested <- 1 // gives focus back to the window that had it before the dialog took it
 
     let private imGuiReloadingAllDialog initializing world =
         let title = "Reloading assets and code..."
+        ReloadAllRequested <- mapSnd inc ReloadAllRequested
+        let reloading = snd ReloadAllRequested = 4 // NOTE: takes multiple frames to see dialog.
         ImGui.SetNextWindowPos (ImGui.MainViewportCenter, ImGuiCond.Appearing, v2Dup 0.5f)
         if not (ImGui.IsPopupOpen title) then ImGui.OpenPopup title
         if ImGui.BeginPopupModal (title, ImGuiWindowFlags.AlwaysAutoResize) then
             ImGui.Text "Gaia is processing your request. Please wait for processing to complete."
+            if reloading then ImGui.CloseCurrentPopup ()
             ImGui.EndPopup ()
-        ReloadAllRequested <- mapSnd inc ReloadAllRequested
-        if snd ReloadAllRequested = 4 then // NOTE: takes multiple frames to see dialog.
+        if reloading then
             tryReloadAll initializing world
             ReloadAllRequested <- (false, 0)
+            SelectedWindowRestoreRequested <- 1 // gives focus back to the window that had it before the dialog took it
+
+    let private imGuiHighlightingModifiedEntitiesDialog world =
+        let title = "Highlighting modified entities..."
+        HighlightModifiedEntitiesRequested <- inc HighlightModifiedEntitiesRequested
+        let highlighting = HighlightModifiedEntitiesRequested = 4 // NOTE: takes multiple frames to see dialog.
+        ImGui.SetNextWindowPos (ImGui.MainViewportCenter, ImGuiCond.Appearing, v2Dup 0.5f)
+        if not (ImGui.IsPopupOpen title) then ImGui.OpenPopup title
+        if ImGui.BeginPopupModal (title, ImGuiWindowFlags.AlwaysAutoResize) then
+            ImGui.Text "Gaia is processing your request. Please wait for processing to complete."
+            if highlighting then ImGui.CloseCurrentPopup ()
+            ImGui.EndPopup ()
+        if highlighting then
+            tryRefreshEntitiesModified world
+            HighlightModifiedEntitiesRequested <- 0
+            SelectedWindowRestoreRequested <- 1 // gives focus back to the window that had it before the dialog took it
 
     let private imGuiSelectedWindowRestoration () =
         SelectedWindowRestoreRequested <- inc SelectedWindowRestoreRequested
@@ -4981,20 +5082,33 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                         let simulantPropertiesFocused = gamePropertiesFocused || screenPropertiesFocused || groupPropertiesFocused || entityPropertiesFocused
                         (entityHierarchyFocused, simulantPropertiesFocused)
 
-                // HACK: keep the arrow keys from navigating a focused property window, leaving them to eye travel
-                // while tab still navigates, or to the text field being edited there
+                // HACK: keep the arrow keys from navigating a focused property window while tab still navigates,
+                // leaving them to the text field being edited there, or otherwise to eye travel or the advancing game
                 if simulantPropertiesFocused then
-                    let arrowOwnerIdOpt =
-                        if canEditWithKeyboard world then Some keyOwnerId
-                        elif io.WantTextInput then
+                    let arrowOwnerId =
+                        if io.WantTextInput then
                             let activeId = ImGuiInternal.getActiveId ()
-                            if activeId <> 0u then Some activeId else None // 0 is any owner, which imgui disallows
-                        else None
-                    match arrowOwnerIdOpt with
-                    | Some arrowOwnerId ->
-                        for key in [ImGuiKey.UpArrow; ImGuiKey.DownArrow; ImGuiKey.LeftArrow; ImGuiKey.RightArrow] do
-                            ImGuiInternal.setKeyOwner key arrowOwnerId
-                    | None -> ()
+                            if activeId <> 0u then activeId else keyOwnerId // 0 is any owner, which imgui disallows
+                        else keyOwnerId
+                    for key in [ImGuiKey.UpArrow; ImGuiKey.DownArrow; ImGuiKey.LeftArrow; ImGuiKey.RightArrow] do
+                        ImGuiInternal.setKeyOwner key arrowOwnerId
+
+                // HACK: keep enter and space from activating a splitter (such as the bar between docked windows) that
+                // has nav focus. Unlike its scrollbars and resize grips, imgui's SplitterBehavior doesn't pass
+                // ImGuiButtonFlags_NoNavFocus, so clicking a splitter gives it nav focus, after which those keys hold
+                // it as if dragged, snapping it to the mouse. A clicked splitter is told apart by taking the nav focus
+                // while hovered under a resize cursor.
+                if ImGui.IsMouseClicked ImGuiMouseButton.Left then
+                    let cursor = ImGui.GetMouseCursor ()
+                    let resizing = cursor = ImGuiMouseCursor.ResizeEW || cursor = ImGuiMouseCursor.ResizeNS
+                    let focusId = ImGuiInternal.getFocusId ()
+                    let splitterFocused = focusId <> 0u && focusId = ImGuiInternal.getHoveredId () && resizing
+                    SplitterFocusIdOpt <- if splitterFocused then Some focusId else None
+                match SplitterFocusIdOpt with
+                | Some splitterFocusId when splitterFocusId = ImGuiInternal.getFocusId () ->
+                    for key in [ImGuiKey.Enter; ImGuiKey.KeypadEnter; ImGuiKey.Space] do
+                        ImGuiInternal.setKeyOwner key keyOwnerId
+                | Some _ | None -> ()
 
                 // prompt dialogs
                 match MessageBoxOpt with
@@ -5040,6 +5154,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 if ReloadAssetsRequested > 0 then imGuiReloadingAssetsDialog world
                 if snd ReloadCodeRequested > 0 then imGuiReloadingCodeDialog (fst ReloadCodeRequested) world
                 if snd ReloadAllRequested > 0 then imGuiReloadingAllDialog (fst ReloadAllRequested) world
+
+                // highlighting modified entities dialog
+                if HighlightModifiedEntitiesRequested > 0 then imGuiHighlightingModifiedEntitiesDialog world
 
                 // attempt to update window viewport
                 if OverlayMode then
@@ -5088,7 +5205,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let lightProbeModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
-                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
+                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
                 |> SList.ofSeq
             if SList.notEmpty lightProbeModels then
                 World.enqueueRenderMessage3d
@@ -5104,7 +5221,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let lightModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
-                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
+                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
                 |> SList.ofSeq
             if SList.notEmpty lightModels then
                 World.enqueueRenderMessage3d
@@ -5161,6 +5278,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                             (RenderStaticModel
                                 { ModelMatrix = boundsMatrix
                                   CastShadow = false
+                                  Static = false
                                   Presence = Omnipresent
                                   InsetOpt = None
                                   Material = { Material.empty with ClippedOpt = ValueSome true }

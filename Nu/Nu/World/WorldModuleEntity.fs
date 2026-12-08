@@ -396,6 +396,7 @@ module WorldModuleEntity =
         static member internal getEntityVisibleLocal entity world = (World.getEntityState entity world).VisibleLocal
         static member internal getEntityTimeScaled entity world = (World.getEntityState entity world).TimeScaled
         static member internal getEntityCastShadow entity world = (World.getEntityState entity world).CastShadow
+        static member internal getEntityShadowObstructs entity world = (World.getEntityState entity world).ShadowObstructs
         static member internal getEntityPickable entity world = (World.getEntityState entity world).Pickable
         static member internal getEntityAlwaysUpdate entity world = (World.getEntityState entity world).AlwaysUpdate
         static member internal getEntityAlwaysRender entity world = (World.getEntityState entity world).AlwaysRender
@@ -1667,28 +1668,51 @@ module WorldModuleEntity =
             let entityState = World.getEntityState entity world
             let previous = entityState.CastShadow
             if value <> previous then
-                if world.Imperative then
-                    entityState.CastShadow <- value
-                    true
-                else
-                    let entityState = EntityState.copy entityState
-                    entityState.CastShadow <- value
-                    World.setEntityState entityState entity world
-                    true
+                let entityState =
+                    if world.Imperative then
+                        entityState.CastShadow <- value
+                        entityState
+                    else
+                        let entityState = EntityState.copy entityState
+                        entityState.CastShadow <- value
+                        World.setEntityState entityState entity world
+                        entityState
+                World.publishEntityChange (nameof entityState.CastShadow) previous value entityState.PublishChangeEvents entity world
+                true
+            else false
+
+        static member internal setEntityShadowObstructs value entity world =
+            let entityState = World.getEntityState entity world
+            let previous = entityState.ShadowObstructs
+            if value <> previous then
+                let entityState =
+                    if world.Imperative then
+                        entityState.ShadowObstructs <- value
+                        entityState
+                    else
+                        let entityState = EntityState.copy entityState
+                        entityState.ShadowObstructs <- value
+                        World.setEntityState entityState entity world
+                        entityState
+                World.publishEntityChange (nameof entityState.ShadowObstructs) previous value entityState.PublishChangeEvents entity world
+                true
             else false
 
         static member internal setEntityPickable value entity world =
             let entityState = World.getEntityState entity world
             let previous = entityState.Pickable
             if value <> previous then
-                if world.Imperative then
-                    entityState.Pickable <- value
-                    true
-                else
-                    let entityState = EntityState.copy entityState
-                    entityState.Pickable <- value
-                    World.setEntityState entityState entity world
-                    true
+                let entityState =
+                    if world.Imperative then
+                        entityState.Pickable <- value
+                        entityState
+                    else
+                        let entityState = EntityState.copy entityState
+                        entityState.Pickable <- value
+                        World.setEntityState entityState entity world
+                        entityState
+                World.publishEntityChange (nameof entityState.Pickable) previous value entityState.PublishChangeEvents entity world
+                true
             else false
 
         static member internal setEntityOverflowAbsolute value entity world =
@@ -2555,7 +2579,7 @@ module WorldModuleEntity =
             World.updateEntityPresenceOverride entity world
 
             // process entity first time if in the middle of simulant update phase
-            if not skipProcessing && WorldModuleInternal.UpdatingSimulants && World.getEntitySelected entity world then
+            if not skipProcessing && World.getUpdatingSimulants world && World.getEntitySelected entity world then
                 WorldModuleInternal.tryProcessEntity true entity world
 
             // propagate properties
@@ -2776,7 +2800,7 @@ module WorldModuleEntity =
             World.readEntities tryReadOrder tryReadPropagationHistory entityDescriptor.EntityDescriptors entity world |> ignore<Entity list>
 
             // process entity first time if in the middle of simulant update phase
-            if WorldModuleInternal.UpdatingSimulants && World.getEntitySelected entity world then
+            if World.getUpdatingSimulants world && World.getEntitySelected entity world then
                 WorldModuleInternal.tryProcessEntity true entity world
 
             // insert a propagated descriptor if needed
@@ -2980,6 +3004,7 @@ module WorldModuleEntity =
                  ("VisibleLocal", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityVisibleLocal entity world })
                  ("TimeScaled", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityTimeScaled entity world })
                  ("CastShadow", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityCastShadow entity world })
+                 ("ShadowObstructs", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityShadowObstructs entity world })
                  ("Pickable", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityPickable entity world })
                  ("AlwaysUpdate", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityAlwaysUpdate entity world })
                  ("AlwaysRender", fun entity world -> { PropertyType = typeof<bool>; PropertyValue = World.getEntityAlwaysRender entity world })
@@ -3047,6 +3072,7 @@ module WorldModuleEntity =
                  ("VisibleLocal", fun property entity world -> World.setEntityVisibleLocal (property.PropertyValue :?> bool) entity world)
                  ("TimeScaled", fun property entity world -> World.setEntityTimeScaled (property.PropertyValue :?> bool) entity world)
                  ("CastShadow", fun property entity world -> World.setEntityCastShadow (property.PropertyValue :?> bool) entity world)
+                 ("ShadowObstructs", fun property entity world -> World.setEntityShadowObstructs (property.PropertyValue :?> bool) entity world)
                  ("Pickable", fun property entity world -> World.setEntityPickable (property.PropertyValue :?> bool) entity world)
                  ("Static", fun property entity world -> World.setEntityStatic (property.PropertyValue :?> bool) entity world)
                  ("AlwaysUpdate", fun property entity world -> World.setEntityAlwaysUpdate (property.PropertyValue :?> bool) entity world)

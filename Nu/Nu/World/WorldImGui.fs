@@ -1275,6 +1275,170 @@ module WorldImGui =
                         else None
                     | None -> None
                 World.imGuiEditPropertyRecordPlus tryReplaceUserDefinedSettingOpt false name (typeof<MaterialProperties>) properties context world
+            | :? AtmosphereProperties as atmosphereProperties ->
+                let mutable atmosphereEdited = false
+                let mutable aerialPerspectiveScalar = atmosphereProperties.AerialPerspectiveScalar
+                let mutable atmosphereHeight = atmosphereProperties.AtmosphereHeight
+                let mutable cloudAltitudeBottom = atmosphereProperties.CloudAltitudeBottom
+                let mutable cloudAltitudeTop = atmosphereProperties.CloudAltitudeTop
+                let mutable cloudAmbientScalar = atmosphereProperties.CloudAmbientScalar
+                let mutable cloudDensity = atmosphereProperties.CloudDensity
+                let mutable cloudDiffusionScalar = atmosphereProperties.CloudDiffusionScalar
+                let mutable cloudGroundBounceScalar = atmosphereProperties.CloudGroundBounceScalar
+                let mutable cloudScale = atmosphereProperties.CloudScale
+                let mutable cloudShadowScalar = atmosphereProperties.CloudShadowScalar
+                let mutable cloudsEnabled = atmosphereProperties.CloudsEnabled
+                let mutable groundAlbedo = let color = atmosphereProperties.GroundAlbedo in color.V4
+                let mutable groundAltitude = atmosphereProperties.GroundAltitude
+                let mutable mieAbsorptionPerKm = atmosphereProperties.MieAbsorptionPerKm
+                let mutable mieAsymmetry = atmosphereProperties.MieAsymmetry
+                let mutable mieScaleHeight = atmosphereProperties.MieScaleHeight
+                let mutable mieScatteringPerKm = atmosphereProperties.MieScatteringPerKm
+                let mutable ozoneAbsorptionPerKm = atmosphereProperties.OzoneAbsorptionPerKm
+                let mutable ozoneCenterAltitude = atmosphereProperties.OzoneCenterAltitude
+                let mutable ozoneWidth = atmosphereProperties.OzoneWidth
+                let mutable planetRadius = atmosphereProperties.PlanetRadius
+                let mutable rayleighScaleHeight = atmosphereProperties.RayleighScaleHeight
+                let mutable rayleighScatteringPerKm = atmosphereProperties.RayleighScatteringPerKm
+                let mutable skyBrightness = atmosphereProperties.SkyBrightness
+                let mutable starBrightness = atmosphereProperties.StarBrightness
+                let mutable starDensity = atmosphereProperties.StarDensity
+                atmosphereEdited <- ImGui.SliderFloat ("Aerial Perspective Scalar", &aerialPerspectiveScalar, 0.0f, 10.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Atmosphere Height", &atmosphereHeight, 1000.0f, 200000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Altitude Bottom", &cloudAltitudeBottom, 0.0f, 20000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Altitude Top", &cloudAltitudeTop, 0.0f, 20000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Ambient Scalar", &cloudAmbientScalar, 0.0f, 4.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Density", &cloudDensity, 0.0f, 0.128f, "%.4f") || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Diffusion Scalar", &cloudDiffusionScalar, 0.0f, 1.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Ground Bounce Scalar", &cloudGroundBounceScalar, 0.0f, 1.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Scale", &cloudScale, 100.0f, 100000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Cloud Shadow Scalar", &cloudShadowScalar, 0.0f, 1.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.Checkbox ("Clouds Enabled", &cloudsEnabled) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.ColorEdit4 ("Ground Albedo", &groundAlbedo) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Ground Altitude", &groundAltitude, 0.0f, 20000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Mie Absorption Per Km", &mieAbsorptionPerKm, 0.0f, 0.1f, "%.6f") || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Mie Asymmetry", &mieAsymmetry, 0.0f, 0.99f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Mie Scale Height", &mieScaleHeight, 100.0f, 10000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Mie Scattering Per Km", &mieScatteringPerKm, 0.0f, 0.1f, "%.6f") || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat3 ("Ozone Absorption Per Km", &ozoneAbsorptionPerKm, 0.0f, 0.01f, "%.6f") || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Ozone Center Altitude", &ozoneCenterAltitude, 0.0f, 100000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Ozone Width", &ozoneWidth, 0.0f, 100000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.InputFloat ("Planet Radius", &planetRadius, 10000.0f, 100000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Rayleigh Scale Height", &rayleighScaleHeight, 100.0f, 32000.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat3 ("Rayleigh Scattering Per Km", &rayleighScatteringPerKm, 0.0f, 0.1f, "%.6f") || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Sky Brightness", &skyBrightness, 0.0f, 10.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Star Brightness", &starBrightness, 0.0f, 10.0f) || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                atmosphereEdited <- ImGui.SliderFloat ("Star Density", &starDensity, 0.0f, 0.2f, "%.3f") || atmosphereEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                if atmosphereEdited then
+                    let atmosphereProperties =
+                        { AerialPerspectiveScalar = aerialPerspectiveScalar
+                          AtmosphereHeight = atmosphereHeight
+                          CloudAltitudeBottom = cloudAltitudeBottom
+                          CloudAltitudeTop = cloudAltitudeTop
+                          CloudAmbientScalar = cloudAmbientScalar
+                          CloudDensity = cloudDensity
+                          CloudDiffusionScalar = cloudDiffusionScalar
+                          CloudGroundBounceScalar = cloudGroundBounceScalar
+                          CloudScale = cloudScale
+                          CloudShadowScalar = cloudShadowScalar
+                          CloudsEnabled = cloudsEnabled
+                          GroundAlbedo = Color groundAlbedo
+                          GroundAltitude = groundAltitude
+                          MieAbsorptionPerKm = mieAbsorptionPerKm
+                          MieAsymmetry = mieAsymmetry
+                          MieScaleHeight = mieScaleHeight
+                          MieScatteringPerKm = mieScatteringPerKm
+                          OzoneAbsorptionPerKm = ozoneAbsorptionPerKm
+                          OzoneCenterAltitude = ozoneCenterAltitude
+                          OzoneWidth = ozoneWidth
+                          PlanetRadius = planetRadius
+                          RayleighScaleHeight = rayleighScaleHeight
+                          RayleighScatteringPerKm = rayleighScatteringPerKm
+                          SkyBrightness = skyBrightness
+                          StarBrightness = starBrightness
+                          StarDensity = starDensity }
+                    (false, true, atmosphereProperties)
+                else (false, false, atmosphereProperties)
+            | :? WeatherState as weatherState ->
+                let mutable weatherEdited = false
+                let mutable cloudCoverage = weatherState.CloudCoverage
+                let mutable cloudDiffusion = weatherState.CloudDiffusion
+                let mutable cloudEvolution = weatherState.CloudEvolution
+                let mutable fogColor = let color = weatherState.FogColor in color.V4
+                let mutable fogDensity = weatherState.FogDensity
+                let mutable fogFinish = weatherState.FogFinish
+                let mutable fogStart = weatherState.FogStart
+                let mutable fogThickness = weatherState.FogThickness
+                let mutable fogType = weatherState.FogType.Enumerate
+                let mutable fogVariance = weatherState.FogVariance
+                let mutable fogVarianceScale = weatherState.FogVarianceScale
+                let mutable lightningFrequency = weatherState.LightningFrequency
+                let mutable rain = weatherState.Rain
+                let mutable skyBoxAmbientBrightness = weatherState.SkyBoxAmbientBrightness
+                let mutable skyBoxAmbientColor = let color = weatherState.SkyBoxAmbientColor in color.V4
+                let mutable skyBoxBrightness = weatherState.SkyBoxBrightness
+                let mutable skyBoxColor = let color = weatherState.SkyBoxColor in color.V4
+                let mutable snow = weatherState.Snow
+                let mutable snowCover = weatherState.SnowCover
+                let mutable ssvfIntensity = weatherState.SsvfIntensity
+                let mutable wetness = weatherState.Wetness
+                let mutable windStrength = weatherState.WindStrength
+                let mutable windVelocity = weatherState.WindVelocity
+                if ImGui.TreeNode name then
+                    weatherEdited <- ImGui.SliderFloat ("Cloud Coverage", &cloudCoverage, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Cloud Diffusion", &cloudDiffusion, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Cloud Evolution", &cloudEvolution, 0.0f, 4.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.ColorEdit4 ("Fog Color", &fogColor) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if fogType <> LinearFog.Enumerate then
+                        weatherEdited <- ImGui.SliderFloat ("Fog Density", &fogDensity, 0.0f, 0.1f, "%.4f") || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if fogType = LinearFog.Enumerate then
+                        weatherEdited <- ImGui.InputFloat ("Fog Finish", &fogFinish, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if fogType = LinearFog.Enumerate then
+                        weatherEdited <- ImGui.InputFloat ("Fog Start", &fogStart, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.InputFloat ("Fog Thickness", &fogThickness, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.Combo ("Fog Type", &fogType, FogType.Names, FogType.Names.Length) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Fog Variance", &fogVariance, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Fog Variance Scale", &fogVarianceScale, 1.0f, 512.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Lightning Frequency", &lightningFrequency, 0.0f, 20.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Rain", &rain, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Sky Box Ambient Brightness", &skyBoxAmbientBrightness, 0.0f, 2.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.ColorEdit4 ("Sky Box Ambient Color", &skyBoxAmbientColor) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Sky Box Brightness", &skyBoxBrightness, 0.0f, 2.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.ColorEdit4 ("Sky Box Color", &skyBoxColor) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Snow", &snow, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Snow Cover", &snowCover, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Ssvf Intensity", &ssvfIntensity, 0.0f, 5.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Wetness", &wetness, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Wind Strength", &windStrength, 0.0f, 2.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat2 ("Wind Velocity", &windVelocity, -32.0f, 32.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    ImGui.TreePop ()
+                if weatherEdited then
+                    let weatherState =
+                        { CloudCoverage = cloudCoverage
+                          CloudDiffusion = cloudDiffusion
+                          CloudEvolution = cloudEvolution
+                          FogColor = Color fogColor
+                          FogDensity = fogDensity
+                          FogFinish = fogFinish
+                          FogStart = fogStart
+                          FogThickness = max fogThickness 0.0f
+                          FogType = FogType.makeFromEnumeration fogType
+                          FogVariance = fogVariance
+                          FogVarianceScale = fogVarianceScale
+                          LightningFrequency = lightningFrequency
+                          Rain = rain
+                          SkyBoxAmbientBrightness = skyBoxAmbientBrightness
+                          SkyBoxAmbientColor = Color skyBoxAmbientColor
+                          SkyBoxBrightness = skyBoxBrightness
+                          SkyBoxColor = Color skyBoxColor
+                          Snow = snow
+                          SnowCover = snowCover
+                          SsvfIntensity = ssvfIntensity
+                          Wetness = wetness
+                          WindStrength = windStrength
+                          WindVelocity = windVelocity }
+                    (false, true, weatherState)
+                else (false, false, weatherState)
             | :? Justification as justification ->
                 let (_, caseNameEdited, caseName) = World.imGuiSelectCase name ty justification context
                 let justification =
@@ -1388,6 +1552,16 @@ module WorldImGui =
                 let mutable lightShadowDensity = lighting3dConfig.LightShadowDensity
                 let mutable lightMapSingletonBlendMargin = lighting3dConfig.LightMapSingletonBlendMargin
                 let mutable lightExposure = lighting3dConfig.LightExposure
+                let mutable autoExposureEnabled = lighting3dConfig.AutoExposureEnabled
+                let mutable autoExposureStrength = lighting3dConfig.AutoExposureStrength
+                let mutable autoExposureReference = lighting3dConfig.AutoExposureReference
+                let mutable autoExposureCenterWeighted = lighting3dConfig.AutoExposureCenterWeighted
+                let mutable autoExposurePercentileMin = lighting3dConfig.AutoExposurePercentileMin
+                let mutable autoExposurePercentileMax = lighting3dConfig.AutoExposurePercentileMax
+                let mutable autoExposureScalarMin = lighting3dConfig.AutoExposureScalarMin
+                let mutable autoExposureScalarMax = lighting3dConfig.AutoExposureScalarMax
+                let mutable autoExposureLightAdaptationSpeed = lighting3dConfig.AutoExposureLightAdaptationSpeed
+                let mutable autoExposureDarkAdaptationSpeed = lighting3dConfig.AutoExposureDarkAdaptationSpeed
                 let mutable toneMapType = lighting3dConfig.ToneMapType.Enumerate
                 let mutable toneMapSlope = lighting3dConfig.ToneMapSlope
                 let mutable toneMapOffset = lighting3dConfig.ToneMapOffset
@@ -1402,6 +1576,11 @@ module WorldImGui =
                 let mutable fogFinish = lighting3dConfig.FogFinish
                 let mutable fogDensity = lighting3dConfig.FogDensity
                 let mutable fogColor = let color = lighting3dConfig.FogColor in color.V4
+                let mutable fogVariance = lighting3dConfig.FogVariance
+                let mutable fogVarianceScale = lighting3dConfig.FogVarianceScale
+                let mutable fogBaseHeight = lighting3dConfig.FogBaseHeight
+                let mutable fogThickness = lighting3dConfig.FogThickness
+                let mutable fogObstructing = lighting3dConfig.FogObstructing
                 let mutable sssEnabled = lighting3dConfig.SssEnabled
                 let mutable ssaoEnabled = lighting3dConfig.SsaoEnabled
                 let mutable ssaoIntensity = lighting3dConfig.SsaoIntensity
@@ -1414,6 +1593,8 @@ module WorldImGui =
                 let mutable ssvfAsymmetry = lighting3dConfig.SsvfAsymmetry
                 let mutable ssrlEnabled = lighting3dConfig.SsrlEnabled
                 let mutable ssrlIntensity = lighting3dConfig.SsrlIntensity
+                let mutable ssrlTemporal = lighting3dConfig.SsrlTemporal
+                let mutable ssrlTemporalBlend = lighting3dConfig.SsrlTemporalBlend
                 let mutable ssrlDetail = lighting3dConfig.SsrlDetail
                 let mutable ssrlRefinementsMax = lighting3dConfig.SsrlRefinementsMax
                 let mutable ssrlRayThickness = lighting3dConfig.SsrlRayThickness
@@ -1465,6 +1646,32 @@ module WorldImGui =
                 lighting3dEdited <- ImGui.SliderFloat ("Light Map Singleton Blend Margin", &lightMapSingletonBlendMargin, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 ImGui.Text "Exposure / Tone Mapping"
                 lighting3dEdited <- ImGui.SliderFloat ("Light Exposure", &lightExposure, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.Checkbox ("Auto Exposure Enabled", &autoExposureEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Strength", &autoExposureStrength, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("##autoExposureReference", &autoExposureReference, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                ImGui.SameLine ()
+                ImGui.PushID "##captureAutoExposureReference"
+                let autoExposureLuminanceOpt = World.getAutoExposureLuminanceOpt world // NOTE: some only when adapting.
+                ImGui.BeginDisabled autoExposureLuminanceOpt.IsNone
+                if ImGui.Button ("@", v2Dup 19.0f) then
+                    autoExposureReference <- autoExposureLuminanceOpt.Value // keeps the current look here
+                    lighting3dEdited <- true
+                if ImGui.IsItemFocused () then context.FocusProperty ()
+                ImGui.EndDisabled ()
+                ImGui.PopID ()
+                if ImGui.IsItemHovered (ImGuiHoveredFlags.DelayNormal ||| ImGuiHoveredFlags.AllowWhenDisabled) && ImGui.BeginTooltip () then
+                    ImGui.Text "Set the reference to the current luminance, so this view keeps its look."
+                    ImGui.Text "Available while auto-exposure is running."
+                    ImGui.EndTooltip ()
+                ImGui.SameLine ()
+                ImGui.Text "Auto Exposure Reference"
+                lighting3dEdited <- ImGui.Checkbox ("Auto Exposure Center Weighted", &autoExposureCenterWeighted) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Percentile Min", &autoExposurePercentileMin, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Percentile Max", &autoExposurePercentileMax, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Scalar Min", &autoExposureScalarMin, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Scalar Max", &autoExposureScalarMax, 1.0f, 16.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Light Adaptation Speed", &autoExposureLightAdaptationSpeed, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Auto Exposure Dark Adaptation Speed", &autoExposureDarkAdaptationSpeed, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.Combo ("Tone Map Type", &toneMapType, ToneMapType.Names, ToneMapType.Names.Length) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if toneMapType = AgXToneMap.Enumerate then
                     lighting3dEdited <- ImGui.SliderFloat3 ("Tone Map Slope", &toneMapSlope, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -1488,6 +1695,11 @@ module WorldImGui =
                 else
                     lighting3dEdited <- ImGui.SliderFloat ("Fog Density", &fogDensity, 0.0f, 0.1f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.ColorEdit4 ("Fog Color", &fogColor) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Fog Variance", &fogVariance, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Fog Variance Scale", &fogVarianceScale, 1.0f, 512.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.InputFloat ("Fog Base Height", &fogBaseHeight, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.InputFloat ("Fog Thickness", &fogThickness, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.Checkbox ("Fog Obstructing", &fogObstructing) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 ImGui.Text "Sub-Surface Scattering"
                 lighting3dEdited <- ImGui.Checkbox ("Sss Enabled", &sssEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 ImGui.Text "Screen-Space Ambient Occlusion"
@@ -1504,9 +1716,11 @@ module WorldImGui =
                 ImGui.Text "Screen-Space Reflection"
                 lighting3dEdited <- ImGui.Checkbox ("Ssrl Enabled", &ssrlEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Ssrl Intensity", &ssrlIntensity, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.Checkbox ("Ssrl Temporal", &ssrlTemporal) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Ssrl Temporal Blend", &ssrlTemporalBlend, 0.01f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Ssrl Detail", &ssrlDetail, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderInt ("Ssrl Refinements Max", &ssrlRefinementsMax, 0, 32) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                lighting3dEdited <- ImGui.SliderFloat ("Ssrl Ray Thickness", &ssrlRayThickness, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat ("Ssrl Ray Thickness", &ssrlRayThickness, 0.0f, 0.1f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Ssrl Toward Eye Cutoff", &ssrlTowardEyeCutoff, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Ssrl Depth Cutoff", &ssrlDepthCutoff, 0.0f, 128.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Ssrl Depth Cutoff Margin", &ssrlDepthCutoffMargin, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -1561,6 +1775,16 @@ module WorldImGui =
                           LightShadowDensity = lightShadowDensity
                           LightMapSingletonBlendMargin = lightMapSingletonBlendMargin
                           LightExposure = lightExposure
+                          AutoExposureEnabled = autoExposureEnabled
+                          AutoExposureStrength = autoExposureStrength
+                          AutoExposureReference = autoExposureReference
+                          AutoExposureCenterWeighted = autoExposureCenterWeighted
+                          AutoExposurePercentileMin = autoExposurePercentileMin
+                          AutoExposurePercentileMax = autoExposurePercentileMax
+                          AutoExposureScalarMin = autoExposureScalarMin
+                          AutoExposureScalarMax = autoExposureScalarMax
+                          AutoExposureLightAdaptationSpeed = autoExposureLightAdaptationSpeed
+                          AutoExposureDarkAdaptationSpeed = autoExposureDarkAdaptationSpeed
                           ToneMapType = ToneMapType.makeFromEnumeration toneMapType
                           ToneMapSlope = toneMapSlope
                           ToneMapOffset = toneMapOffset
@@ -1575,6 +1799,12 @@ module WorldImGui =
                           FogFinish = fogFinish
                           FogDensity = fogDensity
                           FogColor = Color fogColor
+                          FogVariance = fogVariance
+                          FogVarianceScale = fogVarianceScale
+                          FogVarianceOffset = lighting3dConfig.FogVarianceOffset
+                          FogBaseHeight = fogBaseHeight
+                          FogThickness = max fogThickness 0.0f
+                          FogObstructing = fogObstructing
                           SssEnabled = sssEnabled
                           SsaoEnabled = ssaoEnabled
                           SsaoIntensity = ssaoIntensity
@@ -1587,6 +1817,8 @@ module WorldImGui =
                           SsvfAsymmetry = ssvfAsymmetry
                           SsrlEnabled = ssrlEnabled
                           SsrlIntensity = ssrlIntensity
+                          SsrlTemporal = ssrlTemporal
+                          SsrlTemporalBlend = ssrlTemporalBlend
                           SsrlDetail = ssrlDetail
                           SsrlRefinementsMax = ssrlRefinementsMax
                           SsrlRayThickness = ssrlRayThickness

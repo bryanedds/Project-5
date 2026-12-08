@@ -15,6 +15,7 @@ open Nu
 /// The type of vulkan buffer being utilized.
 type BufferType =
     | Staging
+    | Readback
     | Vertex of UploadEnabled : bool
     | Index of UploadEnabled : bool
     | Instance
@@ -23,13 +24,16 @@ type BufferType =
 
 /// Wraps a vulkan buffer and its metadata.
 /// OPTIMIZATION: this is a struct to avoid reduce GC presence.
+/// OPTIMIZATION: staleness tracking allows skipping the copy of existing contents during buffer growth.
 type [<Struct>] BufferWrapper =
     private
         { mutable VkBuffer_ : VkBuffer
           VmaAllocation_ : VmaAllocation
           Mapping_ : voidptr
           Size_ : int
-          UploadEnabled_ : bool }
+          mutable Stale_ : bool
+          UploadEnabled_ : bool
+          DownloadEnabled_ : bool }
 
     /// The underlying vulkan buffer.
     member this.VkBuffer = this.VkBuffer_
@@ -45,13 +49,15 @@ type [<Struct>] BufferWrapper =
         info
 
     /// Create buffer wrapper.
-    static member createPlus (uploadEnabled, bufferUsage, bufferInfo : VkBufferCreateInfo byref, context : VulkanContext) =
+    static member createPlus (uploadEnabled, downloadEnabled, bufferUsage, stale, bufferInfo : VkBufferCreateInfo byref, context : VulkanContext) =
 
         // allocation create info
         let mutable allocInfo = VmaAllocationCreateInfo ()
         allocInfo.usage <- bufferUsage
         if uploadEnabled then
             allocInfo.flags <- VmaAllocationCreateFlags.HostAccessSequentialWrite ||| VmaAllocationCreateFlags.Mapped
+        elif downloadEnabled then
+            allocInfo.flags <- VmaAllocationCreateFlags.HostAccessRandom ||| VmaAllocationCreateFlags.Mapped
 
         // create vma buffer
         let mutable vkBuffer = Unchecked.defaultof<VkBuffer>
@@ -68,31 +74,37 @@ type [<Struct>] BufferWrapper =
               VmaAllocation_ = vmaAllocation
               Mapping_ = vmaAllocationInfo.pMappedData
               Size_ = int bufferInfo.size
-              UploadEnabled_ = uploadEnabled }
+              Stale_ = stale
+              UploadEnabled_ = uploadEnabled
+              DownloadEnabled_ = downloadEnabled }
 
         // fin
         bufferWrapper
 
     /// Create buffer wrapper.
-    static member create bufferType bufferSize context =
+    static member create bufferType bufferSize stale context =
 
-        // compute uploadability
-        let struct (uploadEnabled, bufferUsage) =
+        // compute uploadability and downloadability
+        let struct (uploadEnabled, downloadEnabled, bufferUsage) =
             match bufferType with
-            | Staging -> struct (true, VmaMemoryUsage.AutoPreferDevice)
-            | Vertex true -> struct (true, VmaMemoryUsage.AutoPreferDevice)
-            | Vertex false -> struct (false, VmaMemoryUsage.AutoPreferDevice)
-            | Index true -> struct (true, VmaMemoryUsage.AutoPreferDevice)
-            | Index false -> struct (false, VmaMemoryUsage.AutoPreferDevice)
-            | Instance -> struct (true, VmaMemoryUsage.AutoPreferDevice)
-            | Uniform -> struct (true, VmaMemoryUsage.AutoPreferDevice)
-            | Storage -> struct (true, VmaMemoryUsage.AutoPreferDevice)
+            | Staging -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
+            | Readback -> struct (false, true, VmaMemoryUsage.AutoPreferHost)
+            | Vertex true -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
+            | Vertex false -> struct (false, false, VmaMemoryUsage.AutoPreferDevice)
+            | Index true -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
+            | Index false -> struct (false, false, VmaMemoryUsage.AutoPreferDevice)
+            | Instance -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
+            | Uniform -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
+            | Storage -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
 
         // make create info
         let mutable createInfo =
             match bufferType with
             | Staging ->
                 let usage = VkBufferUsageFlags.TransferSrc
+                BufferWrapper.makeCreateInfo usage bufferSize
+            | Readback ->
+                let usage = VkBufferUsageFlags.TransferDst
                 BufferWrapper.makeCreateInfo usage bufferSize
             | Vertex uploadEnabled ->
                 let usage =
@@ -117,10 +129,11 @@ type [<Struct>] BufferWrapper =
                 BufferWrapper.makeCreateInfo usage bufferSize
 
         // make buffer
-        BufferWrapper.createPlus (uploadEnabled, bufferUsage, &createInfo, context)
+        BufferWrapper.createPlus (uploadEnabled, downloadEnabled, bufferUsage, stale, &createInfo, context)
 
     /// Write data to buffer if upload is enabled.
-    static member write (offset, alignment, size, count, data, bufferWrapper : BufferWrapper inref, _ : VulkanContext) =
+    static member write (offset, alignment, size, count, data, bufferWrapper : BufferWrapper byref, _ : VulkanContext) =
+        bufferWrapper.Stale_ <- false
         if bufferWrapper.UploadEnabled_ then
             if size > 0 then
                 let stride = Math.Stride (alignment, size)
@@ -155,6 +168,22 @@ type [<Struct>] BufferWrapper =
             else Log.warn "Flush of Vulkan buffer failed because 'size' argument was less than or equal to zero."
         else Log.warn "Flush of Vulkan buffer failed because upload was not enabled for that buffer."
 
+    /// Read data from buffer if download is enabled, which the device must have finished writing.
+    static member read (offset, size, data, bufferWrapper : BufferWrapper inref, context : VulkanContext) =
+        if bufferWrapper.DownloadEnabled_ then
+            if size > 0 then
+                if offset + size <= bufferWrapper.Size_ then
+
+                    // NOTE: we manually invalidate as memory may not be host-coherent on non-windows platforms:
+                    // https://gpuopen-librariesandsdks.github.io/VulkanMemoryAllocator/html/memory_mapping.html#memory_mapping_cache_control
+                    Vma.vmaInvalidateAllocation (context.VmaAllocator, bufferWrapper.VmaAllocation_, uint64 offset, uint64 size) |> Hl.check
+                    let source = NativePtr.add (NativePtr.ofVoidPtr<byte> bufferWrapper.Mapping_) offset
+                    NativePtr.memCopy 0 size (NativePtr.toVoidPtr source) (NativePtr.nativeintToVoidPtr data)
+
+                else Log.warn "Read of Vulkan buffer failed because it exceeded the size of that buffer."
+            else Log.warn "Read of Vulkan buffer failed because 'size' argument was less than or equal to zero."
+        else Log.warn "Read of Vulkan buffer failed because download was not enabled for that buffer."
+
     /// Destroy buffer and allocation.
     static member destroy (bufferWrapper : BufferWrapper byref, context : VulkanContext) =
         if bufferWrapper.VkBuffer_.IsNotNull then
@@ -181,10 +210,10 @@ type VulkanBuffer =
 
     static member private ensureHeight (buffer : VulkanBuffer) context =
         while buffer.BufferWrappersCursor_ >= buffer.BufferWrappers_.Length do
-            let bufferWrappers = Array.init buffer.BufferWrappers_.Length (fun _ -> BufferWrapper.create buffer.BufferType_ buffer.BufferSize_ context)
+            let bufferWrappers = Array.init buffer.BufferWrappers_.Length (fun _ -> BufferWrapper.create buffer.BufferType_ buffer.BufferSize_ true context)
             buffer.BufferWrappers_ <- Array.append buffer.BufferWrappers_ bufferWrappers
 
-    /// Expand current buffer width as necessary.
+    /// Expand current buffer width as necessary, preserving the contents of a widened buffer unless they're stale.
     /// OPTIMIZATION: this may swap unutilized buffers around to best utilize existing buffers.
     static member ensureWidth size (buffer : VulkanBuffer) context =
 
@@ -220,10 +249,11 @@ type VulkanBuffer =
             // otherwise when no fit is found...
             else
 
-                // increase the width of the largest buffer found
+                // increase the width of the largest buffer found, copying its contents only when they may be needed
                 let mutable bufferWrapperOld = &buffer.BufferWrappers_[largestIndex]
-                let mutable bufferWrapperNew = BufferWrapper.create buffer.BufferType_ size context
-                VulkanBuffer.copyData bufferWrapperOld.Size bufferWrapperOld.VkBuffer bufferWrapperNew.VkBuffer context
+                let mutable bufferWrapperNew = BufferWrapper.create buffer.BufferType_ size bufferWrapperOld.Stale_ context
+                if not bufferWrapperOld.Stale_ then
+                    VulkanBuffer.copyData bufferWrapperOld.Size bufferWrapperOld.VkBuffer bufferWrapperNew.VkBuffer context
                 BufferWrapper.destroy (&bufferWrapperOld, context)
                 buffer.BufferWrappers_[largestIndex] <- bufferWrapperNew
 
@@ -240,18 +270,22 @@ type VulkanBuffer =
         DeviceApi.vkCmdCopyBuffer (commandBuffer, source, destination, 1u, &&region)
         ConcurrentCommandQueue.runTransient commandBuffer context.TransientCommandPool context.TransientFence context.RenderQueue
 
-    /// Begin use of this buffer for the current frame.
+    /// Begin use of this buffer for the current frame, marking the contents of its underlying buffers as stale since
+    /// each frame writes what it uses.
     static member beginFrame buffer =
         buffer.BufferWrappersCursor_ <- 0
+        for i in 0 .. dec buffer.BufferWrappers_.Length do
+            buffer.BufferWrappers_[i].Stale_ <- true
 
     /// Advance the cursor.
     static member advance buffer =
         buffer.BufferWrappersCursor_ <- inc buffer.BufferWrappersCursor_
 
     /// Create a new buffer.
+    /// NOTE: its initial underlying buffer isn't known to be stale since data may be copied in rather than written.
     static member create (bufferType : BufferType) bufferSize context =
         { BufferWrappersCursor_ = 0
-          BufferWrappers_ = [|BufferWrapper.create bufferType bufferSize context|]
+          BufferWrappers_ = [|BufferWrapper.create bufferType bufferSize false context|]
           BufferType_ = bufferType
           BufferSize_ = bufferSize }
 
@@ -285,6 +319,17 @@ type VulkanBuffer =
     static member uploadArray (array : 'a array) buffer context =
         use arrayPin = new ArrayPin<_> (array)
         VulkanBuffer.uploadData sizeof<'a> array.Length arrayPin.NativeInt buffer context
+
+    /// Download data from buffer, which the device must have finished writing.
+    static member downloadData size data (buffer : VulkanBuffer) context =
+        let bufferWrapper = &buffer.BufferWrappers_[buffer.BufferWrappersCursor_]
+        BufferWrapper.read (0, size, data, &bufferWrapper, context)
+
+    /// Download a value from buffer, which the device must have finished writing.
+    static member downloadValue<'a when 'a : unmanaged> (buffer : VulkanBuffer) context =
+        let mutable value = Unchecked.defaultof<'a>
+        VulkanBuffer.downloadData sizeof<'a> (asNativeInt &value) buffer context
+        value
 
     /// Create a staging buffer and stage the data.
     static member stageData size data context =

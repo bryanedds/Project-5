@@ -22,6 +22,10 @@ module WorldRender =
         static member getRenderer3dConfig (world : World) =
             world.Subsystems.RendererProcess.Renderer3dConfig
 
+        /// Get the adapted scene luminance that 3d auto-exposure last metered, before exposure, when it's adapting.
+        static member getAutoExposureLuminanceOpt (world : World) =
+            world.Subsystems.RendererProcess.AutoExposureLuminanceOpt
+
         /// Enqueue a rendering message to the world.
         static member enqueueRenderMessage3d (message : RenderMessage3d) world =
             (World.getRendererProcess world).EnqueueMessage3d message
@@ -36,20 +40,20 @@ module WorldRender =
             World.enqueueRenderMessage3d (ConfigureRenderer3d config) world
 
         /// Send a message to the render system to render a billboard using a fast path.
-        static member renderBillboardFast (modelMatrix : Matrix4x4 inref, castShadow, presence, insetOpt, orientUp, planar, material : Material, materialProperties : MaterialProperties, shadowOffset, renderType, renderPass, world) =
-            (World.getRendererProcess world).RenderBillboardFast (&modelMatrix, castShadow, presence, insetOpt, orientUp, planar, material, materialProperties, shadowOffset, renderType, renderPass)
+        static member renderBillboardFast (modelMatrix : Matrix4x4 inref, castShadow, static_, presence, insetOpt, orientUp, planar, material : Material, materialProperties : MaterialProperties, shadowOffset, renderType, renderPass, world) =
+            (World.getRendererProcess world).RenderBillboardFast (&modelMatrix, castShadow, static_, presence, insetOpt, orientUp, planar, material, materialProperties, shadowOffset, renderType, renderPass)
 
         /// Send a message to the render system to render a static model using a fast path.
-        static member renderStaticModelFast (modelMatrix : Matrix4x4 inref, castShadow, presence, insetOpt, material : Material, materialProperties : MaterialProperties, staticModel, renderType, renderPass, world) =
-            (World.getRendererProcess world).RenderStaticModelFast (&modelMatrix, castShadow, presence, insetOpt, material, materialProperties, staticModel, renderType, renderPass)
+        static member renderStaticModelFast (modelMatrix : Matrix4x4 inref, castShadow, static_, presence, insetOpt, material : Material, materialProperties : MaterialProperties, staticModel, renderType, renderPass, world) =
+            (World.getRendererProcess world).RenderStaticModelFast (&modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, staticModel, renderType, renderPass)
 
         /// Send a message to the render system to render a static model surface using a fast path.
-        static member renderStaticModelSurfaceFast (modelMatrix : Matrix4x4 inref, castShadow, presence, insetOpt, material : Material, materialProperties : MaterialProperties, staticModel, surfaceIndex, renderType, renderPass, world) =
-            (World.getRendererProcess world).RenderStaticModelSurfaceFast (&modelMatrix, castShadow, presence, insetOpt, material, materialProperties, staticModel, surfaceIndex, renderType, renderPass)
+        static member renderStaticModelSurfaceFast (modelMatrix : Matrix4x4 inref, castShadow, static_, presence, insetOpt, material : Material, materialProperties : MaterialProperties, staticModel, surfaceIndex, renderType, renderPass, world) =
+            (World.getRendererProcess world).RenderStaticModelSurfaceFast (&modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, staticModel, surfaceIndex, renderType, renderPass)
 
         /// Send a message to the render system to render an animated model using a fast path.
-        static member renderAnimatedModelFast (modelMatrix : Matrix4x4 inref, castShadow, presence, insetOpt, material : Material, materialProperties : MaterialProperties, animations, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass, world) =
-            (World.getRendererProcess world).RenderAnimatedModelFast (&modelMatrix, castShadow, presence, insetOpt, material, materialProperties, animations, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass)
+        static member renderAnimatedModelFast (modelMatrix : Matrix4x4 inref, castShadow, static_, presence, insetOpt, material : Material, materialProperties : MaterialProperties, animations, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass, world) =
+            (World.getRendererProcess world).RenderAnimatedModelFast (&modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, animations, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass)
 
         /// Load a 3d render asset package. Should be used to avoid loading assets at inconvenient times (such as in the
         /// middle of game play!)
@@ -146,7 +150,7 @@ module WorldRender =
                     let slice = box3Slice i margin perimeter
                     let insetOpt =
                         match Metadata.tryGetTextureSizeF spriteImage with
-                        | ValueSome imageSize -> ValueSome (box2SliceInverted i margin (box2 v2Zero imageSize))
+                        | ValueSome imageSize -> ValueSome (box2SliceInverted i margin (box2 v2Zero imageSize.V2))
                         | ValueNone -> ValueNone
                     let mutable spriteTransform = Transform.makePerimeter absolute slice offset elevation // out-of-box gui ignores rotation
                     let perimeter = ValueSome perimeter.Box2

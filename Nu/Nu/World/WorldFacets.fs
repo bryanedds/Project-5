@@ -98,7 +98,7 @@ type StaticSpriteFacet () =
 
     override this.GetAttributesInferred (entity, world) =
         match Metadata.tryGetTextureSizeF (entity.GetStaticImage world) with
-        | ValueSome size -> AttributesInferred.important size.V3 v3Zero
+        | ValueSome size -> AttributesInferred.important (size.WithZ 0.0f) v3Zero
         | ValueNone -> AttributesInferred.important Constants.Engine.Entity2dSizeDefault v3Zero
 
 [<AutoOpen>]
@@ -568,7 +568,7 @@ type BackdroppableFacet () =
         match entity.GetBackdropImageOpt world with
         | Some backdropImage ->
             match Metadata.tryGetTextureSizeF backdropImage with
-            | ValueSome size -> AttributesInferred.important size.V3 v3Zero
+            | ValueSome size -> AttributesInferred.important (size.WithZ 0.0f) v3Zero
             | ValueNone -> AttributesInferred.important Constants.Engine.EntityGuiSizeDefault v3Zero
         | None -> AttributesInferred.important Constants.Engine.EntityGuiSizeDefault v3Zero
 
@@ -668,7 +668,7 @@ type ButtonFacet () =
 
     override this.GetAttributesInferred (entity, world) =
         match Metadata.tryGetTextureSizeF (entity.GetUpImage world) with
-        | ValueSome size -> AttributesInferred.important size.V3 v3Zero
+        | ValueSome size -> AttributesInferred.important (size.WithZ 0.0f) v3Zero
         | ValueNone -> AttributesInferred.important Constants.Engine.EntityGuiSizeDefault v3Zero
 
 [<AutoOpen>]
@@ -784,7 +784,7 @@ type ToggleButtonFacet () =
 
     override this.GetAttributesInferred (entity, world) =
         match Metadata.tryGetTextureSizeF (entity.GetUntoggledImage world) with
-        | ValueSome size -> AttributesInferred.important size.V3 v3Zero
+        | ValueSome size -> AttributesInferred.important (size.WithZ 0.0f) v3Zero
         | ValueNone -> AttributesInferred.important Constants.Engine.EntityGuiSizeDefault v3Zero
 
 [<AutoOpen>]
@@ -895,7 +895,7 @@ type RadioButtonFacet () =
 
     override this.GetAttributesInferred (entity, world) =
         match Metadata.tryGetTextureSizeF (entity.GetUndialedImage world) with
-        | ValueSome size -> AttributesInferred.important size.V3 v3Zero
+        | ValueSome size -> AttributesInferred.important (size.WithZ 0.0f) v3Zero
         | ValueNone -> AttributesInferred.important Constants.Engine.EntityGuiSizeDefault v3Zero
 
 [<AutoOpen>]
@@ -977,7 +977,7 @@ type FillBarFacet () =
 
     override this.GetAttributesInferred (entity, world) =
         match Metadata.tryGetTextureSizeF (entity.GetBorderImage world) with
-        | ValueSome size -> AttributesInferred.important size.V3 v3Zero
+        | ValueSome size -> AttributesInferred.important (size.WithZ 0.0f) v3Zero
         | ValueNone -> AttributesInferred.important Constants.Engine.EntityGuiSizeDefault v3Zero
 
 [<AutoOpen>]
@@ -1365,8 +1365,9 @@ type EffectFacet () =
     override this.Render (renderPass, entity, world) =
 
         // ensure rendering is applicable for this pass
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && entity.GetEffectCastShadow world
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = entity.GetEffectCastShadow world
+        let shadowObstructs = castShadow && entity.GetShadowObstructs world
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
 
             // render effect data token
             let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
@@ -2753,28 +2754,283 @@ module SkyBoxFacetExtensions =
         member this.GetCubeMap world : CubeMap AssetTag = this.Get (nameof this.CubeMap) world
         member this.SetCubeMap (value : CubeMap AssetTag) world = this.Set (nameof this.CubeMap) value world
         member this.CubeMap = lens (nameof this.CubeMap) this this.GetCubeMap this.SetCubeMap
+        member this.GetTimeOfDay world : single = this.Get (nameof this.TimeOfDay) world
+        member this.SetTimeOfDay (value : single) world = this.Set (nameof this.TimeOfDay) value world
+        member this.TimeOfDay = lens (nameof this.TimeOfDay) this this.GetTimeOfDay this.SetTimeOfDay
+        member this.GetDayOfYear world : single = this.Get (nameof this.DayOfYear) world
+        member this.SetDayOfYear (value : single) world = this.Set (nameof this.DayOfYear) value world
+        member this.DayOfYear = lens (nameof this.DayOfYear) this this.GetDayOfYear this.SetDayOfYear
+        member this.GetLatitude world : single = this.Get (nameof this.Latitude) world
+        member this.SetLatitude (value : single) world = this.Set (nameof this.Latitude) value world
+        member this.Latitude = lens (nameof this.Latitude) this this.GetLatitude this.SetLatitude
+        member this.GetNorthYaw world : single = this.Get (nameof this.NorthYaw) world
+        member this.SetNorthYaw (value : single) world = this.Set (nameof this.NorthYaw) value world
+        member this.NorthYaw = lens (nameof this.NorthYaw) this this.GetNorthYaw this.SetNorthYaw
+        member this.GetMoonPhase world : single = this.Get (nameof this.MoonPhase) world
+        member this.SetMoonPhase (value : single) world = this.Set (nameof this.MoonPhase) value world
+        member this.MoonPhase = lens (nameof this.MoonPhase) this this.GetMoonPhase this.SetMoonPhase
+        member this.GetSunColor world : Color = this.Get (nameof this.SunColor) world
+        member this.SetSunColor (value : Color) world = this.Set (nameof this.SunColor) value world
+        member this.SunColor = lens (nameof this.SunColor) this this.GetSunColor this.SetSunColor
+        member this.GetSunBrightness world : single = this.Get (nameof this.SunBrightness) world
+        member this.SetSunBrightness (value : single) world = this.Set (nameof this.SunBrightness) value world
+        member this.SunBrightness = lens (nameof this.SunBrightness) this this.GetSunBrightness this.SetSunBrightness
+        member this.GetMoonBrightness world : single = this.Get (nameof this.MoonBrightness) world
+        member this.SetMoonBrightness (value : single) world = this.Set (nameof this.MoonBrightness) value world
+        member this.MoonBrightness = lens (nameof this.MoonBrightness) this this.GetMoonBrightness this.SetMoonBrightness
+        member this.GetNightColor world : Color = this.Get (nameof this.NightColor) world
+        member this.SetNightColor (value : Color) world = this.Set (nameof this.NightColor) value world
+        member this.NightColor = lens (nameof this.NightColor) this this.GetNightColor this.SetNightColor
+        member this.GetNightBrightness world : single = this.Get (nameof this.NightBrightness) world
+        member this.SetNightBrightness (value : single) world = this.Set (nameof this.NightBrightness) value world
+        member this.NightBrightness = lens (nameof this.NightBrightness) this this.GetNightBrightness this.SetNightBrightness
+        member this.GetDuskColor world : Color = this.Get (nameof this.DuskColor) world
+        member this.SetDuskColor (value : Color) world = this.Set (nameof this.DuskColor) value world
+        member this.DuskColor = lens (nameof this.DuskColor) this this.GetDuskColor this.SetDuskColor
+        member this.GetSun world : Entity Address = this.Get (nameof this.Sun) world
+        member this.SetSun (value : Entity Address) world = this.Set (nameof this.Sun) value world
+        member this.Sun = lens (nameof this.Sun) this this.GetSun this.SetSun
+        member this.GetMoon world : Entity Address = this.Get (nameof this.Moon) world
+        member this.SetMoon (value : Entity Address) world = this.Set (nameof this.Moon) value world
+        member this.Moon = lens (nameof this.Moon) this this.GetMoon this.SetMoon
+        
+        /// Compute the directions toward the sun and the moon and the rotation of the stars at a time of day in hours, a
+        /// day of the year, a latitude and a north yaw, and a phase of the moon.
+        member this.ComputeCelestials world =
+            Celestial.compute
+                (this.GetTimeOfDay world)
+                (this.GetDayOfYear world)
+                (this.GetLatitude world)
+                (this.GetNorthYaw world)
+                (this.GetMoonPhase world)
 
-/// Augments an entity with sky box.
+        /// Drive the light standing in for the sun from its direction, tinting it by its transmittance, and shining it
+        /// from no lower than the least light elevation so that its shadows stay short enough for what casts them to
+        /// lie within its shadow's reach.
+        member this.DriveSunLight
+            (sunDirection : Vector3)
+            (sunColor : Color)
+            (sunOpt : Entity option)
+            (sunBrightness : single)
+            (computeTransmittance : Vector3 -> Vector3) world =
+            match sunOpt with
+            | Some sun when sun.GetExists world ->
+                let (color, brightness) = Celestial.computeLightColorAndBrightness sunColor sunBrightness (computeTransmittance sunDirection)
+                sun.SetRotation (Celestial.computeLightRotation -(Celestial.clampLightElevation Constants.Environment.LightElevationMin sunDirection)) world
+                sun.SetColor color world
+                sun.SetBrightness brightness world
+            | Some _ | None -> ()
+
+        /// Drive the light standing in for the moon from its direction, tinting it by its transmittance and the
+        /// fraction of it that is lit by the sun, and shining it from no lower than the least light elevation so that
+        /// its shadows stay short enough for what casts them to lie within its shadow's reach.
+        member this.DriveMoonLight
+            (sunDirection : Vector3)
+            (moonDirection : Vector3)
+            (moonBrightness : single)
+            (moonOpt : Entity option)
+            (computeTransmittance : Vector3 -> Vector3) world =
+            match moonOpt with
+            | Some moon when moon.GetExists world ->
+                let litFraction = 0.5f * (1.0f - Vector3.Dot (sunDirection, moonDirection))
+                let (color, brightness) = Celestial.computeLightColorAndBrightness Color.White (moonBrightness * litFraction) (computeTransmittance moonDirection)
+                moon.SetRotation (Celestial.computeLightRotation -(Celestial.clampLightElevation Constants.Environment.LightElevationMin moonDirection)) world
+                moon.SetColor color world
+                moon.SetBrightness brightness world
+            | Some _ | None -> ()
+
+/// Augments an entity with a sky box that dims and tints with its time of day and drives its sun and moon lights.
 type SkyBoxFacet () =
     inherit Facet (false, false, false)
 
+    // drive the sun and moon lights, tinting them through a default atmosphere since a sky box has none of its own
+    static let driveLights (entity : Entity) world =
+        let (sunDirection, moonDirection, _) = entity.ComputeCelestials world
+        let properties = AtmosphereProperties.defaultProperties
+        let computeTransmittance direction = AtmosphereProperties.computeTransmittance properties.GroundAltitude direction properties
+        entity.DriveSunLight sunDirection (entity.GetSunColor world) (tryResolve (entity.GetSun world) entity) (entity.GetSunBrightness world) computeTransmittance world
+        entity.DriveMoonLight sunDirection moonDirection (entity.GetMoonBrightness world) (tryResolve (entity.GetMoon world) entity) computeTransmittance world
+
+    // compute the tint and brightness that daylight gives the sky box, warmest near the horizon at dusk and dawn
+    static let computeDaylight (entity : Entity) world =
+        let (sunDirection, _, _) = entity.ComputeCelestials world
+        let smoothstep edge0 edge1 (x : single) =
+            let t = Math.Clamp ((x - edge0) / (edge1 - edge0), 0.0f, 1.0f)
+            t * t * (3.0f - 2.0f * t)
+        let lerpColor (x : Color) (y : Color) (t : single) =
+            Color (x.R + (y.R - x.R) * t, x.G + (y.G - x.G) * t, x.B + (y.B - x.B) * t, x.A + (y.A - x.A) * t)
+        let daylight = smoothstep Constants.Environment.SkyBoxTwilightBegin Constants.Environment.SkyBoxTwilightEnd sunDirection.Y
+        let dusk = 1.0f - smoothstep 0.0f Constants.Environment.SkyBoxDuskWidth (abs sunDirection.Y)
+        let tint = lerpColor (lerpColor (entity.GetNightColor world) Color.White daylight) (entity.GetDuskColor world) dusk
+        let nightBrightness = entity.GetNightBrightness world
+        (tint, nightBrightness + (1.0f - nightBrightness) * daylight)
+
+    static let handleSkyBoxChange (evt : Event<ChangeData, Entity>) world =
+        driveLights evt.Subscriber world
+        Cascade
+
     static member Properties =
         [define Entity.Presence Omnipresent
-         define Entity.Static true
          define Entity.AmbientColor Color.White
          define Entity.AmbientBrightness 0.5f
          define Entity.Color Color.White
          define Entity.Brightness 1.0f
-         define Entity.CubeMap Assets.Default.SkyBoxMap]
+         define Entity.CubeMap Assets.Default.SkyBoxMap
+         define Entity.TimeOfDay 10.0f // in hours, from 0 to 24
+         define Entity.DayOfYear 172.0f // in days, from 0 to 365, with 172 being the northern summer solstice
+         define Entity.Latitude 0.61086524f // from -pi/2 to pi/2
+         define Entity.NorthYaw 0.0f // from -Z
+         define Entity.MoonPhase 0.5f // from 0 to 1, with 0 being a new moon and 0.5 being a full moon
+         define Entity.SunColor Color.White
+         define Entity.SunBrightness Constants.Environment.SunBrightnessDefault
+         define Entity.MoonBrightness Constants.Environment.MoonBrightnessDefault
+         define Entity.NightColor (Color (0.35f, 0.45f, 0.75f, 1.0f)) // tints the sky box at night
+         define Entity.NightBrightness 0.05f // portion of its brightness that the sky box keeps at night
+         define Entity.DuskColor (Color (1.0f, 0.55f, 0.35f, 1.0f)) // tints the sky box at dusk and dawn
+         define Entity.Sun (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Sun"|])
+         define Entity.Moon (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Moon"|])]
+
+    override this.Register (entity, world) =
+        World.sense (nameof handleSkyBoxChange) entity.TimeOfDay.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.DayOfYear.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.Latitude.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.NorthYaw.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.MoonPhase.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.SunColor.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.SunBrightness.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.MoonBrightness.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.Sun.ChangeEvent entity (nameof SkyBoxFacet) world
+        World.sense (nameof handleSkyBoxChange) entity.Moon.ChangeEvent entity (nameof SkyBoxFacet) world
+
+        // drive lights once the frame's entities have registered since the lights may register after this entity
+        World.defer (fun world -> if entity.GetExists world then driveLights entity world) entity world
+
+    override this.Update (entity, world) =
+
+        // drive lights since their relations may resolve to lights created later
+        driveLights entity world
 
     override this.Render (renderPass, entity, world) =
+        let (tint, scalar) = computeDaylight entity world
+        let tintColor (color : Color) = Color (color.R * tint.R, color.G * tint.G, color.B * tint.B, color.A)
         World.enqueueRenderMessage3d
             (RenderSkyBox
+                { AmbientColor = tintColor (entity.GetAmbientColor world)
+                  AmbientBrightness = entity.GetAmbientBrightness world * scalar
+                  CubeMapColor = tintColor (entity.GetColor world)
+                  CubeMapBrightness = entity.GetBrightness world * scalar
+                  CubeMap = entity.GetCubeMap world
+                  RenderPass = renderPass })
+            world
+
+[<AutoOpen>]
+module AtmosphereFacetExtensions =
+    type Entity with
+        member this.GetAtmosphereProperties world : AtmosphereProperties = this.Get (nameof this.AtmosphereProperties) world
+        member this.SetAtmosphereProperties (value : AtmosphereProperties) world = this.Set (nameof this.AtmosphereProperties) value world
+        member this.AtmosphereProperties = lens (nameof this.AtmosphereProperties) this this.GetAtmosphereProperties this.SetAtmosphereProperties
+        member this.GetSunAngularRadius world : single = this.Get (nameof this.SunAngularRadius) world
+        member this.SetSunAngularRadius (value : single) world = this.Set (nameof this.SunAngularRadius) value world
+        member this.SunAngularRadius = lens (nameof this.SunAngularRadius) this this.GetSunAngularRadius this.SetSunAngularRadius
+        member this.GetMoonAngularRadius world : single = this.Get (nameof this.MoonAngularRadius) world
+        member this.SetMoonAngularRadius (value : single) world = this.Set (nameof this.MoonAngularRadius) value world
+        member this.MoonAngularRadius = lens (nameof this.MoonAngularRadius) this this.GetMoonAngularRadius this.SetMoonAngularRadius
+        member this.GetCloudCoverage world : single = this.Get (nameof this.CloudCoverage) world
+        member this.SetCloudCoverage (value : single) world = this.Set (nameof this.CloudCoverage) value world
+        member this.CloudCoverage = lens (nameof this.CloudCoverage) this this.GetCloudCoverage this.SetCloudCoverage
+        member this.GetCloudVelocity world : Vector3 = this.Get (nameof this.CloudVelocity) world
+        member this.SetCloudVelocity (value : Vector3) world = this.Set (nameof this.CloudVelocity) value world
+        member this.CloudVelocity = lens (nameof this.CloudVelocity) this this.GetCloudVelocity this.SetCloudVelocity
+        member this.GetCloudOffset world : Vector3 = this.Get (nameof this.CloudOffset) world
+        member this.SetCloudOffset (value : Vector3) world = this.Set (nameof this.CloudOffset) value world
+        member this.CloudOffset = lens (nameof this.CloudOffset) this this.GetCloudOffset this.SetCloudOffset
+        member this.GetGroundHeight world : single = this.Get (nameof this.GroundHeight) world
+        member this.SetGroundHeight (value : single) world = this.Set (nameof this.GroundHeight) value world
+        member this.GroundHeight = lens (nameof this.GroundHeight) this this.GetGroundHeight this.SetGroundHeight
+
+/// Augments an entity with a physically-based atmosphere that draws the sky, sun, moon, and stars in place of any sky
+/// box, fogs the scene with aerial perspective, and drives its sun and moon lights as its time of day passes.
+type AtmosphereFacet () =
+    inherit Facet (false, false, false)
+
+    static let driveLights (entity : Entity) world =
+        let (sunDirection, moonDirection, _) = entity.ComputeCelestials world
+        let properties = AtmosphereProperties.defaultProperties
+        let computeTransmittance direction = AtmosphereProperties.computeTransmittance properties.GroundAltitude direction properties
+        entity.DriveSunLight sunDirection (entity.GetSunColor world) (tryResolve (entity.GetSun world) entity) (entity.GetSunBrightness world) computeTransmittance world
+        entity.DriveMoonLight sunDirection moonDirection (entity.GetMoonBrightness world) (tryResolve (entity.GetMoon world) entity) computeTransmittance world
+
+    static let handleAtmosphereChange (evt : Event<ChangeData, Entity>) world =
+        driveLights evt.Subscriber world
+        Cascade
+
+    static member Properties =
+        [define Entity.Presence Omnipresent
+         define Entity.AmbientColor Color.White // tints the atmosphere's light map, lighting where no probe applies
+         define Entity.AmbientBrightness 0.5f // scales the atmosphere's light map, lighting where no probe applies
+         define Entity.AtmosphereProperties AtmosphereProperties.defaultProperties
+         define Entity.TimeOfDay 10.0f // in hours, from 0 to 24
+         define Entity.DayOfYear 172.0f // in days, from 0 to 365, with 172 being the northern summer solstice
+         define Entity.Latitude 0.61086524f // from -pi/2 to pi/2
+         define Entity.NorthYaw 0.0f // from -Z
+         define Entity.MoonPhase 0.5f // from 0 to 1, with 0 being a new moon and 0.5 being a full moon
+         define Entity.SunColor Color.White
+         define Entity.SunBrightness Constants.Environment.SunBrightnessDefault
+         define Entity.SunAngularRadius 0.01f // slightly above the real sun's for visibility
+         define Entity.MoonBrightness Constants.Environment.MoonBrightnessDefault
+         define Entity.MoonAngularRadius 0.01f
+         define Entity.CloudCoverage 0.3f // from 0 to 1
+         define Entity.CloudVelocity (v3 12.0f 9.0f 6.0f) // y evolving their shapes
+         define Entity.CloudOffset v3Zero // accumulated from the clouds' velocity
+         define Entity.GroundHeight 0.0f // the scene height at which the atmosphere's ground lies
+         define Entity.Sun (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Sun"|])
+         define Entity.Moon (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Moon"|])]
+
+    override this.Register (entity, world) =
+        World.sense (nameof handleAtmosphereChange) entity.AtmosphereProperties.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.TimeOfDay.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.DayOfYear.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.Latitude.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.NorthYaw.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.MoonPhase.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.SunColor.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.SunBrightness.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.MoonBrightness.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.Sun.ChangeEvent entity (nameof AtmosphereFacet) world
+        World.sense (nameof handleAtmosphereChange) entity.Moon.ChangeEvent entity (nameof AtmosphereFacet) world
+
+        // drive lights once the frame's entities have registered since the lights may register after this entity
+        World.defer (fun world -> if entity.GetExists world then driveLights entity world) entity world
+
+    override this.Update (entity, world) =
+
+        // drift clouds
+        let cloudVelocity = entity.GetCloudVelocity world
+        if cloudVelocity <> v3Zero then
+            let gameDelta = if entity.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
+            entity.SetCloudOffset (entity.GetCloudOffset world + cloudVelocity * gameDelta.SecondsF) world
+
+        // drive lights since their relations may resolve to lights created later
+        driveLights entity world
+
+    override this.Render (renderPass, entity, world) =
+        let (sunDirection, moonDirection, starRotation) = entity.ComputeCelestials world
+        World.enqueueRenderMessage3d
+            (RenderAtmosphere
                 { AmbientColor = entity.GetAmbientColor world
                   AmbientBrightness = entity.GetAmbientBrightness world
-                  CubeMapColor = entity.GetColor world
-                  CubeMapBrightness = entity.GetBrightness world
-                  CubeMap = entity.GetCubeMap world
+                  AtmosphereProperties = entity.GetAtmosphereProperties world
+                  SunDirection = sunDirection
+                  SunColor = entity.GetSunColor world
+                  SunBrightness = entity.GetSunBrightness world
+                  SunAngularRadius = entity.GetSunAngularRadius world
+                  MoonDirection = moonDirection
+                  MoonBrightness = entity.GetMoonBrightness world
+                  MoonAngularRadius = entity.GetMoonAngularRadius world
+                  StarRotation = starRotation
+                  CloudCoverage = entity.GetCloudCoverage world
+                  CloudOffset = entity.GetCloudOffset world
+                  GroundHeight = entity.GetGroundHeight world
                   RenderPass = renderPass })
             world
 
@@ -3052,7 +3308,7 @@ type Light3dFacet () =
         let brightness = entity.GetBrightness world
         let lightCutoff = entity.GetLightCutoff world
         let world =
-            if entity.GetAutoAttenuate world then
+            if entity.GetAutoAttenuate world && brightness > 0.0f && lightCutoff > 0.0f then
                 entity.SetAttenuationLinear (1.0f / (brightness * lightCutoff)) world
                 entity.SetAttenuationQuadratic (1.0f / (brightness * lightCutoff * lightCutoff)) world
                 world
@@ -3188,9 +3444,11 @@ type StaticBillboardFacet () =
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && transform.CastShadow
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = transform.CastShadow
+        let shadowObstructs = castShadow && transform.ShadowObstructs
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
             let affineMatrix = transform.AffineMatrix
+            let static_ = transform.Static
             let presence = transform.Presence
             let insetOpt = entity.GetInsetOpt world
             let material = entity.GetMaterial world
@@ -3202,7 +3460,7 @@ type StaticBillboardFacet () =
                 match entity.GetRenderStyle world with
                 | Deferred -> DeferredRenderType
                 | Forward (subsort, sort) -> ForwardRenderType (subsort, sort)
-            World.renderBillboardFast (&affineMatrix, castShadow, presence, ValueOption.ofOption insetOpt, orientUp, planar, material, properties, shadowOffset, renderType, renderPass, world)
+            World.renderBillboardFast (&affineMatrix, castShadow, static_, presence, ValueOption.ofOption insetOpt, orientUp, planar, material, properties, shadowOffset, renderType, renderPass, world)
 
     override this.RayCast (ray, entity, world) =
         // TODO: P1: intersect against oriented quad rather than bounds.
@@ -3234,7 +3492,8 @@ type AnimatedBillboardFacet () =
         else None
 
     static member Properties =
-        [define Entity.StartTime GameTime.zero
+        [define Entity.ShadowObstructs false
+         define Entity.StartTime GameTime.zero
          define Entity.CelSize (Vector2 (32.0f, 32.0f))
          define Entity.CelCount 16
          define Entity.CelRun 4
@@ -3254,9 +3513,11 @@ type AnimatedBillboardFacet () =
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && transform.CastShadow
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = transform.CastShadow
+        let shadowObstructs = castShadow && transform.ShadowObstructs
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
             let affineMatrix = transform.AffineMatrix
+            let static_ = transform.Static
             let presence = transform.Presence
             let insetOpt = getSpriteInsetOpt entity world
             let material = entity.GetMaterial world
@@ -3268,7 +3529,7 @@ type AnimatedBillboardFacet () =
                 match entity.GetRenderStyle world with
                 | Deferred -> DeferredRenderType
                 | Forward (subsort, sort) -> ForwardRenderType (subsort, sort)
-            World.renderBillboardFast (&affineMatrix, castShadow, presence, ValueOption.ofOption insetOpt, orientUp, planar, material, properties, shadowOffset, renderType, renderPass, world)
+            World.renderBillboardFast (&affineMatrix, castShadow, static_, presence, ValueOption.ofOption insetOpt, orientUp, planar, material, properties, shadowOffset, renderType, renderPass, world)
 
     override this.RayCast (ray, entity, world) =
         // TODO: P1: intersect against oriented quad rather than bounds.
@@ -3494,8 +3755,9 @@ type BasicStaticBillboardEmitterFacet () =
             processOutput output entity world
 
     override this.Render (renderPass, entity, world) =
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && entity.GetEmitterCastShadow world
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = entity.GetEmitterCastShadow world
+        let shadowObstructs = castShadow && entity.GetShadowObstructs world
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
             let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
             let presence = entity.GetPresence world
             let particleSystem = entity.GetParticleSystem world
@@ -3516,9 +3778,9 @@ type BasicStaticBillboardEmitterFacet () =
                               SubdermalImageOpt = match emitterMaterial.SubdermalImageOpt with ValueSome subdermalImage -> ValueSome subdermalImage | ValueNone -> descriptor.Material.SubdermalImageOpt
                               FinenessImageOpt = match emitterMaterial.FinenessImageOpt with ValueSome finenessImage -> ValueSome finenessImage | ValueNone -> descriptor.Material.FinenessImageOpt
                               ScatterImageOpt = match emitterMaterial.ScatterImageOpt with ValueSome scatterImage -> ValueSome scatterImage | ValueNone -> descriptor.Material.ScatterImageOpt
-                              ClearCoatImageOpt = match emitterMaterial.ClearCoatImageOpt with ValueSome clearCoatImage -> ValueSome clearCoatImage | ValueNone -> descriptor.Material.ClearCoatImageOpt
-                              ClearCoatRoughnessImageOpt = match emitterMaterial.ClearCoatRoughnessImageOpt with ValueSome clearCoatRoughnessImage -> ValueSome clearCoatRoughnessImage | ValueNone -> descriptor.Material.ClearCoatRoughnessImageOpt
-                              ClearCoatNormalImageOpt = match emitterMaterial.ClearCoatNormalImageOpt with ValueSome clearCoatNormalImage -> ValueSome clearCoatNormalImage | ValueNone -> descriptor.Material.ClearCoatNormalImageOpt
+                              SharedImage0Opt = match emitterMaterial.SharedImage0Opt with ValueSome sharedImage0 -> ValueSome sharedImage0 | ValueNone -> descriptor.Material.SharedImage0Opt
+                              SharedImage1Opt = match emitterMaterial.SharedImage1Opt with ValueSome sharedImage1 -> ValueSome sharedImage1 | ValueNone -> descriptor.Material.SharedImage1Opt
+                              SharedImage2Opt = match emitterMaterial.SharedImage2Opt with ValueSome sharedImage2 -> ValueSome sharedImage2 | ValueNone -> descriptor.Material.SharedImage2Opt
                               UserDefinedImage0Opt = match emitterMaterial.UserDefinedImage0Opt with ValueSome userDefinedImage -> ValueSome userDefinedImage | ValueNone -> descriptor.Material.UserDefinedImage0Opt
                               UserDefinedImage1Opt = match emitterMaterial.UserDefinedImage1Opt with ValueSome userDefinedImage -> ValueSome userDefinedImage | ValueNone -> descriptor.Material.UserDefinedImage1Opt
                               UserDefinedImage2Opt = match emitterMaterial.UserDefinedImage2Opt with ValueSome userDefinedImage -> ValueSome userDefinedImage | ValueNone -> descriptor.Material.UserDefinedImage2Opt
@@ -3544,8 +3806,14 @@ type BasicStaticBillboardEmitterFacet () =
                               SubsurfaceCutoffOpt = match emitterProperties.SubsurfaceCutoffOpt with ValueSome subsurfaceCutoff -> ValueSome subsurfaceCutoff | ValueNone -> descriptor.MaterialProperties.SubsurfaceCutoffOpt
                               SubsurfaceCutoffMarginOpt = match emitterProperties.SubsurfaceCutoffMarginOpt with ValueSome subsurfaceCutoffMargin -> ValueSome subsurfaceCutoffMargin | ValueNone -> descriptor.MaterialProperties.SubsurfaceCutoffMarginOpt
                               RefractiveIndexOpt = match emitterProperties.RefractiveIndexOpt with ValueSome refractiveIndex -> ValueSome refractiveIndex | ValueNone -> descriptor.MaterialProperties.RefractiveIndexOpt
-                              ClearCoatOpt = match emitterProperties.ClearCoatOpt with ValueSome clearCoat -> ValueSome clearCoat | ValueNone -> descriptor.MaterialProperties.ClearCoatOpt
-                              ClearCoatRoughnessOpt = match emitterProperties.ClearCoatRoughnessOpt with ValueSome clearCoatRoughness -> ValueSome clearCoatRoughness | ValueNone -> descriptor.MaterialProperties.ClearCoatRoughnessOpt
+                              SharedSetting0Opt = match emitterProperties.SharedSetting0Opt with ValueSome sharedSetting0 -> ValueSome sharedSetting0 | ValueNone -> descriptor.MaterialProperties.SharedSetting0Opt
+                              SharedSetting1Opt = match emitterProperties.SharedSetting1Opt with ValueSome sharedSetting1 -> ValueSome sharedSetting1 | ValueNone -> descriptor.MaterialProperties.SharedSetting1Opt
+                              SharedSetting2Opt = match emitterProperties.SharedSetting2Opt with ValueSome sharedSetting2 -> ValueSome sharedSetting2 | ValueNone -> descriptor.MaterialProperties.SharedSetting2Opt
+                              SharedSetting3Opt = match emitterProperties.SharedSetting3Opt with ValueSome sharedSetting3 -> ValueSome sharedSetting3 | ValueNone -> descriptor.MaterialProperties.SharedSetting3Opt
+                              SharedSetting4Opt = match emitterProperties.SharedSetting4Opt with ValueSome sharedSetting4 -> ValueSome sharedSetting4 | ValueNone -> descriptor.MaterialProperties.SharedSetting4Opt
+                              SharedSetting5Opt = match emitterProperties.SharedSetting5Opt with ValueSome sharedSetting5 -> ValueSome sharedSetting5 | ValueNone -> descriptor.MaterialProperties.SharedSetting5Opt
+                              SharedSetting6Opt = match emitterProperties.SharedSetting6Opt with ValueSome sharedSetting6 -> ValueSome sharedSetting6 | ValueNone -> descriptor.MaterialProperties.SharedSetting6Opt
+                              SharedSetting7Opt = match emitterProperties.SharedSetting7Opt with ValueSome sharedSetting7 -> ValueSome sharedSetting7 | ValueNone -> descriptor.MaterialProperties.SharedSetting7Opt
                               UserDefinedSetting0Opt = match emitterProperties.UserDefinedSetting0Opt with ValueSome userDefinedSetting -> ValueSome userDefinedSetting | ValueNone -> descriptor.MaterialProperties.UserDefinedSetting0Opt
                               UserDefinedSetting1Opt = match emitterProperties.UserDefinedSetting1Opt with ValueSome userDefinedSetting -> ValueSome userDefinedSetting | ValueNone -> descriptor.MaterialProperties.UserDefinedSetting1Opt
                               UserDefinedSetting2Opt = match emitterProperties.UserDefinedSetting2Opt with ValueSome userDefinedSetting -> ValueSome userDefinedSetting | ValueNone -> descriptor.MaterialProperties.UserDefinedSetting2Opt
@@ -3592,9 +3860,11 @@ type StaticModelFacet () =
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && transform.CastShadow
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = transform.CastShadow
+        let shadowObstructs = castShadow && transform.ShadowObstructs
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
             let affineMatrix = transform.AffineMatrix
+            let static_ = transform.Static
             let presence = transform.Presence
             let insetOpt = ValueOption.ofOption (entity.GetInsetOpt world)
             let material = entity.GetMaterial world
@@ -3604,7 +3874,7 @@ type StaticModelFacet () =
                 match entity.GetRenderStyle world with
                 | Deferred -> DeferredRenderType
                 | Forward (subsort, sort) -> ForwardRenderType (subsort, sort)
-            World.renderStaticModelFast (&affineMatrix, castShadow, presence, insetOpt, material, properties, staticModel, renderType, renderPass, world)
+            World.renderStaticModelFast (&affineMatrix, castShadow, static_, presence, insetOpt, material, properties, staticModel, renderType, renderPass, world)
 
     override this.GetAttributesInferred (entity, world) =
         let staticModel = entity.GetStaticModel world
@@ -3662,9 +3932,11 @@ type StaticModelSurfaceFacet () =
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && transform.CastShadow
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = transform.CastShadow
+        let shadowObstructs = castShadow && transform.ShadowObstructs
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
             let affineMatrix = transform.AffineMatrix
+            let static_ = transform.Static
             let presence = transform.Presence
             let insetOpt = Option.toValueOption (entity.GetInsetOpt world)
             let material = entity.GetMaterial world
@@ -3675,7 +3947,7 @@ type StaticModelSurfaceFacet () =
                 match entity.GetRenderStyle world with
                 | Deferred -> DeferredRenderType
                 | Forward (subsort, sort) -> ForwardRenderType (subsort, sort)
-            World.renderStaticModelSurfaceFast (&affineMatrix, castShadow, presence, insetOpt, material, properties, staticModel, surfaceIndex, renderType, renderPass, world)
+            World.renderStaticModelSurfaceFast (&affineMatrix, castShadow, static_, presence, insetOpt, material, properties, staticModel, surfaceIndex, renderType, renderPass, world)
 
     override this.GetAttributesInferred (entity, world) =
         match Metadata.tryGetStaticModelMetadata (entity.GetStaticModel world) with
@@ -3844,7 +4116,8 @@ type AnimatedModelFacet () =
         Cascade
 
     static member Properties =
-        [define Entity.InsetOpt None
+        [define Entity.ShadowObstructs false
+         define Entity.InsetOpt None
          define Entity.Material Material.empty
          define Entity.MaterialProperties MaterialProperties.empty
          define Entity.Animations [|{ StartTime = GameTime.zero; LifeTimeOpt = None; Name = ""; Playback = Loop; Rate = 1.0f; Weight = 1.0f; BoneFilterOpt = None }|]
@@ -3892,9 +4165,11 @@ type AnimatedModelFacet () =
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && transform.CastShadow
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = transform.CastShadow
+        let shadowObstructs = castShadow && transform.ShadowObstructs
+        if (not renderPass.IsShadowPass || castShadow) && (not renderPass.IsObstructionPass || shadowObstructs) then
             let affineMatrix = transform.AffineMatrix
+            let static_ = transform.Static
             let presence = transform.Presence
             let insetOpt = Option.toValueOption (entity.GetInsetOpt world)
             let material = entity.GetMaterial world
@@ -3907,7 +4182,7 @@ type AnimatedModelFacet () =
                 | Deferred -> DeferredRenderType
                 | Forward (subsort, sort) -> ForwardRenderType (subsort, sort)
             match entity.GetBoneTransformsOpt world with
-            | Some boneTransforms -> World.renderAnimatedModelFast (&affineMatrix, castShadow, presence, insetOpt, material, properties, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass, world)
+            | Some boneTransforms -> World.renderAnimatedModelFast (&affineMatrix, castShadow, static_, presence, insetOpt, material, properties, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass, world)
             | None -> ()
 
     override this.GetAttributesInferred (entity, world) =
@@ -3989,7 +4264,7 @@ module TerrainFacetExtensions =
             match this.GetHeightMap world with
             | ImageHeightMap map ->
                 match Metadata.tryGetTextureSize map with
-                | ValueSome textureSize -> Some textureSize
+                | ValueSome textureSize -> Some textureSize.V2i
                 | ValueNone -> None
             | RawHeightMap map -> Some map.Resolution
 
@@ -4010,9 +4285,10 @@ type TerrainFacet () =
 
     static member Properties =
         [define Entity.Size (v3 512.0f 128.0f 512.0f)
+         define Entity.ShadowObstructs false
+         define Entity.AlwaysRender true
          define Entity.Presence Omnipresent
          define Entity.Static true
-         define Entity.AlwaysRender true
          define Entity.BodyEnabled true
          define Entity.Friction Constants.Physics.FrictionDefault
          define Entity.Restitution 0.0f
@@ -4106,11 +4382,12 @@ type TerrainFacet () =
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
-        let castShadow = (World.getRenderer3dConfig world).LightShadowingEnabled && transform.CastShadow
-        if not renderPass.IsShadowPass || castShadow then
+        let castShadow = transform.CastShadow
+        if (not renderPass.IsShadowPass || castShadow) && not renderPass.IsObstructionPass then // NOTE: a height map can't overhang, so it can't obstruct.
             let terrainDescriptor =
                 { Bounds = transform.Bounds3d
                   CastShadow = castShadow
+                  Static = transform.Static
                   InsetOpt = entity.GetInsetOpt world
                   Material = entity.GetTerrainMaterial world
                   MaterialProperties = entity.GetTerrainMaterialProperties world
@@ -4133,6 +4410,955 @@ type TerrainFacet () =
 
     override this.RayCast (_, _, _) =
         [|Miss|]
+
+[<AutoOpen>]
+module FoliageFacetExtensions =
+    type Entity with
+        member this.GetPresenceConferred world : Presence = this.Get (nameof this.PresenceConferred) world
+        member this.SetPresenceConferred (value : Presence) world = this.Set (nameof this.PresenceConferred) value world
+        member this.PresenceConferred = lens (nameof this.PresenceConferred) this this.GetPresenceConferred this.SetPresenceConferred
+        member this.GetControlImageOpt world : Image AssetTag option = this.Get (nameof this.ControlImageOpt) world
+        member this.SetControlImageOpt (value : Image AssetTag option) world = this.Set (nameof this.ControlImageOpt) value world
+        member this.ControlImageOpt = lens (nameof this.ControlImageOpt) this this.GetControlImageOpt this.SetControlImageOpt
+        member this.GetDensity world : single = this.Get (nameof this.Density) world
+        member this.SetDensity (value : single) world = this.Set (nameof this.Density) value world
+        member this.Density = lens (nameof this.Density) this this.GetDensity this.SetDensity
+        member this.GetCellSize world : single = this.Get (nameof this.CellSize) world
+        member this.SetCellSize (value : single) world = this.Set (nameof this.CellSize) value world
+        member this.CellSize = lens (nameof this.CellSize) this this.GetCellSize this.SetCellSize
+        member this.GetDrawDistance world : single = this.Get (nameof this.DrawDistance) world
+        member this.SetDrawDistance (value : single) world = this.Set (nameof this.DrawDistance) value world
+        member this.DrawDistance = lens (nameof this.DrawDistance) this this.GetDrawDistance this.SetDrawDistance
+        member this.GetCollapseBegin world : single = this.Get (nameof this.CollapseBegin) world
+        member this.SetCollapseBegin (value : single) world = this.Set (nameof this.CollapseBegin) value world
+        member this.CollapseBegin = lens (nameof this.CollapseBegin) this this.GetCollapseBegin this.SetCollapseBegin
+        member this.GetRoughenEnd world : single = this.Get (nameof this.RoughenEnd) world
+        member this.SetRoughenEnd (value : single) world = this.Set (nameof this.RoughenEnd) value world
+        member this.RoughenEnd = lens (nameof this.RoughenEnd) this this.GetRoughenEnd this.SetRoughenEnd
+        member this.GetHeightRange world : Vector2 = this.Get (nameof this.HeightRange) world
+        member this.SetHeightRange (value : Vector2) world = this.Set (nameof this.HeightRange) value world
+        member this.HeightRange = lens (nameof this.HeightRange) this this.GetHeightRange this.SetHeightRange
+        member this.GetWidthScalar world : single = this.Get (nameof this.WidthScalar) world
+        member this.SetWidthScalar (value : single) world = this.Set (nameof this.WidthScalar) value world
+        member this.WidthScalar = lens (nameof this.WidthScalar) this this.GetWidthScalar this.SetWidthScalar
+        member this.GetLeanMax world : single = this.Get (nameof this.LeanMax) world
+        member this.SetLeanMax (value : single) world = this.Set (nameof this.LeanMax) value world
+        member this.LeanMax = lens (nameof this.LeanMax) this this.GetLeanMax this.SetLeanMax
+        member this.GetTerrainLean world : single = this.Get (nameof this.TerrainLean) world
+        member this.SetTerrainLean (value : single) world = this.Set (nameof this.TerrainLean) value world
+        member this.TerrainLean = lens (nameof this.TerrainLean) this this.GetTerrainLean this.SetTerrainLean
+        member this.GetSlopeFade world : Vector2 = this.Get (nameof this.SlopeFade) world
+        member this.SetSlopeFade (value : Vector2) world = this.Set (nameof this.SlopeFade) value world
+        member this.SlopeFade = lens (nameof this.SlopeFade) this this.GetSlopeFade this.SetSlopeFade
+        member this.GetVariationTileSize world : single = this.Get (nameof this.VariationTileSize) world
+        member this.SetVariationTileSize (value : single) world = this.Set (nameof this.VariationTileSize) value world
+        member this.VariationTileSize = lens (nameof this.VariationTileSize) this this.GetVariationTileSize this.SetVariationTileSize
+        member this.GetDensityVariation world : single = this.Get (nameof this.DensityVariation) world
+        member this.SetDensityVariation (value : single) world = this.Set (nameof this.DensityVariation) value world
+        member this.DensityVariation = lens (nameof this.DensityVariation) this this.GetDensityVariation this.SetDensityVariation
+        member this.GetHeightVariation world : single = this.Get (nameof this.HeightVariation) world
+        member this.SetHeightVariation (value : single) world = this.Set (nameof this.HeightVariation) value world
+        member this.HeightVariation = lens (nameof this.HeightVariation) this this.GetHeightVariation this.SetHeightVariation
+        member this.GetBrightnessVariation world : single = this.Get (nameof this.BrightnessVariation) world
+        member this.SetBrightnessVariation (value : single) world = this.Set (nameof this.BrightnessVariation) value world
+        member this.BrightnessVariation = lens (nameof this.BrightnessVariation) this this.GetBrightnessVariation this.SetBrightnessVariation
+        member this.GetTint world : Color = this.Get (nameof this.Tint) world
+        member this.SetTint (value : Color) world = this.Set (nameof this.Tint) value world
+        member this.Tint = lens (nameof this.Tint) this this.GetTint this.SetTint
+        member this.GetTintVariation world : single = this.Get (nameof this.TintVariation) world
+        member this.SetTintVariation (value : single) world = this.Set (nameof this.TintVariation) value world
+        member this.TintVariation = lens (nameof this.TintVariation) this this.GetTintVariation this.SetTintVariation
+        member this.GetSeed world : int = this.Get (nameof this.Seed) world
+        member this.SetSeed (value : int) world = this.Set (nameof this.Seed) value world
+        member this.Seed = lens (nameof this.Seed) this this.GetSeed this.SetSeed
+        member this.GetWindDirection world : Vector2 = this.Get (nameof this.WindDirection) world
+        member this.SetWindDirection (value : Vector2) world = this.Set (nameof this.WindDirection) value world
+        member this.WindDirection = lens (nameof this.WindDirection) this this.GetWindDirection this.SetWindDirection
+        member this.GetWindStrength world : single = this.Get (nameof this.WindStrength) world
+        member this.SetWindStrength (value : single) world = this.Set (nameof this.WindStrength) value world
+        member this.WindStrength = lens (nameof this.WindStrength) this this.GetWindStrength this.SetWindStrength
+        member this.GetWindSpeed world : single = this.Get (nameof this.WindSpeed) world
+        member this.SetWindSpeed (value : single) world = this.Set (nameof this.WindSpeed) value world
+        member this.WindSpeed = lens (nameof this.WindSpeed) this this.GetWindSpeed this.SetWindSpeed
+        member this.GetFlutterStrength world : single = this.Get (nameof this.FlutterStrength) world
+        member this.SetFlutterStrength (value : single) world = this.Set (nameof this.FlutterStrength) value world
+        member this.FlutterStrength = lens (nameof this.FlutterStrength) this this.GetFlutterStrength this.SetFlutterStrength
+        member this.GetTerrain world : Entity Address = this.Get (nameof this.Terrain) world
+        member this.SetTerrain (value : Entity Address) world = this.Set (nameof this.Terrain) value world
+        member this.Terrain = lens (nameof this.Terrain) this this.GetTerrain this.SetTerrain
+        member this.GetFoliageFieldOpt world : FoliageField option = this.Get (nameof this.FoliageFieldOpt) world
+        member this.SetFoliageFieldOpt (value : FoliageField option) world = this.Set (nameof this.FoliageFieldOpt) value world
+        member this.FoliageFieldOpt = lens (nameof this.FoliageFieldOpt) this this.GetFoliageFieldOpt this.SetFoliageFieldOpt
+        member this.GetGustOffset world : Vector2 = this.Get (nameof this.GustOffset) world
+        member this.SetGustOffset (value : Vector2) world = this.Set (nameof this.GustOffset) value world
+        member this.GustOffset = lens (nameof this.GustOffset) this this.GetGustOffset this.SetGustOffset
+        member this.GetGustTime world : GameTime = this.Get (nameof this.GustTime) world
+        member this.SetGustTime (value : GameTime) world = this.Set (nameof this.GustTime) value world
+        member this.GustTime = lens (nameof this.GustTime) this this.GetGustTime this.SetGustTime
+
+/// Augments an entity with wind-blown foliage covering a terrain.
+/// NOTE: the optional control image is sampled across the terrain with its first row at the terrain's minimum z and
+/// its first column at the terrain's minimum x. Its RG channels are a lean in x and z encoded like a normal map, B is
+/// density, and A is height. It should be uncompressed, such as by giving its name a _u suffix.
+type FoliageFacet () =
+    inherit Facet (false, false, false)
+
+    // attempt to get the terrain that this foliage covers
+    static let tryGetTerrain (entity : Entity) world =
+        match tryResolve (entity.GetTerrain world) entity with
+        | Some terrain when terrain.GetExists world && terrain.Has<TerrainFacet> world -> Some terrain
+        | Some _ | None -> None
+
+    // attempt to read the pixels of an uncompressed image as colors in [0, 1]
+    static let tryReadImage (image : Image AssetTag) =
+        match Metadata.tryGetFilePath image with
+        | Some filePath ->
+            match Vulkan.TextureData.tryCreate false filePath with
+            | Some textureData ->
+                let metadata = textureData.Metadata
+                let (compressed, bytes) = textureData.Bytes
+                Vulkan.TextureData.destroy textureData
+                if not compressed then
+                    let scalar = 1.0f / single Byte.MaxValue
+                    let pixels = Array.init (metadata.TextureWidth * metadata.TextureHeight) (fun i ->
+                        v4 (single bytes[i * 4 + 2] * scalar) (single bytes[i * 4 + 1] * scalar) (single bytes[i * 4] * scalar) (single bytes[i * 4 + 3] * scalar))
+                    Some (v2i metadata.TextureWidth metadata.TextureHeight, pixels)
+                else Log.infoOnce ("Foliage image '" + scstring image + "' must be uncompressed."); None
+            | None -> None
+        | None -> None
+
+    // compute the vertex normals of a terrain the same way the renderer does
+    static let computeTerrainNormals (resolution : Vector2i) (positions : Vector3 array) normalImageOpt =
+        let normalsOpt =
+            match normalImageOpt with
+            | Some normalImage ->
+                match tryReadImage normalImage with
+                | Some (imageResolution, pixels) when imageResolution = resolution ->
+                    pixels
+                    |> Array.map (fun pixel ->
+                        let tangent = (v3 pixel.X pixel.Y pixel.Z * 2.0f - v3One).Normalized
+                        v3 tangent.X tangent.Z -tangent.Y)
+                    |> Some
+                | Some _ | None -> None
+            | None -> None
+        match normalsOpt with
+        | Some normals -> normals
+        | None ->
+            [|for y in 0 .. dec resolution.Y do
+                for x in 0 .. dec resolution.X do
+                    if x > 0 && y > 0 && x < dec resolution.X && y < dec resolution.Y then
+                        let v  = positions[resolution.X * y + x]
+                        let n  = positions[resolution.X * dec y + x]
+                        let ne = positions[resolution.X * dec y + inc x]
+                        let e  = positions[resolution.X * y + inc x]
+                        let s  = positions[resolution.X * inc y + x]
+                        let sw = positions[resolution.X * inc y + dec x]
+                        let w  = positions[resolution.X * y + dec x]
+                        let normalSum =
+                            Vector3.Cross (ne - v, n - v) +
+                            Vector3.Cross (e - v,  ne - v) +
+                            Vector3.Cross (s - v,  e - v) +
+                            Vector3.Cross (sw - v, s - v) +
+                            Vector3.Cross (w - v,  sw - v) +
+                            Vector3.Cross (n - v,  w - v)
+                        normalSum.Normalized
+                    else v3Up|]
+
+    // generate a tileable texture of smooth noise with an independent pattern in each channel
+    static let generateVariation (seed : int) =
+        let resolution = Constants.Foliage.VariationResolution
+        let period = Constants.Foliage.VariationPeriod
+        let random = System.Random seed
+        let gradients = Array.init (4 * period * period) (fun _ -> let a = random.NextSingle () * MathF.Tau in v2 (cos a) (sin a))
+        let noise channel (x : single) (y : single) =
+            let x0 = int (floor x)
+            let y0 = int (floor y)
+            let fx = x - single x0
+            let fy = y - single y0
+            let dot ix iy dx dy =
+                let gradient = gradients[(channel * period + iy % period) * period + ix % period]
+                gradient.X * dx + gradient.Y * dy
+            let sx = fx * fx * fx * (fx * (fx * 6.0f - 15.0f) + 10.0f)
+            let sy = fy * fy * fy * (fy * (fy * 6.0f - 15.0f) + 10.0f)
+            let n0 = Math.Lerp (dot x0 y0 fx fy, dot (inc x0) y0 (fx - 1.0f) fy, sx)
+            let n1 = Math.Lerp (dot x0 (inc y0) fx (fy - 1.0f), dot (inc x0) (inc y0) (fx - 1.0f) (fy - 1.0f), sx)
+            Math.Lerp (n0, n1, sy)
+        let scale = single period / single resolution
+        Array.init (resolution * resolution) (fun i ->
+            let x = (single (i % resolution) + 0.5f) * scale
+            let y = (single (i / resolution) + 0.5f) * scale
+            let channel c = Math.Clamp (noise c x y * 0.75f + 0.5f, 0.0f, 1.0f)
+            v4 (channel 0) (channel 1) (channel 2) (channel 3))
+
+    // sample the variation texture at a world position, wrapping it, with a second octave at a non-integer ratio
+    // to hide repetition
+    static let sampleVariation (variation : Vector4 array) (tileSize : single) (x : single) (z : single) =
+        let resolution = Constants.Foliage.VariationResolution
+        let sample (u : single) (v : single) =
+            let u = u * single resolution - 0.5f
+            let v = v * single resolution - 0.5f
+            let u0 = int (floor u)
+            let v0 = int (floor v)
+            let fu = u - single u0
+            let fv = v - single v0
+            let texel (iu : int) (iv : int) =
+                let iu = ((iu % resolution) + resolution) % resolution
+                let iv = ((iv % resolution) + resolution) % resolution
+                variation[iv * resolution + iu]
+            Vector4.Lerp (Vector4.Lerp (texel u0 v0, texel (inc u0) v0, fu), Vector4.Lerp (texel u0 (inc v0), texel (inc u0) (inc v0), fu), fv)
+        let tileSize = max tileSize 0.01f
+        let octave0 = sample (x / tileSize) (z / tileSize)
+        let octave1 = sample (x * Constants.Foliage.VariationOctaveRatio / tileSize) (z * Constants.Foliage.VariationOctaveRatio / tileSize)
+        let mixed = octave0 * 0.65f + octave1 * 0.35f
+        Vector4.Clamp ((mixed - v4Dup 0.5f) * 1.5f + v4Dup 0.5f, v4Zero, v4One)
+
+    // sample the control image at a world position, defaulting to no lean, full density, and full height
+    static let sampleControl (field : FoliageField) (x : single) (z : single) =
+        match field.ControlOpt with
+        | Some (resolution, pixels) ->
+            let bounds = field.Bounds
+            let u = Math.Clamp ((x - bounds.Min.X) / bounds.Size.X, 0.0f, 1.0f) * single (dec resolution.X)
+            let v = Math.Clamp ((z - bounds.Min.Z) / bounds.Size.Z, 0.0f, 1.0f) * single (dec resolution.Y)
+            let u0 = min (int u) (resolution.X - 2 |> max 0)
+            let v0 = min (int v) (resolution.Y - 2 |> max 0)
+            let u1 = min (inc u0) (dec resolution.X)
+            let v1 = min (inc v0) (dec resolution.Y)
+            let fu = u - single u0
+            let fv = v - single v0
+            let texel iu iv = pixels[iv * resolution.X + iu]
+            Vector4.Lerp (Vector4.Lerp (texel u0 v0, texel u1 v0, fu), Vector4.Lerp (texel u0 v1, texel u1 v1, fu), fv)
+        | None -> v4 0.5f 0.5f 1.0f 1.0f
+
+    // sample the terrain's height and interpolated normal at a world position, interpolating within the same
+    // triangles that the renderer splits each quad into
+    static let sampleTerrain (field : FoliageField) (x : single) (z : single) =
+        let bounds = field.Bounds
+        let resolution = field.Resolution
+        let gx = (x - bounds.Min.X) / bounds.Size.X * single (dec resolution.X)
+        let gz = (z - bounds.Min.Z) / bounds.Size.Z * single (dec resolution.Y)
+        let ix = int (floor gx) |> max 0 |> min (resolution.X - 2)
+        let iz = int (floor gz) |> max 0 |> min (resolution.Y - 2)
+        let fx = Math.Clamp (gx - single ix, 0.0f, 1.0f)
+        let fz = Math.Clamp (gz - single iz, 0.0f, 1.0f)
+        let i00 = resolution.X * iz + ix
+        let i10 = i00 + 1
+        let i01 = i00 + resolution.X
+        let i11 = i01 + 1
+        let (ia, ib, ic, wa, wb, wc) =
+            if fx + fz <= 1.0f
+            then (i00, i10, i01, 1.0f - fx - fz, fx, fz) // (x, z), (x + 1, z), (x, z + 1)
+            else (i11, i10, i01, fx + fz - 1.0f, 1.0f - fz, 1.0f - fx) // (x + 1, z + 1), (x + 1, z), (x, z + 1)
+        let height = field.Positions[ia].Y * wa + field.Positions[ib].Y * wb + field.Positions[ic].Y * wc
+        let normal = (field.Normals[ia] * wa + field.Normals[ib] * wb + field.Normals[ic] * wc).Normalized
+        struct (height, normal)
+
+    // attempt to create a foliage field covering its terrain
+    static let tryCreateField (entity : Entity) (terrain : Entity) world =
+
+        // gather the inputs to generation, all up front since cells are generated in parallel
+        let terrainBounds = terrain.GetBounds world
+        let heightMap = terrain.GetHeightMap world
+        let normalImageOpt = terrain.GetNormalImageOpt world
+        let presenceConferred = entity.GetPresenceConferred world
+        let static_ = entity.GetStatic world
+        let castShadow = entity.GetCastShadow world
+        let shadowObstructs = entity.GetShadowObstructs world
+        let staticModel = entity.GetStaticModel world
+        let materialProperties = entity.GetMaterialProperties world
+        let controlImageOpt = entity.GetControlImageOpt world
+        let density = entity.GetDensity world
+        let cellSize = max (entity.GetCellSize world) 1.0f
+        let heightRange = entity.GetHeightRange world
+        let widthScalar = entity.GetWidthScalar world
+        let leanMaxAngle = entity.GetLeanMax world
+        let terrainLean = entity.GetTerrainLean world
+        let slopeFade = entity.GetSlopeFade world
+        let variationTileSize = entity.GetVariationTileSize world
+        let densityVariation = entity.GetDensityVariation world
+        let heightVariation = entity.GetHeightVariation world
+        let brightnessVariation = entity.GetBrightnessVariation world
+        let tint = entity.GetTint world
+        let tintVariation = entity.GetTintVariation world
+        let seed = entity.GetSeed world
+
+        // attempt to create field
+        match HeightMap.tryGetMetadata Metadata.tryGetFilePath terrainBounds v2One heightMap with
+        | ValueSome heightMapMetadata ->
+            match Metadata.tryGetStaticModelMetadata staticModel with
+            | ValueSome model ->
+                let resolution = heightMapMetadata.Resolution
+                let positions = Array.map fst' heightMapMetadata.PositionsAndTexCoordses
+                let field =
+                    { Bounds = terrainBounds
+                      Resolution = resolution
+                      Positions = positions
+                      Normals = computeTerrainNormals resolution positions normalImageOpt
+                      Variation = generateVariation seed
+                      ControlOpt = Option.bind tryReadImage controlImageOpt
+                      ModelBounds = model.Bounds
+                      SurfaceCount = model.Surfaces.Length
+                      Cells = [||] }
+
+                // generate the instances of a cell
+                let generateCell (cellX : int) (cellZ : int) =
+
+                    // compute cell extent and candidate spacing
+                    let bounds = terrainBounds
+                    let cellMin = v2 (bounds.Min.X + single cellX * cellSize) (bounds.Min.Z + single cellZ * cellSize)
+                    let candidatesPerAxis = cellSize * sqrt (max density 0.0f) |> ceil |> int |> max 1
+                    let spacing = cellSize / single candidatesPerAxis
+                    let random = System.Random ((seed * 92821 + cellX) * 68917 + cellZ)
+
+                    // compute placement constants
+                    let leanMax = sin (Math.Clamp (leanMaxAngle, 0.0f, MathF.PI_OVER_2))
+                    let slopeFadeMin = min slopeFade.X slopeFade.Y
+                    let slopeFadeMax = max slopeFade.X slopeFade.Y
+                    let modelBounds = field.ModelBounds
+                    let modelRadius = [|modelBounds.Min.X; modelBounds.Max.X; modelBounds.Min.Z; modelBounds.Max.Z|] |> Array.map abs |> Array.max
+                    let modelHeight = max modelBounds.Max.Y 0.01f
+                    let albedo = materialProperties.Albedo
+
+                    // generate instances
+                    let items = List<StaticModelSurfacePreBatchItem> ()
+                    for j in 0 .. dec candidatesPerAxis do
+                        for i in 0 .. dec candidatesPerAxis do
+
+                            // draw every random value up front so that each candidate consumes the same randomness
+                            let jitterX = random.NextSingle ()
+                            let jitterZ = random.NextSingle ()
+                            let acceptance = random.NextSingle ()
+                            let yaw = random.NextSingle () * MathF.Tau
+                            let heightRandom = random.NextSingle ()
+                            let leanRandom = v2 (random.NextSingle () * 2.0f - 1.0f) (random.NextSingle () * 2.0f - 1.0f)
+                            let colorRandom = v2 (random.NextSingle ()) (random.NextSingle ())
+
+                            // place candidate within the terrain
+                            let x = cellMin.X + (single i + jitterX) * spacing
+                            let z = cellMin.Y + (single j + jitterZ) * spacing
+                            if x >= bounds.Min.X && x <= bounds.Max.X && z >= bounds.Min.Z && z <= bounds.Max.Z then
+
+                                // compute density from control, variation, and slope
+                                let control = sampleControl field x z
+                                let variation = sampleVariation field.Variation variationTileSize x z
+                                let struct (height, terrainNormal) = sampleTerrain field x z
+                                let slope = acos (Math.Clamp (terrainNormal.Y, -1.0f, 1.0f))
+                                let slopeDensity =
+                                    if slopeFadeMax > slopeFadeMin
+                                    then 1.0f - Math.Clamp ((slope - slopeFadeMin) / (slopeFadeMax - slopeFadeMin), 0.0f, 1.0f)
+                                    elif slope < slopeFadeMin then 1.0f
+                                    else 0.0f
+                                let density = control.Z * Math.Lerp (1.0f, variation.Z, Math.Clamp (densityVariation, 0.0f, 1.0f)) * slopeDensity
+                                if acceptance < density then
+
+                                    // compute lean from control, variation, and randomness relative to world up, then
+                                    // blend it toward the terrain normal
+                                    let leanControl = v2 (control.X * 2.0f - 1.0f) (control.Y * 2.0f - 1.0f)
+                                    let leanVariation = v2 (variation.X * 2.0f - 1.0f) (variation.Y * 2.0f - 1.0f) * leanMax
+                                    let lean = leanControl + leanVariation + leanRandom * leanMax * 0.35f
+                                    let lean = if lean.Magnitude > 0.95f then lean.Normalized * 0.95f else lean
+                                    let up = v3 lean.X (sqrt (1.0f - lean.MagnitudeSquared)) lean.Y
+                                    let up = (Vector3.Lerp (up, terrainNormal, Math.Clamp (terrainLean, 0.0f, 1.0f))).Normalized
+
+                                    // compute height
+                                    let heightScalar = control.W * (1.0f + Math.Clamp (heightVariation, 0.0f, 1.0f) * (variation.W * 2.0f - 1.0f))
+                                    let instanceHeight = Math.Lerp (heightRange.X, heightRange.Y, heightRandom) * max heightScalar 0.1f / modelHeight
+
+                                    // compute transform
+                                    let tilt =
+                                        let axis = Vector3.Cross (v3Up, up)
+                                        if axis.MagnitudeSquared > 0.000001f
+                                        then Quaternion.CreateFromAxisAngle (axis.Normalized, acos (Math.Clamp (up.Y, -1.0f, 1.0f)))
+                                        else Quaternion.Identity
+                                    let rotation = tilt * Quaternion.CreateFromAxisAngle (v3Up, yaw)
+                                    let scale = v3 (instanceHeight * widthScalar) instanceHeight (instanceHeight * widthScalar)
+                                    let position = v3 x height z
+                                    let modelMatrix = Matrix4x4.CreateScale scale * Matrix4x4.CreateFromQuaternion rotation * Matrix4x4.CreateTranslation position
+
+                                    // compute bounds generously enough to cover lean and wind
+                                    let height = modelHeight * instanceHeight
+                                    let radius = modelRadius * scale.X + height * 0.75f
+                                    let instanceBounds = box3 (position - v3 radius (height * 0.25f) radius) (v3 (radius * 2.0f) (height * 1.25f) (radius * 2.0f))
+
+                                    // compute material properties, varying the entity's albedo by darkening it and
+                                    // tinting it toward the tint color by random amounts
+                                    let brightness = 1.0f - Math.Clamp (brightnessVariation, 0.0f, 1.0f) * colorRandom.X
+                                    let tintAmount = Math.Clamp (tintVariation, 0.0f, 1.0f) * colorRandom.Y
+                                    let albedoVariation =
+                                        color
+                                            (brightness * Math.Lerp (1.0f, tint.R, tintAmount))
+                                            (brightness * Math.Lerp (1.0f, tint.G, tintAmount))
+                                            (brightness * Math.Lerp (1.0f, tint.B, tintAmount))
+                                            1.0f
+                                    let properties = { materialProperties with AlbedoOpt = ValueSome (albedo * albedoVariation) }
+
+                                    // add instance
+                                    items.Add
+                                        { ModelMatrix = modelMatrix
+                                          CastShadow = castShadow
+                                          Static = static_
+                                          ShadowObstructs = shadowObstructs
+                                          Presence = presenceConferred
+                                          Inset = box2Zero
+                                          MaterialProperties = properties
+                                          Bounds = instanceBounds }
+
+                    // compute cell bounds and pre-batch ids
+                    let items = items.ToArray ()
+                    let cellBounds =
+                        if items.Length > 0
+                        then items |> Array.fold (fun (bounds : Box3) item -> bounds.Combine item.Bounds) items[0].Bounds
+                        else box3 (v3 cellMin.X bounds.Min.Y cellMin.Y) (v3 cellSize bounds.Size.Y cellSize)
+                    let preBatchIds = Array.init field.SurfaceCount (fun _ -> Gen.id)
+                    { Bounds = cellBounds; Items = items; PreBatchIds = preBatchIds }
+
+                // generate every cell of the terrain, in parallel since each cell is seeded independently
+                let cellsX = terrainBounds.Size.X / cellSize |> ceil |> int |> max 1
+                let cellsZ = terrainBounds.Size.Z / cellSize |> ceil |> int |> max 1
+                let cells = Array.Parallel.init (cellsX * cellsZ) (fun cellIndex -> generateCell (cellIndex % cellsX) (cellIndex / cellsX))
+                Some { field with Cells = cells }
+
+            | ValueNone -> Log.infoOnce ("Could not find foliage model '" + scstring staticModel + "'."); None
+        | ValueNone -> None
+
+    // discard the generated field so that the next render regenerates it from its changed inputs
+    static let handleGenerationChange (evt : Event<ChangeData, Entity>) (world : World) =
+        evt.Subscriber.SetFoliageFieldOpt None world
+        Cascade
+
+    // watch the terrain's inputs to generation
+    // NOTE: using manual unsubscription (in Unregister, which also runs when the facet is removed, and when the terrain
+    // address changes) since the terrain can change during the life of the facet.
+    static let subscribeTerrain (entity : Entity) world =
+        match tryGetTerrain entity world with
+        | Some terrain ->
+            World.subscribeFacetPlus Gen.id64 (nameof handleGenerationChange) (terrain.ChangeEvent (nameof terrain.Transform)) entity (nameof FoliageFacet) world |> ignore
+            World.subscribeFacetPlus Gen.id64 (nameof handleGenerationChange) terrain.HeightMap.ChangeEvent entity (nameof FoliageFacet) world |> ignore
+            World.subscribeFacetPlus Gen.id64 (nameof handleGenerationChange) terrain.NormalImageOpt.ChangeEvent entity (nameof FoliageFacet) world |> ignore
+        | None -> ()
+
+    // stop watching the terrain at the given address, which may no longer exist
+    static let unsubscribeTerrain (terrainAddress : Entity Address) (entity : Entity) world =
+        match tryResolve terrainAddress entity with
+        | Some terrain ->
+            World.unsubscribeFacet5 (nameof handleGenerationChange) (terrain.ChangeEvent (nameof terrain.Transform)) entity (nameof FoliageFacet) world
+            World.unsubscribeFacet5 (nameof handleGenerationChange) terrain.HeightMap.ChangeEvent entity (nameof FoliageFacet) world
+            World.unsubscribeFacet5 (nameof handleGenerationChange) terrain.NormalImageOpt.ChangeEvent entity (nameof FoliageFacet) world
+        | None -> ()
+
+    // move the terrain subscriptions from the previously addressed terrain to the newly addressed one and discard the
+    // field generated for the old one
+    static let handleTerrainChange (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber
+        unsubscribeTerrain (evt.Data.Previous :?> Entity Address) entity world
+        subscribeTerrain entity world
+        entity.SetFoliageFieldOpt None world
+        Cascade
+
+    static member Properties =
+        [define Entity.Presence Omnipresent
+         define Entity.PresenceConferred Exterior
+         define Entity.Static true
+         define Entity.CastShadow false
+         define Entity.ShadowObstructs false
+         define Entity.StaticModel Assets.Default.FoliageModel
+         define Entity.Material { Material.empty with SharedImage0Opt = ValueSome Assets.Default.FoliageWindUncompressed }
+         define Entity.MaterialProperties { MaterialProperties.empty with ScatterTypeOpt = ValueSome FoliageScatter }
+         define Entity.ControlImageOpt None
+         define Entity.Density 1.0f // instances per square meter at full density
+         define Entity.CellSize 32.0f // edge length of the square cells that instances generate in
+         define Entity.DrawDistance 64.0f // distance at which instances are fully collapsed into their roots
+         define Entity.CollapseBegin 0.75f // fraction of the draw distance at which instances begin collapsing
+         define Entity.RoughenEnd 1.0f // fraction of the draw distance at which instances become fully rough
+         define Entity.HeightRange (v2 0.5f 1.5f) // range of instance heights before height variation
+         define Entity.WidthScalar 1.0f // horizontal scale of instances as a multiple of their height
+         define Entity.LeanMax 0.34906585f // maximum generated lean
+         define Entity.TerrainLean 0.5f // portion of lean taken from the terrain normal, from 0 to 1
+         define Entity.SlopeFade (v2 0.61086524f 0.7853982f) // terrain slopes over which density fades out
+         define Entity.VariationTileSize 64.0f // span covered by one tile of the generated variation texture
+         define Entity.DensityVariation 0.5f // how much the variation texture thins density, from 0 to 1
+         define Entity.HeightVariation 0.5f // how much the variation texture scales height, from 0 to 1
+         define Entity.BrightnessVariation 0.25f // how much instances darken at random, from 0 to 1
+         define Entity.Tint (color 1.0f 0.8f 0.35f 1.0f) // color that instances are tinted toward at random
+         define Entity.TintVariation 0.25f // how far instances are tinted toward the tint at most, from 0 to 1
+         define Entity.Seed 0 // seed of instance placement and of the generated variation texture
+         define Entity.WindDirection (v2 1.0f 0.5f) // horizontal direction (x, z) that the wind blows toward
+         define Entity.WindStrength 0.25f // how far gusts bend instances
+         define Entity.WindSpeed 6.0f // how fast gusts travel
+         define Entity.FlutterStrength 0.05f // how far flutter shakes instances
+         define Entity.Terrain (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Terrain"|])
+         nonPersistent Entity.FoliageFieldOpt None
+         nonPersistent Entity.GustOffset v2Zero // how far the wind has carried gusts
+         nonPersistent Entity.GustTime GameTime.zero]
+
+    override this.Register (entity, world) =
+        World.sense (nameof handleGenerationChange) entity.PresenceConferred.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.Static.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.CastShadow.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.ShadowObstructs.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.StaticModel.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.MaterialProperties.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.ControlImageOpt.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.Density.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.CellSize.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.HeightRange.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.WidthScalar.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.LeanMax.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.TerrainLean.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.SlopeFade.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.VariationTileSize.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.DensityVariation.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.HeightVariation.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.BrightnessVariation.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.Tint.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.TintVariation.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleGenerationChange) entity.Seed.ChangeEvent entity (nameof FoliageFacet) world
+        World.sense (nameof handleTerrainChange) entity.Terrain.ChangeEvent entity (nameof FoliageFacet) world
+        subscribeTerrain entity world
+
+    override this.Unregister (entity, world) =
+        unsubscribeTerrain (entity.GetTerrain world) entity world
+
+    override this.Render (renderPass, entity, world) =
+
+        // generate the field if it was discarded, doing so when rendering rather than updating so that foliage can be
+        // static, and so that it's generated only when it's rendered
+        if (entity.GetFoliageFieldOpt world).IsNone then
+            match tryGetTerrain entity world with
+            | Some terrain ->
+                match tryCreateField entity terrain world with
+                | Some field -> entity.SetFoliageFieldOpt (Some field) world
+                | None -> ()
+            | None -> ()
+
+        // render the field
+        match entity.GetFoliageFieldOpt world with
+        | Some field when field.Cells.Length > 0 ->
+
+            // determine which cells to render in the render pass, if any, and the point to render them nearest first
+            // from. Shadows are rendered with the engine's static shadow pipeline, so they're not animated by wind,
+            // collapsed, or alpha clipped. Light maps are rendered from their light probe's origin, which isn't known
+            // here, so their cells are found by the light map's bounds alone, leaving the shader to collapse the
+            // instances beyond the draw distance from that origin.
+            let drawDistance = max (entity.GetDrawDistance world) 0.0f
+            let eyeCenter = World.getEye3dCenter world
+            let withinDrawDistance (cell : FoliageCell) =
+                let dx = max (max (cell.Bounds.Min.X - eyeCenter.X) (eyeCenter.X - cell.Bounds.Max.X)) 0.0f
+                let dz = max (max (cell.Bounds.Min.Z - eyeCenter.Z) (eyeCenter.Z - cell.Bounds.Max.Z)) 0.0f
+                dx * dx + dz * dz <= drawDistance * drawDistance
+            let cullingOpt =
+                match renderPass with
+                | NormalPass ->
+                    let presenceConferred = entity.GetPresenceConferred world
+                    let interiorOpt = ValueSome (World.getEye3dFrustumInterior world)
+                    let exterior = World.getEye3dFrustumExterior world
+                    let imposter = World.getEye3dFrustumImposter world
+                    let intersects (cell : FoliageCell) = Presence.intersects3d interiorOpt exterior imposter false presenceConferred cell.Bounds
+                    Some (eyeCenter, fun (cell : FoliageCell) -> withinDrawDistance cell && intersects cell)
+                | ShadowPass (_, _, _, _, _, shadowFrustum) ->
+                    if entity.GetCastShadow world
+                    then Some (eyeCenter, fun (cell : FoliageCell) -> withinDrawDistance cell && shadowFrustum.Intersects cell.Bounds)
+                    else None
+                | ObstructionPass (_, _, obstructionFrustum) ->
+                    if entity.GetCastShadow world && entity.GetShadowObstructs world
+                    then Some (eyeCenter, fun (cell : FoliageCell) -> withinDrawDistance cell && obstructionFrustum.Intersects cell.Bounds)
+                    else None
+                | LightMapPass (_, lightMapBounds) ->
+                    Some (lightMapBounds.Center, fun (cell : FoliageCell) -> lightMapBounds.Intersects cell.Bounds)
+                | ReflectionPass (_, _) -> None
+            match cullingOpt with
+            | Some (sortCenter, cellVisible) ->
+
+                // advance the gust offset by how far the wind carried gusts since it last advanced, tracking it
+                // rather than computing it from time so that gusts move smoothly while the wind changes. It advances
+                // here rather than in an update since static entities aren't updated, and once per frame by its time.
+                let time = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+                let windDirection = entity.GetWindDirection world
+                let direction = if windDirection.MagnitudeSquared > 0.0f then windDirection.Normalized else v2 1.0f 0.0f
+                let gustOffset =
+                    let gustOffset = entity.GetGustOffset world
+                    let gustTime = entity.GetGustTime world
+                    if time <> gustTime then
+                        let elapsed = time - gustTime
+                        let delta = max 0.0f elapsed.SecondsF
+                        let gustOffset = gustOffset + direction * entity.GetWindSpeed world * delta
+                        let wrap span (value : single) = value - floor (value / span) * span // the gust noise repeats over a tile
+                        let gustOffset = v2 (wrap Constants.Foliage.GustTileSize gustOffset.X) (wrap Constants.Foliage.GustTileSize gustOffset.Y)
+                        entity.SetGustOffset gustOffset world
+                        entity.SetGustTime time world
+                        gustOffset
+                    else gustOffset
+
+                // compute wind, collapse, and roughening settings as an override of the items' shared settings,
+                // packing the roughening end and collapse beginning fractions of the draw distance into one setting
+                let cycle = Constants.Foliage.WindCycle
+                let phase = single ((time.Seconds / float cycle) % 1.0)
+                let packScale = Constants.Foliage.SettingPackScale
+                let packFraction fraction = round (Math.Clamp (fraction, 0.0f, 1.0f) * (packScale - 1.0f))
+                let distanceFractions =
+                    packFraction (entity.GetRoughenEnd world) * packScale +
+                    packFraction (entity.GetCollapseBegin world)
+                let windProperties =
+                    { MaterialProperties.empty with
+                        SharedSetting0Opt = ValueSome phase
+                        SharedSetting1Opt = ValueSome (entity.GetWindStrength world)
+                        SharedSetting2Opt = ValueSome gustOffset.X
+                        SharedSetting3Opt = ValueSome gustOffset.Y
+                        SharedSetting4Opt = ValueSome (atan2 direction.Y direction.X)
+                        SharedSetting5Opt = ValueSome drawDistance
+                        SharedSetting6Opt = ValueSome distanceFractions
+                        SharedSetting7Opt = ValueSome (entity.GetFlutterStrength world) }
+
+                // collect the visible cells, nearest first so that they render first and occlude what's behind them
+                let cellsVisible =
+                    field.Cells
+                    |> Array.filter cellVisible
+                    |> Array.sortBy (fun cell -> Vector3.DistanceSquared (cell.Bounds.Center, sortCenter))
+
+                // build pre-batches of the visible cells from their cached items
+                let material = entity.GetMaterial world
+                let staticModel = entity.GetStaticModel world
+                let preBatches = List<FoliagePreBatch> ()
+                for cell in cellsVisible do
+                    for surfaceIndex in 0 .. dec field.SurfaceCount do
+                        preBatches.Add
+                            { PreBatchId = cell.PreBatchIds[surfaceIndex]
+                              PreBatchItems = cell.Items
+                              Material = material
+                              MaterialPropertiesOverride = ValueSome windProperties
+                              StaticModel = staticModel
+                              SurfaceIndex = surfaceIndex }
+
+                // render pre-batches with the foliage pipelines
+                if preBatches.Count > 0 then
+                    World.enqueueRenderMessage3d
+                        (RenderFoliage
+                            { FoliagePreBatches = preBatches.ToArray ()
+                              RenderPass = renderPass })
+                        world
+
+            | None -> ()
+        | Some _ | None -> ()
+
+[<AutoOpen>]
+module WeatherFacetExtensions =
+    type Entity with
+        member this.GetWindVelocity world : Vector2 = this.Get (nameof this.WindVelocity) world
+        member this.SetWindVelocity (value : Vector2) world = this.Set (nameof this.WindVelocity) value world
+        member this.WindVelocity = lens (nameof this.WindVelocity) this this.GetWindVelocity this.SetWindVelocity
+        member this.GetRain world : single = this.Get (nameof this.Rain) world
+        member this.SetRain (value : single) world = this.Set (nameof this.Rain) value world
+        member this.Rain = lens (nameof this.Rain) this this.GetRain this.SetRain
+        member this.GetRainColor world : Color = this.Get (nameof this.RainColor) world
+        member this.SetRainColor (value : Color) world = this.Set (nameof this.RainColor) value world
+        member this.RainColor = lens (nameof this.RainColor) this this.GetRainColor this.SetRainColor
+        member this.GetRainWidth world : single = this.Get (nameof this.RainWidth) world
+        member this.SetRainWidth (value : single) world = this.Set (nameof this.RainWidth) value world
+        member this.RainWidth = lens (nameof this.RainWidth) this this.GetRainWidth this.SetRainWidth
+        member this.GetSnow world : single = this.Get (nameof this.Snow) world
+        member this.SetSnow (value : single) world = this.Set (nameof this.Snow) value world
+        member this.Snow = lens (nameof this.Snow) this this.GetSnow this.SetSnow
+        member this.GetSnowColor world : Color = this.Get (nameof this.SnowColor) world
+        member this.SetSnowColor (value : Color) world = this.Set (nameof this.SnowColor) value world
+        member this.SnowColor = lens (nameof this.SnowColor) this this.GetSnowColor this.SetSnowColor
+        member this.GetSnowSize world : single = this.Get (nameof this.SnowSize) world
+        member this.SetSnowSize (value : single) world = this.Set (nameof this.SnowSize) value world
+        member this.SnowSize = lens (nameof this.SnowSize) this this.GetSnowSize this.SetSnowSize
+        member this.GetWindOffset world : Vector2 = this.Get (nameof this.WindOffset) world
+        member this.SetWindOffset (value : Vector2) world = this.Set (nameof this.WindOffset) value world
+        member this.WindOffset = lens (nameof this.WindOffset) this this.GetWindOffset this.SetWindOffset
+        member this.GetFallOffsets world : Vector2 = this.Get (nameof this.FallOffsets) world
+        member this.SetFallOffsets (value : Vector2) world = this.Set (nameof this.FallOffsets) value world
+        member this.FallOffsets = lens (nameof this.FallOffsets) this this.GetFallOffsets this.SetFallOffsets
+        member this.GetIlluminance world : Color = this.Get (nameof this.Illuminance) world
+        member this.SetIlluminance (value : Color) world = this.Set (nameof this.Illuminance) value world
+        member this.Illuminance = lens (nameof this.Illuminance) this this.GetIlluminance this.SetIlluminance
+        member this.GetPrecipitationCeilingOpt world : Vector2 option = this.Get (nameof this.PrecipitationCeilingOpt) world
+        member this.SetPrecipitationCeilingOpt (value : Vector2 option) world = this.Set (nameof this.PrecipitationCeilingOpt) value world
+        member this.PrecipitationCeilingOpt = lens (nameof this.PrecipitationCeilingOpt) this this.GetPrecipitationCeilingOpt this.SetPrecipitationCeilingOpt
+        member this.GetPrecipitationAccumulating world : bool = this.Get (nameof this.PrecipitationAccumulating) world
+        member this.SetPrecipitationAccumulating (value : bool) world = this.Set (nameof this.PrecipitationAccumulating) value world
+        member this.PrecipitationAccumulating = lens (nameof this.PrecipitationAccumulating) this this.GetPrecipitationAccumulating this.SetPrecipitationAccumulating
+        member this.GetWetness world : single = this.Get (nameof this.Wetness) world
+        member this.SetWetness (value : single) world = this.Set (nameof this.Wetness) value world
+        member this.Wetness = lens (nameof this.Wetness) this this.GetWetness this.SetWetness
+        member this.GetWetnessAccumulation world : single = this.Get (nameof this.WetnessAccumulation) world
+        member this.SetWetnessAccumulation (value : single) world = this.Set (nameof this.WetnessAccumulation) value world
+        member this.WetnessAccumulation = lens (nameof this.WetnessAccumulation) this this.GetWetnessAccumulation this.SetWetnessAccumulation
+        member this.GetWettingTime world : GameTime = this.Get (nameof this.WettingTime) world
+        member this.SetWettingTime (value : GameTime) world = this.Set (nameof this.WettingTime) value world
+        member this.WettingTime = lens (nameof this.WettingTime) this this.GetWettingTime this.SetWettingTime
+        member this.GetDryingTime world : GameTime = this.Get (nameof this.DryingTime) world
+        member this.SetDryingTime (value : GameTime) world = this.Set (nameof this.DryingTime) value world
+        member this.DryingTime = lens (nameof this.DryingTime) this this.GetDryingTime this.SetDryingTime
+        member this.GetSnowCover world : single = this.Get (nameof this.SnowCover) world
+        member this.SetSnowCover (value : single) world = this.Set (nameof this.SnowCover) value world
+        member this.SnowCover = lens (nameof this.SnowCover) this this.GetSnowCover this.SetSnowCover
+        member this.GetSnowCoverAccumulation world : single = this.Get (nameof this.SnowCoverAccumulation) world
+        member this.SetSnowCoverAccumulation (value : single) world = this.Set (nameof this.SnowCoverAccumulation) value world
+        member this.SnowCoverAccumulation = lens (nameof this.SnowCoverAccumulation) this this.GetSnowCoverAccumulation this.SetSnowCoverAccumulation
+        member this.GetSnowingTime world : GameTime = this.Get (nameof this.SnowingTime) world
+        member this.SetSnowingTime (value : GameTime) world = this.Set (nameof this.SnowingTime) value world
+        member this.SnowingTime = lens (nameof this.SnowingTime) this this.GetSnowingTime this.SetSnowingTime
+        member this.GetMeltingTime world : GameTime = this.Get (nameof this.MeltingTime) world
+        member this.SetMeltingTime (value : GameTime) world = this.Set (nameof this.MeltingTime) value world
+        member this.MeltingTime = lens (nameof this.MeltingTime) this this.GetMeltingTime this.SetMeltingTime
+        member this.GetObstructionEnabled world : bool = this.Get (nameof this.ObstructionEnabled) world
+        member this.SetObstructionEnabled (value : bool) world = this.Set (nameof this.ObstructionEnabled) value world
+        member this.ObstructionEnabled = lens (nameof this.ObstructionEnabled) this this.GetObstructionEnabled this.SetObstructionEnabled
+        member this.GetLightningFrequency world : single = this.Get (nameof this.LightningFrequency) world
+        member this.SetLightningFrequency (value : single) world = this.Set (nameof this.LightningFrequency) value world
+        member this.LightningFrequency = lens (nameof this.LightningFrequency) this this.GetLightningFrequency this.SetLightningFrequency
+        member this.GetLightningColor world : Color = this.Get (nameof this.LightningColor) world
+        member this.SetLightningColor (value : Color) world = this.Set (nameof this.LightningColor) value world
+        member this.LightningColor = lens (nameof this.LightningColor) this this.GetLightningColor this.SetLightningColor
+        member this.GetLightningBrightness world : single = this.Get (nameof this.LightningBrightness) world
+        member this.SetLightningBrightness (value : single) world = this.Set (nameof this.LightningBrightness) value world
+        member this.LightningBrightness = lens (nameof this.LightningBrightness) this this.GetLightningBrightness this.SetLightningBrightness
+        member this.GetLightningDistance world : Vector2 = this.Get (nameof this.LightningDistance) world
+        member this.SetLightningDistance (value : Vector2) world = this.Set (nameof this.LightningDistance) value world
+        member this.LightningDistance = lens (nameof this.LightningDistance) this this.GetLightningDistance this.SetLightningDistance
+        member this.GetLightningStrikeOpt world : LightningStrike option = this.Get (nameof this.LightningStrikeOpt) world
+        member this.SetLightningStrikeOpt (value : LightningStrike option) world = this.Set (nameof this.LightningStrikeOpt) value world
+        member this.LightningStrikeOpt = lens (nameof this.LightningStrikeOpt) this this.GetLightningStrikeOpt this.SetLightningStrikeOpt
+        member this.LightningStrikeEvent = Events.LightningStrikeEvent --> this
+
+/// Augments an entity with weather that renders rain and snow, wets surfaces and covers them in snow, and strikes
+/// lightning. An environment drives its precipitation, wind, surfaces, and lightning from its weather state along with
+/// the light that its precipitation scatters and the ceiling that its precipitation falls from, which are otherwise set
+/// directly.
+type WeatherFacet () =
+    inherit Facet (false, false, false)
+
+    // choose a strike's few return strokes, each as when it begins and how strongly it flashes
+    static let chooseLightningStrokes () =
+        let strokeCount = 1 + Gen.random1 Constants.Environment.LightningStrokesMax
+        let mutable delay = GameTime.zero
+        [|for i in 0 .. dec strokeCount do
+            let strengthMin = Constants.Environment.LightningStrokeStrengthMin
+            let strength = if i = 0 then 1.0f else strengthMin + (1.0f - strengthMin) * Gen.randomf
+            yield { LightningStrokeDelay = delay; LightningStrokeStrength = strength }
+            delay <- delay + GameTime.ofSeconds Constants.Environment.LightningStrokeIntervalSeconds * (1.0f + Constants.Environment.LightningStrokeIntervalVariance * Gen.randomf)|]
+
+    // compute how brightly a strike flickers at a time after it began, each of its return strokes flashing and decaying
+    static let computeLightningFlicker (localTime : GameTime) (strokes : LightningStroke array) =
+        let mutable flicker = 0.0f
+        for stroke in strokes do
+            if localTime >= stroke.LightningStrokeDelay then
+                let strokeTime = localTime - stroke.LightningStrokeDelay
+                let decay = single (strokeTime.Seconds / Constants.Environment.LightningStrokeDecaySeconds)
+                flicker <- flicker + stroke.LightningStrokeStrength * exp -decay
+        min flicker 1.0f
+
+    // compute the brightness of the flash of the current strike, if any, while it flickers
+    static let computeLightningBrightness (entity : Entity) world =
+        match entity.GetLightningStrikeOpt world with
+        | Some strike ->
+            let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+            let localTime = gameTime - strike.LightningStrikeStartTime
+            computeLightningFlicker localTime strike.LightningStrikeStrokes * entity.GetLightningBrightness world
+        | None -> 0.0f
+
+    // strike lightning at a random place around the eye, from the ceiling down to the ground beneath it, publishing the
+    // strike so that games can sound its thunder
+    static let strikeLightning (entity : Entity) world =
+        let eyeCenter = World.getEye3dCenter world
+        let distanceRange = entity.GetLightningDistance world
+        let distanceMin = max distanceRange.X 0.0f
+        let distanceMax = max distanceRange.Y distanceMin
+        let angle = Gen.randomf * MathF.Tau
+        let distanceRandom = Gen.randomf // spread evenly over the ring's area rather than its radius
+        let distance = sqrt (distanceMin * distanceMin + distanceRandom * (distanceMax * distanceMax - distanceMin * distanceMin))
+        let ceiling =
+            match entity.GetPrecipitationCeilingOpt world with
+            | Some weatherCeiling -> weatherCeiling.X
+            | None -> eyeCenter.Y + Constants.Environment.LightningCeiling
+        let top = v3 (eyeCenter.X + cos angle * distance) ceiling (eyeCenter.Z + sin angle * distance)
+        let ray = ray3 top (v3Down * Constants.Environment.LightningGroundSearch)
+        let bottom =
+            match World.rayCastBodies3d ray UInt64.MaxValue UInt64.MaxValue true world |> Array.tryHead with
+            | Some intersection -> intersection.Position
+            | None -> v3 top.X (eyeCenter.Y - Constants.Environment.LightningGroundFallback) top.Z
+        let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+        let strike =
+            { LightningStrikeTop = top
+              LightningStrikeBottom = bottom
+              LightningStrikeSeed = Gen.random
+              LightningStrikeStrokes = chooseLightningStrokes ()
+              LightningStrikeStartTime = gameTime }
+        entity.SetLightningStrikeOpt (Some strike) world
+        let lightningDistance = (bottom - eyeCenter).Magnitude
+        let eventData = { LightningTop = top; LightningBottom = bottom; LightningDistance = lightningDistance; ThunderDelay = GameTime.ofSeconds (double (lightningDistance / Constants.Audio.SpeedOfSound)) }
+        let eventTrace = EventTrace.debug "WeatherFacet" "strikeLightning" "" EventTrace.empty
+        World.publishPlus eventData entity.LightningStrikeEvent eventTrace entity false false world
+
+    /// Compute the light that the weather's precipitation scatters, which an environment also lights its fog with, from
+    /// its illuminance and the flash of any current strike of lightning.
+    static member computeLight (entity : Entity) world =
+        let illuminance = (entity.GetIlluminance world).V3
+        let flash = (entity.GetLightningColor world).V3 * computeLightningBrightness entity world
+        illuminance + flash * Constants.Environment.WeatherLightScalar
+
+    static member Properties =
+        [define Entity.Presence Omnipresent
+         define Entity.WindVelocity (v2 5.0f 2.0f) // horizontally along x and z, carrying precipitation
+         define Entity.Rain 0.0f // from 0 to 1
+         define Entity.RainColor (Color (0.6f, 0.6f, 0.6f, 0.25f)) // the albedo of rain, with alpha as its opacity
+         define Entity.RainWidth 0.012f // the width of a rain streak
+         define Entity.Snow 0.0f // from 0 to 1
+         define Entity.SnowColor (Color (0.9f, 0.9f, 0.9f, 0.9f)) // albedo, alpha as opacity, also of settled snow
+         define Entity.SnowSize 0.03f // the size of a snowflake
+         nonPersistent Entity.WindOffset v2Zero // how far the wind has carried precipitation
+         nonPersistent Entity.FallOffsets v2Zero // how far rain and snow have fallen
+         define Entity.Illuminance Color.White // light from the sun and moon that precipitation scatters evenly
+         define Entity.PrecipitationCeilingOpt None // where it fades
+         define Entity.PrecipitationAccumulating true // whether wetness and snow accumulate, costing a pass
+         define Entity.Wetness 0.0f // from 0 to 1, the wetness that surfaces accumulate toward
+         nonPersistent Entity.WetnessAccumulation 0.0f // how wet surfaces are, approaching wetness as above
+         define Entity.WettingTime (GameTime.ofSeconds 15.0) // for accumulated wetness to rise from dry to soaked
+         define Entity.DryingTime (GameTime.ofSeconds 30.0) // for accumulated wetness to fall from soaked to dry
+         define Entity.SnowCover 0.0f // from 0 to 1, the snow cover that surfaces accumulate toward
+         nonPersistent Entity.SnowCoverAccumulation 0.0f // how snowy surfaces are, approaching snow cover as above
+         define Entity.SnowingTime (GameTime.ofSeconds 30.0) // for accumulated snow to rise from bare to deepest
+         define Entity.MeltingTime (GameTime.ofSeconds 60.0) // for accumulated snow to fall from deepest to bare
+         define Entity.ObstructionEnabled true // whether to check for shelter, which costs an extra depth pass
+         define Entity.LightningFrequency 0.0f // in strikes per minute
+         define Entity.LightningColor (color 0.8f 0.85f 1.0f 1.0f)
+         define Entity.LightningBrightness 30.0f // brightness of a strike's flash at its brightest
+         define Entity.LightningDistance (v2 400.0f 3000.0f) // how far from the eye strikes land
+         nonPersistent Entity.LightningStrikeOpt None] // the strike in progress, if any
+
+    override this.Register (entity, world) =
+
+        // start accumulations at their targets rather than accumulating from nothing
+        entity.SetWetnessAccumulation (entity.GetWetness world) world
+        entity.SetSnowCoverAccumulation (entity.GetSnowCover world) world
+
+    override this.Update (entity, world) =
+
+        // advance how far the wind has carried precipitation and how far it has fallen, tracking them rather than
+        // computing them from time so that precipitation moves smoothly while the wind changes, each wrapped over a
+        // span after which precipitation repeats so that the wrap is seamless
+        let gameDelta = if entity.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
+        let delta = gameDelta.SecondsF
+        let wrap span (value : single) = value - floor (value / span) * span
+        let windOffset = entity.GetWindOffset world + entity.GetWindVelocity world * delta
+        let windWrap = Constants.Environment.PrecipitationWindWrap
+        entity.SetWindOffset (v2 (wrap windWrap windOffset.X) (wrap windWrap windOffset.Y)) world
+        let fallOffsets = entity.GetFallOffsets world
+        let rainFallOffset = wrap Constants.Environment.PrecipitationRainFallWrap (fallOffsets.X + Constants.Environment.PrecipitationRainFallSpeed * delta)
+        let snowFallOffset = wrap Constants.Environment.PrecipitationSnowFallWrap (fallOffsets.Y + Constants.Environment.PrecipitationSnowFallSpeed * delta)
+        entity.SetFallOffsets (v2 rainFallOffset snowFallOffset) world
+
+        // accumulate wetness and snow cover toward their targets, wetting and snowing over one span of time while
+        // drying and melting over another
+        let approach current target (riseTime : GameTime) (fallTime : GameTime) =
+            let time = if target > current then riseTime else fallTime
+            if time > GameTime.zero then
+                let step = single (gameDelta / time)
+                if target > current then min target (current + step) else max target (current - step)
+            else target
+        let wetnessAccumulation = entity.GetWetnessAccumulation world
+        let snowCoverAccumulation = entity.GetSnowCoverAccumulation world
+        entity.SetWetnessAccumulation (approach wetnessAccumulation (entity.GetWetness world) (entity.GetWettingTime world) (entity.GetDryingTime world)) world
+        entity.SetSnowCoverAccumulation (approach snowCoverAccumulation (entity.GetSnowCover world) (entity.GetSnowingTime world) (entity.GetMeltingTime world)) world
+
+        // end the current strike once it's flickered out, then strike at random as often as its frequency in strikes
+        // per minute
+        match entity.GetLightningStrikeOpt world with
+        | Some strike ->
+            let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+            let localTime = gameTime - strike.LightningStrikeStartTime
+            if localTime.Seconds >= Constants.Environment.LightningDurationSeconds then entity.SetLightningStrikeOpt None world
+        | None -> ()
+        let strikeChance = 1.0f - exp (-entity.GetLightningFrequency world / 60.0f * delta)
+        if delta > 0.0f && Gen.randomf < strikeChance then strikeLightning entity world
+
+    override this.Render (renderPass, entity, world) =
+        match renderPass with
+        | NormalPass ->
+
+            // request the obstruction map while anything falls or has accumulated so that places sheltered from it
+            // stay dry
+            let rain = entity.GetRain world
+            let snow = entity.GetSnow world
+            let accumulated =
+                entity.GetPrecipitationAccumulating world &&
+                (entity.GetWetnessAccumulation world > 0.0f || entity.GetSnowCoverAccumulation world > 0.0f)
+            if  entity.GetObstructionEnabled world &&
+                (rain > 0.0f || snow > 0.0f || accumulated) then
+                World.requestObstructionRender Constants.Render.ObstructionSpan Constants.Render.ObstructionHeight world
+
+            // render precipitation falling from beneath the ceiling
+            if rain > 0.0f || snow > 0.0f then
+                let light = WeatherFacet.computeLight entity world
+                let wind = entity.GetWindVelocity world
+                let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+                World.enqueueRenderMessage3d
+                    (RenderPrecipitation
+                        { Wind = v3 wind.X 0.0f wind.Y
+                          Rain = rain
+                          RainColor = entity.GetRainColor world
+                          RainWidth = entity.GetRainWidth world
+                          Snow = snow
+                          SnowColor = entity.GetSnowColor world
+                          SnowSize = entity.GetSnowSize world
+                          WindOffset = entity.GetWindOffset world
+                          FallOffsets = entity.GetFallOffsets world
+                          SwayTime = gameTime % GameTime.ofSeconds Constants.Environment.PrecipitationSwayPeriodSeconds
+                          Illuminance = Color (light.X, light.Y, light.Z, 1.0f)
+                          CeilingOpt = entity.GetPrecipitationCeilingOpt world
+                          RenderPass = renderPass })
+                    world
+
+            // wet surfaces and cover them in snow as much as has accumulated where they're open to the sky
+            if accumulated then
+                World.enqueueRenderMessage3d
+                    (RenderSurfaceWeather
+                        { Wetness = entity.GetWetnessAccumulation world
+                          SnowCover = entity.GetSnowCoverAccumulation world
+                          SnowColor = entity.GetSnowColor world
+                          RenderPass = renderPass })
+                    world
+
+            // flash the strike's light over the scene from where its bolt leaves the sky, and render its bolt and the
+            // glow of the clouds it leaves, placing the light at the eye so that it's never sorted out of the lights
+            let lightningColor = entity.GetLightningColor world
+            let lightningBrightness = computeLightningBrightness entity world
+            match entity.GetLightningStrikeOpt world with
+            | Some strike when lightningBrightness > 0.0f ->
+                let eyeCenter = World.getEye3dCenter world
+                let top = strike.LightningStrikeTop
+                let toEye = eyeCenter - top
+                let direction = if toEye.MagnitudeSquared > 0.0f then toEye.Normalized else v3Down
+                World.enqueueRenderMessage3d
+                    (RenderLight3d
+                        { LightId = entity.GetId world
+                          Origin = eyeCenter
+                          Rotation = Celestial.computeLightRotation direction
+                          Direction = direction
+                          Color = lightningColor
+                          Brightness = lightningBrightness
+                          AttenuationLinear = 0.0f
+                          AttenuationQuadratic = 0.0f
+                          Specularity = 1.0f
+                          LightCutoff = Constants.Render.LightCutoffDefault
+                          LightType = DirectionalLight 0.0f
+                          ShadowingType = NoShadowing
+                          DesireFog = false
+                          RenderPass = renderPass })
+                    world
+                World.enqueueRenderMessage3d
+                    (RenderLightning
+                        { LightningColor = lightningColor
+                          LightningBrightness = lightningBrightness
+                          LightningTop = top
+                          LightningBottom = strike.LightningStrikeBottom
+                          LightningSeed = strike.LightningStrikeSeed
+                          RenderPass = renderPass })
+                    world
+            | Some _ | None -> ()
+
+        | _ -> ()
 
 /// Enables common operations on 3D entities that intersect this entity's bounds.
 /// TODO: P1: implement EditAreaFacet for 2D entities.

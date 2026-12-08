@@ -33,6 +33,8 @@ type LoadOperation =
 /// The format of an image.
 type ImageFormat =
     | Rgba8
+    | Rg8
+    | R8
     | Rgba16f
     | Rgba32f
     | Rgb32f
@@ -53,6 +55,8 @@ type ImageFormat =
     member this.VkFormat =
         match this with
         | Rgba8 -> VkFormat.R8G8B8A8Unorm
+        | Rg8 -> VkFormat.R8G8Unorm
+        | R8 -> VkFormat.R8Unorm
         | Rgba16f -> VkFormat.R16G16B16A16Sfloat
         | Rgba32f -> VkFormat.R32G32B32A32Sfloat
         | Rgb32f -> VkFormat.R32G32B32Sfloat
@@ -73,6 +77,8 @@ type ImageFormat =
     member this.Blendable =
         match this with
         | Rgba8
+        | Rg8
+        | R8
         | Rgba16f
         | Rgba32f
         | Bc3
@@ -93,6 +99,8 @@ type ImageFormat =
     member this.VkImageAspectFlags =
         match this with
         | Rgba8
+        | Rg8
+        | R8
         | Rgba16f
         | Rgba32f
         | Rgb32f
@@ -113,6 +121,8 @@ type ImageFormat =
     static member getImageSize width height imageFormat =
         match imageFormat with
         | Rgba8 -> width * height * 4
+        | Rg8 -> width * height * 2
+        | R8 -> width * height
         | Rgba16f -> width * height * 8
         | Rgba32f -> width * height * 16
         | Rgb32f -> width * height * 12
@@ -495,6 +505,8 @@ module Hl =
         let requiredFeatures =
             match format with
             | Rgba8
+            | Rg8
+            | R8
             | Rgba16f
             | Rgba32f
             | Rgb32f
@@ -528,7 +540,7 @@ module Hl =
                     checkAttachmentFormat vkPhysicalDevice Rgba32f
                 | Rgba32f ->
                     checkAttachmentFormat vkPhysicalDevice Rgba16f
-                | Rgba8 | Rgba16f | Rg32f | R16f | R32f ->
+                | Rgba8 | Rg8 | R8 | Rgba16f | Rg32f | R16f | R32f ->
                     Log.fail ("Vulkan attachment image format '" + scstring format.VkFormat + "' support is absent but required. Further, it's a requirement in the Vulkan specification!")
                 | D32f ->
                     checkAttachmentFormat vkPhysicalDevice D32fs8ui
@@ -1027,10 +1039,43 @@ module Hl =
         region.imageSubresource <- makeSubresourceLayers mipLevel layer VkImageAspectFlags.Color
         region.imageExtent <- VkExtent3D (width, height, 1)
         DeviceApi.vkCmdCopyBufferToImage
-            (commandBuffer, vkBuffer, vkImage,
+            (commandBuffer,
+             vkBuffer,
+             vkImage,
              TransferDst.VkImageLayout,
              1u, &&region)
         recordTransitionLayout false mipLevel layer 1 VkImageAspectFlags.Color TransferDst ColorAttachmentRead vkImage commandBuffer
+
+    /// Record command to copy an image in the transfer source layout to a buffer, making the copy visible to the host
+    /// once the command buffer has finished executing.
+    let recordCopyImageToBuffer commandBuffer width height mipLevel layer vkImage vkBuffer =
+        let mutable region = VkBufferImageCopy ()
+        region.imageSubresource <- makeSubresourceLayers mipLevel layer VkImageAspectFlags.Color
+        region.imageExtent <- VkExtent3D (width, height, 1)
+        DeviceApi.vkCmdCopyImageToBuffer (commandBuffer, vkImage, TransferSrc.VkImageLayout, vkBuffer, 1u, &&region)
+        let mutable barrier = VkMemoryBarrier ()
+        barrier.srcAccessMask <- VkAccessFlags.TransferWrite
+        barrier.dstAccessMask <- VkAccessFlags.HostRead
+        DeviceApi.vkCmdPipelineBarrier
+            (commandBuffer,
+             VkPipelineStageFlags.Transfer,
+             VkPipelineStageFlags.Host,
+             VkDependencyFlags.None,
+             1u, &&barrier, 0u, nullPtr, 0u, nullPtr)
+
+    /// Record command to copy buffer to a mip level of a 3d image.
+    let recordCopyBufferToImage3d commandBuffer (width : int) (height : int) (depth : int) mipLevel vkBuffer vkImage =
+        recordTransitionLayout false mipLevel 0 1 VkImageAspectFlags.Color Undefined TransferDst vkImage commandBuffer
+        let mutable region = VkBufferImageCopy ()
+        region.imageSubresource <- makeSubresourceLayers mipLevel 0 VkImageAspectFlags.Color
+        region.imageExtent <- VkExtent3D (width, height, depth)
+        DeviceApi.vkCmdCopyBufferToImage
+            (commandBuffer,
+             vkBuffer,
+             vkImage,
+             TransferDst.VkImageLayout,
+             1u, &&region)
+        recordTransitionLayout false mipLevel 0 1 VkImageAspectFlags.Color TransferDst ColorAttachmentRead vkImage commandBuffer
 
     /// Record commands to generate mipmaps.
     let recordGenerateMipmaps commandBuffer width height mipLevels layer vkImage =
@@ -1136,12 +1181,22 @@ module Hl =
         name.EndsWith "_f" ||
         name.EndsWith "Filtered"
         
+    /// Infer that the texture at the given file path is a 3d texture, which is always uncompressed.
+    let inferTexture3d filePath =
+        let name = PathF.GetFileNameWithoutExtension filePath
+        name.EndsWith "_v" ||
+        name.EndsWith "Volume" ||
+        name.EndsWith "3d" // works for "_3d" as well
+        
     /// Infer whether the texture at the given file path may be compressed.
     let inferTextureCompressible filePath =
-        match PathF.GetExtensionLower filePath with
-        | ".dds" | ".ktx" -> true
-        | _ -> false
-        
+        if inferTexture3d filePath then
+            false
+        else
+            match PathF.GetExtensionLower filePath with
+            | ".dds" | ".ktx" -> true
+            | _ -> false
+
     /// Infer the type of block compression that an asset with the given file path should utilize.
     let inferTextureCompression filePath =
         if inferTextureCompressible filePath then
