@@ -27,11 +27,13 @@ module internal WorldModuleInternal2 =
     let internal ScreenTransitionMouseX2Id = Gen.id64
     let internal ScreenTransitionKeyboardKeyId = Gen.id64
 
-    (* Cached HashSets *)
+    (* Cached Collections *)
+    let internal EntitiesCached = List<Entity> ()
     let internal HashSet2dNormalCached = HashSet (QuadelementEqualityComparer ())
     let internal HashSet3dNormalCached = HashSet (OctelementEqualityComparer ())
     let internal HashSet3dShadowCached = HashSet (OctelementEqualityComparer ())
     let internal HashSet3dCascadeCached = HashSet (OctelementEqualityComparer ())
+    let internal HashSet3dShadowFaceCached = HashSet (OctelementEqualityComparer ())
 
     (* Frame Pacing *)
     let mutable internal FramePaceIssues = 0
@@ -828,28 +830,30 @@ module WorldModule2 =
             let (entities2d, entities3d) = SList.partition (fun (entity : Entity) -> entity.GetIs2d world) entities
             for entity in entities2d do
                 let entityState = World.getEntityState entity world
-                let element = Quadelement.make entityState.VisibleInView entityState.StaticInPlay entityState.Presence entityState.PresenceInPlay entityState.Bounds.Box2 entity
-                Quadtree.addElement entityState.Presence entityState.PresenceInPlay entityState.Bounds.Box2 element world.Quadtree
+                let element = Quadelement.make entityState.VisibleInView entityState.Presence entityState.Bounds.Box2 entity
+                Quadtree.addElement entityState.Presence entityState.Bounds.Box2 element world.Quadtree
             if SList.notEmpty entities3d then
                 for entity in entities3d do
                     let entityState = World.getEntityState entity world
-                    let element = Octelement.make entityState.Static entityState.VisibleInView entityState.StaticInPlay entityState.LightProbe entityState.Light entityState.Presence entityState.PresenceInPlay entityState.Bounds entity
-                    Octree.addElement entityState.Presence entityState.PresenceInPlay entityState.Bounds element world.Octree
+                    let element = Octelement.make entityState.Static entityState.VisibleInView entityState.LightProbe entityState.Light entityState.Presence entityState.Bounds entity
+                    Octree.addElement entityState.Presence entityState.Bounds element world.Octree
             if SList.exists (fun (entity : Entity) -> entity.Has<LightProbeFacet> world && entity.GetProbeStale world) entities3d then
                 World.requestLightMapRender world
+            if SList.exists (fun (entity : Entity) -> entity.Has<Light3dFacet> world && entity.GetVistaShadowsStale world) entities3d then
+                World.requestVistaShadowRender world
                 
         static member internal evictScreenElements screen world =
             let entities = World.getGroups screen world |> Seq.map (flip World.getEntities world) |> Seq.concat |> SArray.ofSeq
             let (entities2d, entities3d) = SArray.partition (fun (entity : Entity) -> entity.GetIs2d world) entities
             for entity in entities2d do
                 let entityState = World.getEntityState entity world
-                let element = Quadelement.make entityState.VisibleInView entityState.StaticInPlay entityState.Presence entityState.PresenceInPlay entityState.Bounds.Box2 entity
-                Quadtree.removeElement entityState.Presence entityState.PresenceInPlay entityState.Bounds.Box2 element world.Quadtree
+                let element = Quadelement.make entityState.VisibleInView entityState.Presence entityState.Bounds.Box2 entity
+                Quadtree.removeElement entityState.Presence entityState.Bounds.Box2 element world.Quadtree
             if SArray.notEmpty entities3d then
                 for entity in entities3d do
                     let entityState = World.getEntityState entity world
-                    let element = Octelement.make entityState.Static entityState.VisibleInView entityState.StaticInPlay entityState.LightProbe entityState.Light entityState.Presence entityState.PresenceInPlay entityState.Bounds entity
-                    Octree.removeElement entityState.Presence entityState.PresenceInPlay entityState.Bounds element world.Octree
+                    let element = Octelement.make entityState.Static entityState.VisibleInView entityState.LightProbe entityState.Light entityState.Presence entityState.Bounds entity
+                    Octree.removeElement entityState.Presence entityState.Bounds element world.Octree
 
         static member internal registerScreenPhysics screen world =
             let entities =
@@ -1369,9 +1373,14 @@ module WorldModule2 =
                 world.Timers.UpdateGatherTimer.Restart ()
                 let game = Nu.Game.Handle
                 let screenOpt = World.getSelectedScreenOpt world
-                let groups = World.getGroups1 world
-                World.getElements3dInPlay WorldModuleInternal2.HashSet3dNormalCached world
-                World.getElements2dInPlay WorldModuleInternal2.HashSet2dNormalCached world
+                let groups = World.getGroups1 world // unselected groups too as their Process may hold top-level logic
+                match screenOpt with
+                | Some screen ->
+                    for group in World.getGroups screen world do
+                        match world.EntitiesUpdatingOrProcessing.TryGetValue group with
+                        | (true, entities) -> WorldModuleInternal2.EntitiesCached.AddRange entities
+                        | (false, _) -> ()
+                | None -> ()
                 world.Timers.UpdateGatherTimer.Stop ()
 
                 // attempt to process game
@@ -1397,18 +1406,14 @@ module WorldModule2 =
 
                 // attempt to process entities
                 world.Timers.UpdateEntitiesTimer.Restart ()
-                for element in WorldModuleInternal2.HashSet3dNormalCached do
-                    if element.Entry.GetExists world then
-                        World.tryProcessEntity zeroDelta element.Entry world
-                for element in WorldModuleInternal2.HashSet2dNormalCached do
-                    if element.Entry.GetExists world then
-                        World.tryProcessEntity zeroDelta element.Entry world
+                for entity in WorldModuleInternal2.EntitiesCached do
+                    if entity.GetExists world then
+                        World.tryProcessEntity zeroDelta entity world
                 world.Timers.UpdateEntitiesTimer.Stop ()
 
             // free cached values
             finally
-                WorldModuleInternal2.HashSet3dNormalCached.Clear ()
-                WorldModuleInternal2.HashSet2dNormalCached.Clear ()
+                WorldModuleInternal2.EntitiesCached.Clear ()
 
         static member internal sweepSimulants (world : World) =
 
@@ -1485,9 +1490,14 @@ module WorldModule2 =
                 let timeAdvancing = world.TimeAdvancing
                 let screens = World.getScreens world
                 let selectedScreenOpt = World.getSelectedScreenOpt world
-                let groups = World.getGroups1 world
-                World.getElements3dInPlay WorldModuleInternal2.HashSet3dNormalCached world
-                World.getElements2dInPlay WorldModuleInternal2.HashSet2dNormalCached world
+                let groups = World.getGroups1 world // unselected groups too as their Process may hold top-level logic
+                match selectedScreenOpt with
+                | Some screen ->
+                    for group in World.getGroups screen world do
+                        match world.EntitiesUpdatingOrProcessing.TryGetValue group with
+                        | (true, entities) -> WorldModuleInternal2.EntitiesCached.AddRange entities
+                        | (false, _) -> ()
+                | None -> ()
                 world.Timers.UpdateGatherTimer.Stop ()
 
                 // update game
@@ -1512,22 +1522,16 @@ module WorldModule2 =
 
                 // update entities
                 world.Timers.UpdateEntitiesTimer.Restart ()
-                for element in WorldModuleInternal2.HashSet3dNormalCached do
-                    if element.Entry.GetExists world && (timeAdvancing && not (element.Entry.GetStatic world) || element.Entry.GetAlwaysUpdate world) then
-                        World.updateEntity element.Entry world
-                    if element.Entry.GetExists world then
-                        World.tryProcessEntity false element.Entry world
-                for element in WorldModuleInternal2.HashSet2dNormalCached do
-                    if element.Entry.GetExists world && (timeAdvancing && not (element.Entry.GetStatic world) || element.Entry.GetAlwaysUpdate world) then
-                        World.updateEntity element.Entry world
-                    if element.Entry.GetExists world then
-                        World.tryProcessEntity false element.Entry world
+                for entity in WorldModuleInternal2.EntitiesCached do
+                    if entity.GetExists world && (timeAdvancing && not (entity.GetStatic world) || entity.GetAlwaysUpdate world) then
+                        World.updateEntity entity world
+                    if entity.GetExists world then
+                        World.tryProcessEntity false entity world
                 world.Timers.UpdateEntitiesTimer.Stop ()
 
             // free cached values
             finally
-                WorldModuleInternal2.HashSet3dNormalCached.Clear ()
-                WorldModuleInternal2.HashSet2dNormalCached.Clear ()
+                WorldModuleInternal2.EntitiesCached.Clear ()
 
         static member private postUpdateSimulants (world : World) =
 
@@ -1605,6 +1609,13 @@ module WorldModule2 =
             | OutgoingState transitionTime -> World.renderScreenTransition5 transitionTime world.Eye2dSize renderPass (screen.GetOutgoing world) world
             | IdlingState _ -> ()
 
+        /// Check that an element is gathered by a shadow - a visible shadow caster seen by its light, only a static one
+        /// when its shadowing is static since then its shadow is kept rather than re-rendered.
+        static member private getShadowCasting shadowInterior dynamicShadowing (element : Entity Octelement) =
+            Octelement.shadowCaster element &&
+            Octelement.visibleInView shadowInterior true element &&
+            (dynamicShadowing || element.Static)
+
         static member private renderSimulantsInternal8
             (game : Game)
             (screenOpt : Screen option)
@@ -1675,21 +1686,18 @@ module WorldModule2 =
                     else hashSetPlus HashIdentity.Structural []
                 match renderPass with
                 | LightMapPass (_, lightMapBounds) ->
-                    World.getElements3dInViewBox lightMapBounds WorldModuleInternal2.HashSet3dNormalCached world
-                    for element in WorldModuleInternal2.HashSet3dNormalCached do
-                        if not element.Static then
-                            WorldModuleInternal2.HashSet3dNormalCached.Remove element |> ignore<bool>
-                        elif excludeGlobalLights && element.Light && (element.Entry.GetLightType world).IsGlobalLight then
-                            WorldModuleInternal2.HashSet3dNormalCached.Remove element |> ignore<bool>
+                    World.getElements3dInBounds
+                        (fun element ->
+                            element.VisibleInView &&
+                            element.Static &&
+                            not (excludeGlobalLights && element.Light && (element.Entry.GetLightType world).IsGlobalLight))
+                        lightMapBounds WorldModuleInternal2.HashSet3dNormalCached world
                 | ShadowPass (_, _, lightType, dynamicShadowing, _, shadowFrustum) ->
                     let shadowInterior = LightType.shouldShadowInterior lightType
-                    World.getElements3dInViewFrustum shadowInterior true shadowFrustum WorldModuleInternal2.HashSet3dNormalCached world
-                    if not dynamicShadowing then
-                        for element in WorldModuleInternal2.HashSet3dNormalCached do
-                            if not element.Static then
-                                WorldModuleInternal2.HashSet3dNormalCached.Remove element |> ignore<bool>
+                    let shadowCasting = World.getShadowCasting shadowInterior dynamicShadowing
+                    World.getElements3dInFrustum shadowCasting shadowFrustum WorldModuleInternal2.HashSet3dNormalCached world
                 | ObstructionPass (_, _, obstructionFrustum) ->
-                    World.getElements3dInViewFrustum false true obstructionFrustum WorldModuleInternal2.HashSet3dNormalCached world
+                    World.getElements3dInFrustum (Octelement.visibleInView false true) obstructionFrustum WorldModuleInternal2.HashSet3dNormalCached world
                 | ReflectionPass (_, _) ->
                     () // nothing qualifies here yet
                 | NormalPass ->
@@ -1712,7 +1720,7 @@ module WorldModule2 =
                 WorldModuleInternal2.HashSet3dNormalCached.Clear ()
                 WorldModuleInternal2.HashSet2dNormalCached.Clear ()
 
-        static member private renderSimulants lightMapRenderRequested obstructionRenderRequestOpt world =
+        static member private renderSimulants lightMapRenderRequested vistaShadowRenderRequested obstructionRenderRequestOpt world =
 
             // use a finally block to free cached values
             try
@@ -1744,11 +1752,9 @@ module WorldModule2 =
                             let shadowInView =
                                 let frustumInterior = world.Eye3dFrustumInterior
                                 let frustumExterior = world.Eye3dFrustumExterior
-                                let frustumImposter = world.Eye3dFrustumImposter
                                 match light.GetPresence world with
                                 | Interior -> frustumInterior.Intersects shadowFrustum
                                 | Exterior -> frustumExterior.Intersects shadowFrustum || frustumInterior.Intersects shadowFrustum
-                                | Imposter -> frustumImposter.Intersects shadowFrustum
                                 | Omnipresent -> true
                             if shadowInView then
                                 let distanceSquared = eyeCenter.DistanceSquared (light.ComputeLightOrigin world)
@@ -1761,6 +1767,7 @@ module WorldModule2 =
                     |> Array.map snd
 
                 // render simulant shadows
+                let staticShadowPasses = world.WorldExtension.StaticShadowPasses
                 let mutable shadowTexturesCount = 0
                 let mutable shadowMapsCount = 0
                 let mutable shadowCascadesCount = 0
@@ -1789,21 +1796,85 @@ module WorldModule2 =
                             // construct projection
                             let shadowProjection = Matrix4x4.CreatePerspectiveFieldOfView (MathF.PI_OVER_2, 1.0f, shadowNearDistance, shadowFarDistance)
 
-                            // render faces
-                            for i in 0 .. dec 6 do
-                                let (eyeForward, eyeUp) = eyeRotations[i]
-                                let shadowRotation = Quaternion.CreateLookAt (eyeForward, eyeUp)
-                                let shadowView = Matrix4x4.CreateLookAt (shadowOrigin, shadowOrigin + eyeForward, eyeUp)
-                                let shadowViewProjection = shadowView * shadowProjection
-                                let shadowFrustum = Frustum shadowViewProjection
-                                World.renderSimulantsInternal false (ShadowPass (lightId, Some (i, shadowView, shadowProjection), lightType, shadowingType.IsDynamicShadowing, shadowRotation, shadowFrustum)) world
+                            // construct face passes
+                            let shadowPasses =
+                                Array.init 6 (fun i ->
+                                    let (eyeForward, eyeUp) = eyeRotations[i]
+                                    let shadowRotation = Quaternion.CreateLookAt (eyeForward, eyeUp)
+                                    let shadowView = Matrix4x4.CreateLookAt (shadowOrigin, shadowOrigin + eyeForward, eyeUp)
+                                    let shadowFrustum = Frustum (shadowView * shadowProjection)
+                                    ShadowPass (lightId, Some (i, shadowView, shadowProjection), lightType, shadowingType.IsDynamicShadowing, shadowRotation, shadowFrustum))
+
+                            // send just the face passes of a static shadow whose casters the renderer keeps
+                            let mutable shadowKept = not shadowingType.IsDynamicShadowing
+                            if shadowKept then
+                                for shadowPass in shadowPasses do
+                                    shadowKept <- staticShadowPasses.Send shadowPass && shadowKept
+                            if shadowKept then
+                                for shadowPass in shadowPasses do
+                                    World.enqueueRenderMessage3d (RenderKeptShadowPass shadowPass) world
+
+                            // otherwise send the face passes with their casters, using a finally block to free cached
+                            // values
+                            else
+                                try
+
+                                    // gather simulants for rendering
+                                    // OPTIMIZATION: gather simulants for all faces once over the cube the faces span,
+                                    // then cull them per face below.
+                                    world.Timers.RenderGatherTimer.Restart ()
+                                    let game = Nu.Game.Handle
+                                    let screenOpt = World.getSelectedScreenOpt world
+                                    let groups = match screenOpt with Some screen -> World.getGroups screen world | None -> Seq.empty
+                                    let groupsInvisible =
+                                        if world.Accompanied
+                                        then hashSetPlus HashIdentity.Structural (Seq.filter (fun (group : Group) -> not (group.GetEditing world)) groups)
+                                        else hashSetPlus HashIdentity.Structural []
+                                    let shadowBox = box3 (shadowOrigin - v3Dup shadowFarDistance) (v3Dup (shadowFarDistance * 2.0f))
+                                    let shadowInterior = LightType.shouldShadowInterior lightType
+                                    World.getElements3dInBounds
+                                        (World.getShadowCasting shadowInterior shadowingType.IsDynamicShadowing)
+                                        shadowBox WorldModuleInternal2.HashSet3dNormalCached world
+                                    world.Timers.RenderGatherTimer.Stop ()
+
+                                    // render faces
+                                    for shadowPass in shadowPasses do
+
+                                        // grab face frustum
+                                        let shadowFrustum = match shadowPass with ShadowPass (_, _, _, _, _, frustum) -> frustum | _ -> failwithumf ()
+
+                                        // cull the gathered casters to this face, keeping Omnipresent casters in every
+                                        // face just as the gather above does since their bounds don't describe where
+                                        // they render
+                                        for element in WorldModuleInternal2.HashSet3dNormalCached do
+                                            let presence = element.Presence
+                                            if presence.IsOmnipresent || shadowFrustum.Intersects element.Bounds then
+                                                WorldModuleInternal2.HashSet3dShadowFaceCached.Add element |> ignore<bool>
+
+                                        // render
+                                        World.renderSimulantsInternal8
+                                            game screenOpt groups groupsInvisible
+                                            WorldModuleInternal2.HashSet3dShadowFaceCached WorldModuleInternal2.HashSet2dNormalCached
+                                            shadowPass world
+                                        WorldModuleInternal2.HashSet3dShadowFaceCached.Clear ()
+
+                                // free cached values
+                                finally
+                                    WorldModuleInternal2.HashSet3dNormalCached.Clear ()
+                                    WorldModuleInternal2.HashSet3dShadowFaceCached.Clear ()
 
                             // fin
                             shadowMapsCount <- inc shadowMapsCount
 
                     | SpotLight (_, _, _) ->
                         if shadowTexturesCount < Constants.Render.ShadowTexturesMax then
-                            World.renderSimulantsInternal false (ShadowPass (light.GetId world, None, lightType, shadowingType.IsDynamicShadowing, light.GetRotation world, shadowFrustum)) world
+
+                            // send just the pass of a static shadow whose casters the renderer keeps, otherwise
+                            // the pass with its casters
+                            let shadowPass = ShadowPass (light.GetId world, None, lightType, shadowingType.IsDynamicShadowing, light.GetRotation world, shadowFrustum)
+                            if not shadowingType.IsDynamicShadowing && staticShadowPasses.Send shadowPass
+                            then World.enqueueRenderMessage3d (RenderKeptShadowPass shadowPass) world
+                            else World.renderSimulantsInternal false shadowPass world
                             shadowTexturesCount <- inc shadowTexturesCount
 
                     | DirectionalLight _ ->
@@ -1856,7 +1927,11 @@ module WorldModule2 =
                                     then hashSetPlus HashIdentity.Structural (Seq.filter (fun (group : Group) -> not (group.GetEditing world)) groups)
                                     else hashSetPlus HashIdentity.Structural []
                                 let shadowInterior = LightType.shouldShadowInterior CascadedLight
-                                World.getElements3dInViewFrustum shadowInterior true cullFrustum WorldModuleInternal2.HashSet3dNormalCached world
+                                World.getElements3dInFrustum
+                                    (fun element ->
+                                        Octelement.shadowCaster element &&
+                                        Octelement.visibleInView shadowInterior true element)
+                                    cullFrustum WorldModuleInternal2.HashSet3dNormalCached world
                                 World.getElements2dInView WorldModuleInternal2.HashSet2dNormalCached world
                                 world.Timers.RenderGatherTimer.Stop ()
 
@@ -1945,6 +2020,28 @@ module WorldModule2 =
 
                             // fin
                             shadowCascadesCount <- inc shadowCascadesCount
+
+                // finish sending static shadow passes
+                staticShadowPasses.Finish ()
+
+                // render the vista shadows of cascaded lights as requested, each covering its terrain as seen along the
+                // light from static casters alone, so that a static scene stays shadowed past the light's cascades
+                if vistaShadowRenderRequested then
+                    for light in lights do
+                        if light.GetVistaShadowsStale world then
+                            if (light.GetLightType world).IsCascadedLight then
+                                match tryResolve (light.GetTerrain world) light with
+                                | Some terrain when terrain.GetExists world && terrain.Has<TerrainFacet> world ->
+                                    let terrainBounds = terrain.GetBounds world
+                                    if terrainBounds.Size.X > 0.0f && terrainBounds.Size.Z > 0.0f then
+                                        let lightId = light.GetId world
+                                        let struct (vistaView, vistaProjection, vistaCullFrustum) = light.ComputeVistaShadow terrainBounds world
+                                        let vistaFaceInfo = (Constants.Render.ShadowVistaLevel, vistaView, vistaProjection)
+                                        let renderPass = ShadowPass (lightId, Some vistaFaceInfo, CascadedLight, false, light.GetRotation world, vistaCullFrustum)
+                                        World.renderSimulantsInternal false renderPass world
+                                        World.enqueueRenderMessage3d (RenderShadowVista { LightId = lightId; RenderPass = renderPass }) world
+                                | Some _ | None -> ()
+                            light.SetVistaShadowsStale false world
 
                 // render the obstruction pass around the eye looking straight down when requested while rendering the
                 // last frame, snapping its center to its texels in its own plane so that what it shelters doesn't
@@ -2108,10 +2205,14 @@ module WorldModule2 =
                                                                 // render simulants, skipping culling upon request (like when a light probe needs to be rendered)
                                                                 world.Timers.RenderMessagesTimer.Restart ()
                                                                 let lightMapRenderRequested = World.getLightMapRenderRequested world
+                                                                let vistaShadowRenderRequested = // left pending while disabled so it's fulfilled once enabled
+                                                                    World.getVistaShadowRenderRequested world &&
+                                                                    (World.getRenderer3dConfig world).LightShadowVistaEnabled
                                                                 let obstructionRenderRequestOpt = World.getObstructionRenderRequestOpt world
                                                                 World.acknowledgeLightMapRenderRequest world
+                                                                if vistaShadowRenderRequested then World.acknowledgeVistaShadowRenderRequest world
                                                                 World.acknowledgeObstructionRenderRequest world
-                                                                World.renderSimulants lightMapRenderRequested obstructionRenderRequestOpt world
+                                                                World.renderSimulants lightMapRenderRequested vistaShadowRenderRequested obstructionRenderRequestOpt world
                                                                 world.Timers.RenderMessagesTimer.Stop ()
                                                                 if world.Alive then
 
@@ -2145,21 +2246,19 @@ module WorldModule2 =
                                                                         // pace frame when enabled
                                                                         if world.FramePacing then
                                                                             let frameTimeMinimum = GameTime.DesiredFrameTimeMinimum
+                                                                            GcStallProfiler.beginIdle ()
                                                                             while world.Timers.MainThreadTimer.Elapsed.TotalSeconds < frameTimeMinimum do
                                                                                 let timeToSleep = frameTimeMinimum - world.Timers.MainThreadTimer.Elapsed.TotalSeconds
                                                                                 if timeToSleep > 0.008 then Thread.Sleep 7
                                                                                 elif timeToSleep > 0.004 then Thread.Sleep 3
                                                                                 elif timeToSleep > 0.002 then Thread.Sleep 1
                                                                                 else Thread.Yield () |> ignore<bool>
+                                                                            GcStallProfiler.endIdle ()
 
                                                                     // process main thread timer
                                                                     world.Timers.MainThreadTimer.Restart ()
 
                                                                     // process additional frame time recording
-                                                                    let gcTotalTime = GC.GetTotalPauseDuration ()
-                                                                    let gcFrameTime = gcTotalTime - world.Timers.GcTotalTime
-                                                                    world.Timers.GcTotalTime <- gcTotalTime
-                                                                    world.Timers.GcFrameTime <- gcFrameTime
                                                                     world.Timers.ImGuiTime <- world.Timers.ImGuiTimer.Elapsed
 
                                                                     // process imgui frame
@@ -2195,7 +2294,6 @@ module WorldModule2 =
                                                                         world.DateTime
                                                                         world.Eye3dFrustumInterior
                                                                         world.Eye3dFrustumExterior
-                                                                        world.Eye3dFrustumImposter
                                                                         world.Eye3dCenter
                                                                         world.Eye3dRotation
                                                                         world.Eye3dFieldOfView
@@ -2217,6 +2315,7 @@ module WorldModule2 =
 
                                                                     // process time and recur
                                                                     world.Timers.FrameTimer.Stop ()
+                                                                    GcStallProfiler.endFrame world.Timers
                                                                     World.setEndFrameProcessingStarted false world
                                                                     World.processTime world
                                                                     if world.TimeAdvancing then
@@ -2246,9 +2345,6 @@ module EntityDispatcherModule =
     /// The ImSim dispatcher for entities.
     type [<AbstractClass>] EntityDispatcherImSim (is2d, physical, lightProbe, light) =
         inherit EntityDispatcher (is2d, physical, lightProbe, light)
-
-        override this.PresenceOverride =
-            ValueSome Omnipresent // by default, we presume Process may produce child entities that may be referred to unconditionally
 
         override this.TryProcess (zeroDelta, entity, world) =
             let context = world.ContextImSim
@@ -2593,7 +2689,8 @@ module EntityPropertyDescriptor =
         | nameof Entity.Light
         | nameof Entity.LightProbe
         | nameof Entity.PermafrozenPreBatches
-        | nameof Entity.PermafrozenShapes -> false
+        | nameof Entity.PermafrozenNavShapes
+        | nameof Entity.PermafrozenBodyShapes -> false
         | nameof Entity.Degrees
         | nameof Entity.DegreesLocal -> true
         | propertyName -> not (Reflection.isPropertyNonPersistentByName propertyName)
@@ -3421,11 +3518,9 @@ module WorldModule3 =
                     | Some index ->
                         let staticOld = entityState.Static
                         let visibleInViewOld = entityState.VisibleInView
-                        let staticInPlayOld = entityState.StaticInPlay
                         let lightProbeOld = entityState.LightProbe
                         let lightOld = entityState.Light
                         let presenceOld = entityState.Presence
-                        let presenceInPlayOld = entityState.PresenceInPlay
                         let boundsOld = entityState.Bounds
                         World.unregisterEntityIndex (getType entityState.Facets[index]) entity world
                         if world.Imperative then
@@ -3436,8 +3531,7 @@ module WorldModule3 =
                             let entityState = { entityState with Facets = facets }
                             World.setEntityState entityState entity world
                         World.registerEntityIndex (getType facet) entity world
-                        World.updateEntityInEntityTree staticOld visibleInViewOld staticInPlayOld lightProbeOld lightOld presenceOld presenceInPlayOld boundsOld entity world
-                        World.updateEntityPresenceOverride entity world
+                        World.updateEntityInEntityTree staticOld visibleInViewOld lightProbeOld lightOld presenceOld boundsOld entity world
                         World.attachEntityMissingProperties entity world
                         World.refreshEntityComputedProperties entity world
                     | None -> ()
@@ -3445,11 +3539,9 @@ module WorldModule3 =
                     if getTypeName entityState.Dispatcher = getTypeName dispatcher then
                         let staticOld = entityState.Static
                         let visibleInViewOld = entityState.VisibleInView
-                        let staticInPlayOld = entityState.StaticInPlay
                         let lightProbeOld = entityState.LightProbe
                         let lightOld = entityState.Light
                         let presenceOld = entityState.Presence
-                        let presenceInPlayOld = entityState.PresenceInPlay
                         let boundsOld = entityState.Bounds
                         let intrinsicFacetNamesOld = World.getEntityIntrinsicFacetNames entityState
                         World.unregisterEntityIndex (getType entityState.Dispatcher) entity world
@@ -3459,14 +3551,14 @@ module WorldModule3 =
                             let entityState = { entityState with Dispatcher = dispatcher }
                             World.setEntityState entityState entity world
                         World.registerEntityIndex (getType dispatcher) entity world
-                        World.updateEntityInEntityTree staticOld visibleInViewOld staticInPlayOld lightProbeOld lightOld presenceOld presenceInPlayOld boundsOld entity world
+                        World.updateEntityUpdatingOrProcessing entity world
+                        World.updateEntityInEntityTree staticOld visibleInViewOld lightProbeOld lightOld presenceOld boundsOld entity world
                         let entityState = World.getEntityState entity world
                         let intrinsicFacetNamesNew = World.getEntityIntrinsicFacetNames entityState
                         let intrinsicFacetNamesAdded = Set.difference intrinsicFacetNamesNew intrinsicFacetNamesOld
                         let entityState = World.tryAddFacets intrinsicFacetNamesAdded entityState (Some entity) world |> Either.getRight
                         let intrinsicFacetNamesRemoved = Set.difference intrinsicFacetNamesOld intrinsicFacetNamesNew
                         let _ = World.tryRemoveFacets intrinsicFacetNamesRemoved entityState (Some entity) world |> Either.getRight
-                        World.updateEntityPresenceOverride entity world
                         World.attachEntityMissingProperties entity world
                         World.refreshEntityComputedProperties entity world
                 | _ -> ()

@@ -28,7 +28,8 @@ open Nu
 type LoadOperation =
     | LoadAttachments
     | DontCareAttachments
-    | ClearAttachments of Color
+    | ClearAttachments of Color // clearing depth to the far plane of unreversed depth
+    | ClearAttachmentsReversed of Color // clearing depth to the far plane of reversed depth
 
 /// The format of an image.
 type ImageFormat =
@@ -39,6 +40,7 @@ type ImageFormat =
     | Rgba32f
     | Rgb32f
     | Rg32f
+    | Rg16f
     | R16f
     | R32f
     | Bc3
@@ -61,6 +63,7 @@ type ImageFormat =
         | Rgba32f -> VkFormat.R32G32B32A32Sfloat
         | Rgb32f -> VkFormat.R32G32B32Sfloat
         | Rg32f -> VkFormat.R32G32Sfloat
+        | Rg16f -> VkFormat.R16G16Sfloat
         | R16f -> VkFormat.R16Sfloat
         | R32f -> VkFormat.R32Sfloat
         | Bc3 -> VkFormat.Bc3UnormBlock
@@ -86,6 +89,7 @@ type ImageFormat =
         | Astc -> true
         | Rgb32f
         | Rg32f
+        | Rg16f
         | R16f
         | R32f
         | D16
@@ -105,6 +109,7 @@ type ImageFormat =
         | Rgba32f
         | Rgb32f
         | Rg32f
+        | Rg16f
         | R16f
         | R32f
         | Bc3
@@ -127,6 +132,7 @@ type ImageFormat =
         | Rgba32f -> width * height * 16
         | Rgb32f -> width * height * 12
         | Rg32f -> width * height * 8
+        | Rg16f -> width * height * 4
         | R16f -> width * height * 2
         | R32f -> width * height * 4
         | Bc3
@@ -362,6 +368,14 @@ module Hl =
     let mutable internal ImageIndex_ = 0u
     let inline internal ImageIndex<'a> = ImageIndex_
 
+    // index of the current frame in flight.
+    let mutable internal FrameIndex_ = 0
+    let inline internal FrameIndex<'a> = FrameIndex_
+
+    // number of the current frame, counting every frame begun.
+    let mutable internal FrameNumber_ = 0L
+    let inline internal FrameNumber<'a> = FrameNumber_
+
     // the currently utilized vulkan surface
     let mutable internal Surface_ = SurfaceDestroyed
     let inline internal Surface<'a> = Surface_
@@ -412,6 +426,11 @@ module Hl =
     /// Set the index of the current swapchain image.
     let internal setImageIndex imageIndex =
         ImageIndex_ <- imageIndex
+
+    /// Advance to the next frame in flight.
+    let internal advanceFrame () =
+        FrameIndex_ <- (inc FrameIndex_) % Constants.Vulkan.FramesInFlight
+        FrameNumber_ <- inc FrameNumber_
 
     /// Callback to inform render loop about app backgrounding. Official documentation for android case -
     /// https://github.com/libsdl-org/SDL/blob/main/docs/README-android.md#activity-lifecycle
@@ -511,6 +530,7 @@ module Hl =
             | Rgba32f
             | Rgb32f
             | Rg32f
+            | Rg16f
             | R16f
             | R32f
             | Bc3
@@ -540,7 +560,7 @@ module Hl =
                     checkAttachmentFormat vkPhysicalDevice Rgba32f
                 | Rgba32f ->
                     checkAttachmentFormat vkPhysicalDevice Rgba16f
-                | Rgba8 | Rg8 | R8 | Rgba16f | Rg32f | R16f | R32f ->
+                | Rgba8 | Rg8 | R8 | Rgba16f | Rg32f | Rg16f | R16f | R32f ->
                     Log.fail ("Vulkan attachment image format '" + scstring format.VkFormat + "' support is absent but required. Further, it's a requirement in the Vulkan specification!")
                 | D32f ->
                     checkAttachmentFormat vkPhysicalDevice D32fs8ui
@@ -677,8 +697,9 @@ module Hl =
         blit.dstOffsets <- NativePtr.writeArrayToFixedBuffer [|dstOffsetMin; dstOffsetMax|] blit.dstOffsets
         blit
         
-    /// Make a VkRenderingInfo and utilize within the given scope for memory safety.
-    let withRenderingInfo (colorAttachments : VkImageView array) depthAttachmentOpt renderArea loadOperation action =
+    /// Make a VkRenderingInfo and utilize within the given scope for memory safety, storing the depth attachment's
+    /// contents at the end of rendering only when depthStored is true.
+    let withRenderingInfo (colorAttachments : VkImageView array) depthAttachmentOpt renderArea loadOperation depthStored action =
         
         // color attachment infos
         let colorInfos = Array.zeroCreate colorAttachments.Length
@@ -692,7 +713,7 @@ module Hl =
                 colorInfo.loadOp <- VkAttachmentLoadOp.Load
             | DontCareAttachments ->
                 colorInfo.loadOp <- VkAttachmentLoadOp.DontCare
-            | ClearAttachments color ->
+            | ClearAttachments color | ClearAttachmentsReversed color ->
                 colorInfo.loadOp <- VkAttachmentLoadOp.Clear
                 colorInfo.clearValue <- VkClearValue (color.R, color.G, color.B, color.A)
             colorInfos[i] <- colorInfo
@@ -704,7 +725,7 @@ module Hl =
         | Some depthAttachment ->
             depthInfo.imageView <- depthAttachment
             depthInfo.imageLayout <- DepthAttachmentWrite.VkImageLayout
-            depthInfo.storeOp <- VkAttachmentStoreOp.Store
+            depthInfo.storeOp <- if depthStored then VkAttachmentStoreOp.Store else VkAttachmentStoreOp.DontCare
             match loadOperation with
             | LoadAttachments ->
                 depthInfo.loadOp <- VkAttachmentLoadOp.Load
@@ -713,6 +734,9 @@ module Hl =
             | ClearAttachments _ ->
                 depthInfo.loadOp <- VkAttachmentLoadOp.Clear
                 depthInfo.clearValue <- VkClearValue (1.0f, 0u)
+            | ClearAttachmentsReversed _ ->
+                depthInfo.loadOp <- VkAttachmentLoadOp.Clear
+                depthInfo.clearValue <- VkClearValue (0.0f, 0u)
         | None -> ()
 
         // rendering info
@@ -835,10 +859,9 @@ module Hl =
                         // decide the minimum number of images in the swapchain. Sellers, Vulkan Programming Guide p. 144, recommends
                         // at least 3 for performance, but to keep latency low let's start with the more conservative recommendation of
                         // https://vulkan-tutorial.com/Drawing_a_triangle/Presentation/Swap_chain#page_Creating-the-swap-chain.
-                        let minImageCount =
-                            if capabilities.maxImageCount = 0u
-                            then capabilities.minImageCount + 1u
-                            else min (capabilities.minImageCount + 1u) capabilities.maxImageCount
+                        // Further, ask for an image more than there are frames in flight so that each can acquire one.
+                        let minImageCountDesired = max (capabilities.minImageCount + 1u) (uint Constants.Vulkan.FramesInFlight + 1u)
+                        let minImageCount = if capabilities.maxImageCount = 0u then minImageCountDesired else min minImageCountDesired capabilities.maxImageCount
 
                         // attempt to create swapchain, indicating that the surface is lost when such is indicated on creation failure
                         let surfaceExtent = VkExtent2D (width, height)
@@ -866,7 +889,7 @@ module Hl =
                             else VkCompositeAlphaFlagsKHR.Inherit
                         info.presentMode <-
                             if Constants.Render.RenderVsync
-                            then VkPresentModeKHR.Fifo
+                            then VkPresentModeKHR.Fifo // should work with VRR
                             else VkPresentModeKHR.Immediate
                         info.clipped <- true
                         let mutable vkSwapchain = Unchecked.defaultof<VkSwapchainKHR>
@@ -1032,10 +1055,11 @@ module Hl =
         | Some memoryType -> memoryType
         | None -> Log.fail "Failed to find suitable memory type!"
 
-    /// Record command to copy buffer to image.
-    let recordCopyBufferToImage commandBuffer width height mipLevel layer vkBuffer vkImage =
+    /// Record command to copy buffer from the given byte offset to image.
+    let recordCopyBufferToImage commandBuffer width height mipLevel layer (bufferOffset : uint64) vkBuffer vkImage =
         recordTransitionLayout false mipLevel layer 1 VkImageAspectFlags.Color Undefined TransferDst vkImage commandBuffer
         let mutable region = VkBufferImageCopy ()
+        region.bufferOffset <- bufferOffset
         region.imageSubresource <- makeSubresourceLayers mipLevel layer VkImageAspectFlags.Color
         region.imageExtent <- VkExtent3D (width, height, 1)
         DeviceApi.vkCmdCopyBufferToImage
@@ -1046,10 +1070,11 @@ module Hl =
              1u, &&region)
         recordTransitionLayout false mipLevel layer 1 VkImageAspectFlags.Color TransferDst ColorAttachmentRead vkImage commandBuffer
 
-    /// Record command to copy an image in the transfer source layout to a buffer, making the copy visible to the host
-    /// once the command buffer has finished executing.
-    let recordCopyImageToBuffer commandBuffer width height mipLevel layer vkImage vkBuffer =
+    /// Record command to copy an image in the transfer source layout to a buffer at the given byte offset, making the
+    /// copy visible to the host once the command buffer has finished executing.
+    let recordCopyImageToBuffer commandBuffer width height mipLevel layer vkImage (bufferOffset : uint64) vkBuffer =
         let mutable region = VkBufferImageCopy ()
+        region.bufferOffset <- bufferOffset
         region.imageSubresource <- makeSubresourceLayers mipLevel layer VkImageAspectFlags.Color
         region.imageExtent <- VkExtent3D (width, height, 1)
         DeviceApi.vkCmdCopyImageToBuffer (commandBuffer, vkImage, TransferSrc.VkImageLayout, vkBuffer, 1u, &&region)

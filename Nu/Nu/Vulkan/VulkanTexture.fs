@@ -95,6 +95,7 @@ type TextureType =
     | Texture2dArray of Count : int
     | Texture3d of Depth : int
     | TextureCubeMap
+    | TextureCubeMapArray of Count : int
 
     /// The number of layers.
     member this.Layers =
@@ -103,11 +104,12 @@ type TextureType =
         | Texture2dArray count -> count
         | Texture3d _ -> 1
         | TextureCubeMap -> 6
+        | TextureCubeMapArray count -> 6 * count
 
     /// The depth of the base mip level, which is 1 for all but 3d textures.
     member this.Depth =
         match this with
-        | Texture2d | Texture2dArray _ | TextureCubeMap -> 1
+        | Texture2d | Texture2dArray _ | TextureCubeMap | TextureCubeMapArray _ -> 1
         | Texture3d depth -> depth
     
     /// The VkImageViewType for a given type.
@@ -117,6 +119,7 @@ type TextureType =
         | Texture2dArray _ -> VkImageViewType.Image2DArray
         | Texture3d _ -> VkImageViewType.Image3D
         | TextureCubeMap -> VkImageViewType.ImageCube
+        | TextureCubeMapArray _ -> VkImageViewType.ImageCubeArray
 
 /// A Vulkan texture's metadata.
 type TextureMetadata =
@@ -457,6 +460,8 @@ type TextureData =
                     let config = PfimConfig (decompress = false)
                     use dds = Dds.Create (fileStream, config)
                     if dds.Compressed then
+                        if int dds.Header.MipMapCount <= 1 && (dds.Width > 4 || dds.Height > 4) then
+                            Log.info ("Block-compressed texture '" + filePath + "' has no mipmaps and will be rendered without mip filtering; consider exporting it with mipmaps.")
                         let (resolution, bytes, mipmapBytesArray) = Hl.formatCompressedPfdds minimal dds
                         let metadata = TextureMetadata.make resolution.X resolution.Y
                         Some (TextureDataMipmap (metadata, true, bytes, mipmapBytesArray))
@@ -480,6 +485,10 @@ type TextureData =
                             let resolution = v2i (int mip.Width) (int mip.Height)
                             let bytes = mip.Faces[0].Data
                             (resolution, bytes))
+                    match bytesArray with
+                    | [|(resolution, _)|] when compressed && (resolution.X > 4 || resolution.Y > 4) ->
+                        Log.info ("Block-compressed texture '" + filePath + "' has no mipmaps and will be rendered without mip filtering; consider exporting it with mipmaps.")
+                    | _ -> ()
                     if minimal && bytesArray.Length > Constants.Render.TextureMinimalMipmapIndex then
                         let bytesArray = Array.skip Constants.Render.TextureMinimalMipmapIndex bytesArray
                         let (resolution, bytes) = Array.head bytesArray
@@ -551,7 +560,7 @@ type TextureWrapper =
 
     static member private createImage vkFormat extent mipLevels (textureType : TextureType) usageFlags (context : VulkanContext) =
         let mutable imageInfo = VkImageCreateInfo ()
-        if textureType.IsTextureCubeMap then imageInfo.flags <- VkImageCreateFlags.CubeCompatible
+        if textureType.IsTextureCubeMap || textureType.IsTextureCubeMapArray then imageInfo.flags <- VkImageCreateFlags.CubeCompatible
         imageInfo.imageType <- if textureType.IsTexture3d then VkImageType.Image3D else VkImageType.Image2D
         imageInfo.format <- vkFormat
         imageInfo.extent <- extent
@@ -782,10 +791,13 @@ type [<CustomEquality; NoComparison>] TextureInternal =
             let textureType = if metadata.TextureDepth > 1 then Texture3d metadata.TextureDepth else Texture2d
 
             // if pregenerated mipmap images are available then that determines texture mipmaps, otherwise determined by
-            // parameter as usual, except that mipmaps aren't generated for 3d textures
+            // parameter as usual, except that mipmaps aren't generated for 3d textures or for block-compressed textures
+            // (which can't be blitted to)
             let mipmapMode =
-                if mipmapBytesArray.Length > 0 then MipmapManual (inc mipmapBytesArray.Length)
-                elif mipmaps && textureType.IsTexture2d then MipmapAuto
+                if mipmapBytesArray.Length > 0 then
+                    MipmapManual (inc mipmapBytesArray.Length)
+                elif mipmaps && textureType.IsTexture2d && not blockCompressed then
+                    MipmapAuto
                 else MipmapNone
 
             // create texture and upload original image
@@ -834,6 +846,7 @@ type [<CustomEquality; NoComparison>] TextureInternal =
         if  textureMetadata.TextureWidth <> textureInternal.TextureMetadata_.TextureWidth ||
             textureMetadata.TextureHeight <> textureInternal.TextureMetadata_.TextureHeight then
             let textureWrapper = TextureWrapper.create textureInternal.PixelFormat_ textureInternal.ImageFormat_ textureMetadata textureInternal.MipLevels_ textureInternal.AttachmentMode_ textureInternal.TextureType_ textureInternal.ImageUsages_ context
+            ConcurrentCommandQueue.waitIdle context.RenderQueue // frames in flight may still be using the old texture
             TextureWrapper.destroy textureInternal.TextureWrapper_ context
             textureInternal.TextureWrapper_ <- textureWrapper
             textureInternal.TextureMetadata_ <- textureMetadata
@@ -848,7 +861,7 @@ type [<CustomEquality; NoComparison>] TextureInternal =
             textureInternal.TextureWrapper_.StagingBuffers.Add stagingBuffer
             if textureInternal.TextureType_.IsTexture3d
             then Hl.recordCopyBufferToImage3d commandBuffer metadata.TextureWidth metadata.TextureHeight metadata.TextureDepth mipLevel stagingBuffer.VkBuffer textureInternal.Image
-            else Hl.recordCopyBufferToImage commandBuffer metadata.TextureWidth metadata.TextureHeight mipLevel layer stagingBuffer.VkBuffer textureInternal.Image
+            else Hl.recordCopyBufferToImage commandBuffer metadata.TextureWidth metadata.TextureHeight mipLevel layer 0UL stagingBuffer.VkBuffer textureInternal.Image
         | AttachmentColor _
         | AttachmentDepth _ -> Log.warn "Upload not supported for attachment texture."
 
@@ -1030,29 +1043,6 @@ type [<CustomEquality; NoComparison>] Texture =
     interface System.IEquatable<Texture> with
         member this.Equals that =
             Texture.equals this that
-
-/// A container for textures to be destroyed once their frame has executed.
-type TextureDumpster =
-    private
-        { Textures_ : Texture List }
-
-    /// Destroy all textures from latest finished frame.
-    static member dump dumpster context =
-        for texture in dumpster.Textures_ do
-            Texture.destroy texture context
-        dumpster.Textures_.Clear ()
-
-    /// Relinquish texture for safe destruction.
-    static member toss texture dumpster =
-        dumpster.Textures_.Add texture
-
-    /// Create a TextureDumpster.
-    static member create () =
-        { Textures_ = List () }
-
-    /// Destroy a TextureDumpster.
-    static member destroy dumpster context =
-        TextureDumpster.dump dumpster context
 
 /// Memoizes and optionally threads texture loads.
 type TextureClient (lazyTextureQueuesOpt : ConcurrentDictionary<_, _> option) =

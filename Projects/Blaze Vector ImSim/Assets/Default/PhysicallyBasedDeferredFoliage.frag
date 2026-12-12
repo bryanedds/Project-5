@@ -1,10 +1,19 @@
 #version 450 core
 
 // Writes foliage to the geometry buffers as PhysicallyBasedDeferredStatic.frag writes static models, except that albedo
-// is tinted by the instance's vertex colors, roughness rises toward fully rough as the vertex shader roughens the
-// instance with distance, and no clear coat is written since the shared images and settings carry the wind instead.
+// is tinted by the instance's vertex colors and no clear coat is written since the shared images and settings carry the
+// wind instead.
+// Fragments whose albedo alpha falls below ALBEDO_ALPHA_MIN are discarded so that foliage can be cut out of cards, and
+// fragments outside the instance's level of detail fades are discarded by an ordered dither so that the levels on
+// either side of a band cover complementary pixels as they cross-fade.
 
 const float GAMMA = 2.2;
+const float ALBEDO_ALPHA_MIN = 0.3; // must match the foliage shadow shaders
+const float DITHER[16] = float[16]( // 4x4 ordered dither thresholds, centered in their intervals
+    0.5 / 16.0, 8.5 / 16.0, 2.5 / 16.0, 10.5 / 16.0,
+    12.5 / 16.0, 4.5 / 16.0, 14.5 / 16.0, 6.5 / 16.0,
+    3.5 / 16.0, 11.5 / 16.0, 1.5 / 16.0, 9.5 / 16.0,
+    15.5 / 16.0, 7.5 / 16.0, 13.5 / 16.0, 5.5 / 16.0);
 const float SAA_VARIANCE = 0.1; // TODO: consider exposing as lighting config property.
 const float SAA_THRESHOLD = 0.1; // TODO: consider exposing as lighting config property.
 
@@ -54,7 +63,7 @@ layout(location = 7) flat in vec4 subsurfacePlus;
 layout(location = 8) flat in vec4 sharedSettings[2];
 layout(location = 10) flat in vec4 userDefinedSettings[2];
 layout(location = 12) in vec3 tint;
-layout(location = 13) in float roughen;
+layout(location = 13) flat in vec2 fades;
 
 layout(location = 0) out float depthOut;
 layout(location = 1) out vec4 albedoPlusOut;
@@ -103,6 +112,12 @@ vec2 encodeOctahedral(vec3 v)
 
 void main()
 {
+    // discard by the level of detail fades, keeping the dither thresholds the instance has faded in past and not yet
+    // faded out past, which the levels on either side of a band split between them
+    ivec2 ditherCoords = ivec2(gl_FragCoord.xy) & 3;
+    float dither = DITHER[ditherCoords.y * 4 + ditherCoords.x];
+    if (dither >= fades.x || dither < 1.0 - fades.y) discard;
+
     // write depth
     depthOut = -(eye.view * position).z;
 
@@ -121,6 +136,7 @@ void main()
 
     // compute albedo, marking whether the surface accepts snow cover (only static surfaces do)
     vec4 albedoSample = texture(sampler2D(albedoTexture, materialRepeatSampler), texCoords);
+    if (albedoSample.a < ALBEDO_ALPHA_MIN) discard;
     albedoPlusOut = vec4(pow(albedoSample.rgb, vec3(GAMMA)) * albedo.rgb * tint, material2.z);
 
     // compute normal and ignore local light maps
@@ -138,14 +154,10 @@ void main()
     float roughnessPerceptual = roughness * roughness;
     float roughnessPerceptualSquared = clamp(roughnessPerceptual * roughnessPerceptual + roughnessKernal, 0.0, 1.0);
     roughness = sqrt(sqrt(roughnessPerceptualSquared));
-    roughness = mix(roughness, 1.0, roughen);
 
     // compute remaining material properties
-    float metallic = texture(sampler2D(metallicTexture, materialRepeatSampler), texCoords).g * material.g;
     float ambientOcclusion = texture(sampler2D(ambientOcclusionTexture, materialRepeatSampler), texCoords).b * material.b;
-    float emission = texture(sampler2D(emissionTexture, materialRepeatSampler), texCoords).r * material.a;
-    float emissionEncoded = max(emission, 0.0) / (1.0 + max(emission, 0.0)); // NOTE: maps [0, inf) to [0, 1) for the 8-bit buffer.
-    materialOut = vec4(roughness, metallic, ambientOcclusion, emissionEncoded);
+    materialOut = vec4(roughness, 0.0, ambientOcclusion, 0.0);
 
     // compute subsurface scattering properties
     float scatterType = subsurfacePlus.g;

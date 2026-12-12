@@ -207,7 +207,7 @@ module SpriteSingleton =
                     Pipeline.writeDescriptorSampler 0 0 sampler vkSet
                     
                 // set up render
-                Hl.withRenderingInfo [|resolveTexture.ImageView|] None renderArea LoadAttachments $ fun renderingInfo ->
+                Hl.withRenderingInfo [|resolveTexture.ImageView|] None renderArea LoadAttachments true $ fun renderingInfo ->
                     let mutable renderingInfo = renderingInfo
                     DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
                 DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -238,9 +238,6 @@ module SpriteSingleton =
 
                 // advance pipeline
                 Pipeline.advance pipeline
-
-                // advance rendering command buffer
-                VulkanContext.advanceRenderCommandBuffer context
 
             // abort
             | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")

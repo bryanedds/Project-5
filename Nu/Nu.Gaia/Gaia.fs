@@ -147,14 +147,15 @@ module Gaia =
 
     let private TimingCapacity = 200
     let private TimingsArray = Array.zeroCreate<single> TimingCapacity
-    let private GcTimings = Queue (Array.zeroCreate<single> TimingCapacity)
-    let private MiscTimings = Queue (Array.zeroCreate<single> TimingCapacity)
+    let private AudioTimings = Queue (Array.zeroCreate<single> TimingCapacity)
+    let private InputTimings = Queue (Array.zeroCreate<single> TimingCapacity)
     let private PhysicsTimings = Queue (Array.zeroCreate<single> TimingCapacity)
     let private UpdateTimings = Queue (Array.zeroCreate<single> TimingCapacity)
     let private RenderMessagesTimings = Queue (Array.zeroCreate<single> TimingCapacity)
     let private ImGuiTimings = Queue (Array.zeroCreate<single> TimingCapacity)
     let private MainThreadTimings = Queue (Array.zeroCreate<single> TimingCapacity)
     let private FrameTimings = Queue (Array.zeroCreate<single> TimingCapacity)
+    let private FrameTimingStopwatch = Stopwatch ()
 
     (* Modal Activity States *)
 
@@ -674,6 +675,67 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
         List.exists (fun (entity : Entity) -> entity.GetIs2d world) entities &&
         List.exists (fun (entity : Entity) -> not (entity.GetIs2d world)) entities
 
+    /// Get a group's file path relative to the working directory, if it has one.
+    let private tryGetGroupFilePath (group : Group) =
+        match Map.tryFind group GroupFilePaths with
+        | Some filePath -> Some (PathF.GetRelativePath(TargetDir, filePath).Replace("../", ""))
+        | None -> None
+
+    /// Get the existing cache files of an entity at the given group file path, paired with their variant names.
+    let private getCacheFiles groupFilePath (entity : Entity) =
+        let filePath = World.getCacheResourceFilePath groupFilePath entity ""
+        let filePattern = World.getCacheResourceFilePath groupFilePath entity "*"
+        let directoryPath = PathF.GetDirectoryName filePattern
+        let fileNamePattern = PathF.GetFileName filePattern
+        let variantIndex = fileNamePattern.IndexOf '*'
+        let variantSuffixLength = fileNamePattern.Length - variantIndex - 1
+        [if File.Exists filePath then ("", filePath)
+         if Directory.Exists directoryPath then
+            for filePath in Directory.GetFiles (directoryPath, fileNamePattern) do
+                let fileName = PathF.GetFileName filePath
+                (fileName.Substring (variantIndex, fileName.Length - variantIndex - variantSuffixLength), filePath)]
+
+    /// Copy or move the cache files of an entity at a group file path to those of another entity at another group file
+    /// path.
+    let private relocateCacheFiles move groupFilePath (entity : Entity) groupFilePath' (entity' : Entity) =
+        for (variantName, filePath) in getCacheFiles groupFilePath entity do
+            let filePath' = World.getCacheResourceFilePath groupFilePath' entity' variantName
+            if filePath' <> filePath then
+                try let directoryPath = PathF.GetDirectoryName filePath'
+                    if not (String.IsNullOrEmpty directoryPath) then Directory.CreateDirectory directoryPath |> ignore<DirectoryInfo>
+                    if move then File.Move (filePath, filePath', true) else File.Copy (filePath, filePath', true)
+                with exn -> Log.warn ("Failed to relocate cache file '" + filePath + "' due to: " + scstring exn)
+
+    /// Check that an entity caches its render results, as light probes do their light maps and cascaded lights do their
+    /// vista shadows.
+    let private getEntityCaches (entity : Entity) world =
+        entity.Has<LightProbeFacet> world ||
+        entity.Has<Light3dFacet> world && (entity.GetLightType world).IsCascadedLight
+
+    /// Get the entities that cache their render results among an entity and its descendants.
+    let rec private getCachingEntities (entity : Entity) world =
+        [if getEntityCaches entity world then entity
+         for child in entity.GetChildren world do yield! getCachingEntities child world]
+
+    /// Point the caching entities among copied entities and their descendants at their group's file path and mark their
+    /// render results stale, since they have no cache files of their own.
+    let private prepareCopiedCachingEntities (entities : Entity seq) world =
+        for entity in entities do
+            for cachingEntity in getCachingEntities entity world do
+                cachingEntity.SetGroupFilePathOpt (tryGetGroupFilePath cachingEntity.Group) world
+                if cachingEntity.Has<LightProbeFacet> world then cachingEntity.SetProbeStale true world
+                if cachingEntity.Has<Light3dFacet> world then cachingEntity.SetVistaShadowsStale true world
+
+    /// Delete the cache files of the caching entities among an entity and its descendants.
+    let private deleteCacheFiles (entity : Entity) world =
+        for cachingEntity in getCachingEntities entity world do
+            match cachingEntity.GetGroupFilePathOpt world with
+            | Some groupFilePath ->
+                for (_, filePath) in getCacheFiles groupFilePath cachingEntity do
+                    try File.Delete filePath
+                    with exn -> Log.warn ("Failed to delete cache file '" + filePath + "' due to: " + scstring exn)
+            | None -> ()
+
     let private duplicateEntities propagate (parentOpt : Simulant option) (entities : Entity list) world =
         [for entity in entities do
             let entityDescriptor = World.writeEntity false false EntityDescriptor.empty entity world
@@ -710,6 +772,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
 
     let private duplicateSelectedEntities propagate world =
         let duplicates = duplicateEntities propagate None (getSelectedEntityRoots false world) world
+        prepareCopiedCachingEntities (List.map snd duplicates) world
         ImGui.SetWindowFocus "Viewport"
         selectEntities true (duplicates |> List.map snd |> Set.ofList) world
         ShowSelectedEntity <- true
@@ -769,6 +832,23 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             | None -> Some "Cannot unparent an entity when there exists another unparented entity with the same name."
         else None
 
+    /// Rename an entity immediately, moving the cache files of the caching entities among it and its descendants to
+    /// their new paths.
+    let private renameEntityImmediate (source : Entity) (destination : Entity) world =
+        let cacheMoves =
+            [for cachingEntity in getCachingEntities source world do
+                match cachingEntity.GetGroupFilePathOpt world with
+                | Some groupFilePath ->
+                    let sourceNames = Address.getNames source.EntityAddress
+                    let destinationNames = Address.getNames destination.EntityAddress
+                    let cachingEntityNames = Address.getNames cachingEntity.EntityAddress
+                    let cachingEntity' = Nu.Entity (Array.append destinationNames (Array.skip sourceNames.Length cachingEntityNames))
+                    (groupFilePath, cachingEntity, cachingEntity')
+                | None -> ()]
+        World.renameEntityImmediate source destination world
+        for (groupFilePath, cachingEntity, cachingEntity') in cacheMoves do
+            relocateCacheFiles true groupFilePath cachingEntity groupFilePath cachingEntity'
+
     let private tryDropEntitiesInHierarchy entities (parentOpt : Entity option) (nextOpt : Entity option) world =
         match tryGetHierarchyDropProblem entities parentOpt world with
         | Some problem -> MessageBoxOpt <- Some problem
@@ -783,7 +863,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                     if entity' <> entity then
                         if parentOpt.IsNone && World.getEntityAllowedToMount entity world then
                             entity.SetMountOptWithAdjustment false None world
-                        World.renameEntityImmediate entity entity' world
+                        renameEntityImmediate entity entity' world
                         if NewEntityParentOpt = Some entity then NewEntityParentOpt <- Some entity'
                     (entity, entity')]
             selectEntities false (moves |> List.map snd |> Set.ofList) world
@@ -972,17 +1052,24 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             | None -> None
         World.synchronizeNav3d true navFilePathOpt SelectedScreen world
 
-    let private rerenderLightMaps world =
+    let private rerenderLighting world =
 
-        // set light probes to stale
-        World.getGroups SelectedScreen world
-        |> Seq.map (fun group -> World.getEntities group world)
-        |> Seq.concat
-        |> Seq.filter (fun entity -> entity.Has<LightProbeFacet> world)
-        |> Seq.iter (fun lightProbe -> lightProbe.SetProbeStale true world)
+        // set light probes and the vista shadows of cascaded lights to stale
+        let entities =
+            World.getGroups SelectedScreen world
+            |> Seq.map (fun group -> World.getEntities group world)
+            |> Seq.concat
+        for entity in entities do
+            if entity.Has<LightProbeFacet> world then
+                entity.SetProbeStale true world
+            if entity.Has<Light3dFacet> world && (entity.GetLightType world).IsCascadedLight then
+                entity.SetVistaShadowsStale true world
 
         // request atmosphere light map render
         World.enqueueRenderMessage3d (RenderLightMap RenderAtmosphereLightMap) world // NOTE: rerenders it even without light probes.
+
+        // request static shadow render
+        World.requestStaticShadowRender world
 
     let private tryMoveSelectedEntityToOrigin skipSnapshot world =
         match getSelectedEntityRoots true world with
@@ -1239,6 +1326,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             | Some (:? Entity as parent) when parent.GetExists world -> Array.add name parent.Surnames
             | Some _ | None -> [|name|] // a group parent, or none, places it at the top
         let entity = World.createEntity7 false dispatcherName (Some Address.parent) overlayNameDescriptor (Some surnames) SelectedGroup world
+        if entity.Has<LightProbeFacet> world then entity.SetGroupFilePathOpt (tryGetGroupFilePath SelectedGroup) world // cache when the group has a file
         inductEntity atMouse entity world
         selectEntities true (Set.singleton entity) world
         ImGui.SetWindowFocus "Viewport"
@@ -1273,6 +1361,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             | None -> NewEntityParentOpt |> Option.map cast<Simulant> |> Option.defaultValue source.Group
         let positionSnapEir = if Snaps2dSelected then Left (a__ Snaps2d) else Right (a__ Snaps3d)
         let entity = World.pasteEntity NewEntityDistance RightClickPosition positionSnapEir pasteType source parent world
+        prepareCopiedCachingEntities [entity] world
         selectEntities true (Set.singleton entity) world
         ShowSelectedEntity <- true
         entity
@@ -1368,6 +1457,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
         snapshot DeleteEntity world
         for entity in getSelectedEntityRoots false world do
             if wipePropagationTargets then World.clearPropagationTargets entity world
+            deleteCacheFiles entity world
             World.destroyEntity entity world
         selectEntities true Set.empty world
 
@@ -1437,6 +1527,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
         if wipePropagationTargets then
             for entity in entities do World.clearPropagationTargets entity world
         selectEntities true Set.empty world
+        for entity in entities do deleteCacheFiles entity world
         World.cutEntitiesToClipboard entities world
 
     let private tryCutSelectedEntity world =
@@ -1478,6 +1569,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let positionSnapEir = if Snaps2dSelected then Left (a__ Snaps2d) else Right (a__ Snaps3d)
             let parent = match parentOpt with Some parent -> parent | None -> SelectedGroup :> Simulant
             let entities = World.pasteEntitiesFromClipboard NewEntityDistance RightClickPosition positionSnapEir atMouse parent world
+            prepareCopiedCachingEntities entities world
             match entities with
             | _ :: _ ->
                 selectEntities true (Set.ofList entities) world
@@ -1499,6 +1591,19 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             for entity in entities do setEntityFamilyStatic static_ entity world
 
     let private trySaveSelectedGroup filePath world =
+
+        // point the group's caching entities at the group's file path, copying their cache files when it changed
+        let groupFilePath = PathF.GetRelativePath(TargetDir, filePath).Replace("../", "")
+        for entity in List.ofSeq (World.getEntities SelectedGroup world) do
+            if getEntityCaches entity world then
+                match entity.GetGroupFilePathOpt world with
+                | Some groupFilePathOld when groupFilePathOld <> groupFilePath ->
+                    relocateCacheFiles false groupFilePathOld entity groupFilePath entity
+                    entity.SetGroupFilePathOpt (Some groupFilePath) world
+                | Some _ -> ()
+                | None -> entity.SetGroupFilePathOpt (Some groupFilePath) world
+
+        // save group
         try World.writeGroupToFile filePath SelectedGroup world
             GroupWorldStates <- Map.add SelectedGroup world.CurrentState GroupWorldStates
             EntityModificationsOpt <- None
@@ -1678,7 +1783,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                           """<PackageReference Include="JoltPhysicsSharp" Version="2.24.0" />"""
                           """<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />"""
                           """<PackageReference Include="Pfim" Version="0.11.4" />"""
-                          """<PackageReference Include="Prime" Version="11.6.0" />"""
+                          """<PackageReference Include="Prime" Version="11.6.1" />"""
                           """<PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.0" />"""
                           """<PackageReference Include="System.Drawing.Common" Version="11.0.0" />"""
                           """<PackageReference Include="Twizzle.ImGui-Bundle.NET" Version="1.91.5.2" />"""
@@ -2303,7 +2408,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             elif ImGui.IsKeyPressed ImGuiKey.F && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then freezeEntities world
             elif ImGui.IsKeyPressed ImGuiKey.T && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then thawEntities world
             elif ImGui.IsKeyPressed ImGuiKey.N && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then synchronizeNav world
-            elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then rerenderLightMaps world
+            elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then rerenderLighting world
             elif ImGui.IsKeyPressed ImGuiKey.I && ImGui.IsCtrlDown () && ImGui.IsShiftUp () && ImGui.IsAltUp () then tryMoveSelectedEntityToOrigin false world |> ignore<bool>
             elif ImGui.IsKeyPressed ImGuiKey.Escape && SelectedWindowOpt = Some "Edit Property" && not (String.IsNullOrWhiteSpace PropertyValueSearchStr) then
                 PropertyValueSearchStr <- ""
@@ -2786,6 +2891,12 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
         ImGui.SetNextWindowSize io.DisplaySize
         if ImGui.IsKeyReleased ImGuiKey.Escape && not (modal ()) then ImGui.SetNextWindowFocus ()
         if ImGui.Begin ("Viewport", ImGuiWindowFlags.NoBackground ||| ImGuiWindowFlags.NoTitleBar ||| ImGuiWindowFlags.NoInputs) then
+
+            // store focus, including focus that has left every window as clicking into the viewport does, so that
+            // restoring focus after a dialog such as reloading returns to the viewport rather than the last window used
+            let focused = ImGui.IsWindowFocused () || not (ImGui.IsWindowFocused ImGuiFocusedFlags.AnyWindow)
+            if focused && SelectedWindowRestoreRequested = 0 then SelectedWindowOpt <- Some "Viewport"
+
             if not ViewMode.IsCaptureMode then
 
                 // physics debug rendering
@@ -3152,7 +3263,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                     if ImGui.MenuItem ("Thaw Entities", "Ctrl+Shift+T") then thawEntities world
                     if ImGui.MenuItem ("Freeze Entities", "Ctrl+Shift+F") then freezeEntities world
                     if ImGui.MenuItem ("Rebuild Navigation", "Ctrl+Shift+N") then synchronizeNav world
-                    if ImGui.MenuItem ("Rerender Light Maps", "Ctrl+Shift+L") then rerenderLightMaps world
+                    if ImGui.MenuItem ("Rerender Lighting", "Ctrl+Shift+L") then rerenderLighting world
                     ImGui.EndMenu ()
 
                 // group menu
@@ -3325,9 +3436,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 ImGui.Text "Rebuild navigation mesh. (Ctrl+Shift+N)"
                 ImGui.EndTooltip ()
             ImGui.SameLine ()
-            if ImGui.Button "Relight" then rerenderLightMaps world
+            if ImGui.Button "Relight" then rerenderLighting world
             if ImGui.IsItemHovered ImGuiHoveredFlags.DelayNormal && ImGui.BeginTooltip () then
-                ImGui.Text "Rerender all light maps. (Ctrl+Shift+L)"
+                ImGui.Text "Rerender all light maps and vista shadows. (Ctrl+Shift+L)"
                 ImGui.EndTooltip ()
             ImGui.SameLine ()
             ImGui.Text "|"
@@ -3625,6 +3736,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                                 snapshot DuplicateEntity world
                                 let positionSnapEir = if Snaps2dSelected then Left (a__ Snaps2d) else Right (a__ Snaps3d)
                                 let duplicate = World.pasteEntity NewEntityDistance RightClickPosition positionSnapEir PasteAtLook entity selectedEntity world
+                                prepareCopiedCachingEntities [duplicate] world
                                 selectEntities true (Set.singleton duplicate) world
                             ImGui.PopID ()
                             if ImGui.IsItemHovered ImGuiHoveredFlags.DelayNormal && ImGui.BeginTooltip () then
@@ -3636,6 +3748,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                                 snapshot DuplicateEntity world
                                 let positionSnapEir = if Snaps2dSelected then Left (a__ Snaps2d) else Right (a__ Snaps3d)
                                 let duplicate = World.pasteEntity NewEntityDistance RightClickPosition positionSnapEir PasteAtLook entity selectedEntity world
+                                prepareCopiedCachingEntities [duplicate] world
                                 duplicate.SetPositionLocal v3Zero world
                                 selectEntities true (Set.singleton duplicate) world
                             ImGui.PopID ()
@@ -3827,15 +3940,13 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             ImGui.SameLine ()
             ImGui.Text (string (Vulkan.Hl.getDrawInstanceCount ()))
 
-            // frame timing plot
-            GcTimings.Enqueue (single world.Timers.GcFrameTime.TotalMilliseconds)
-            GcTimings.Dequeue () |> ignore<single>
-            MiscTimings.Enqueue
-                (single
-                    (world.Timers.InputTimer.Elapsed.TotalMilliseconds +
-                     world.Timers.AudioTimer.Elapsed.TotalMilliseconds))
-            MiscTimings.Dequeue () |> ignore<single>
-            PhysicsTimings.Enqueue (single world.Timers.PhysicsTimer.Elapsed.TotalMilliseconds + Seq.last MiscTimings)
+            // frame timing plot, stacking each phase onto those below it - this runs during the frame's imgui pass, so
+            // imgui's line uses the last complete pass and the frame's line the full time since the last plotting
+            AudioTimings.Enqueue (single world.Timers.AudioTimer.Elapsed.TotalMilliseconds)
+            AudioTimings.Dequeue () |> ignore<single>
+            InputTimings.Enqueue (single world.Timers.InputTimer.Elapsed.TotalMilliseconds + Seq.last AudioTimings)
+            InputTimings.Dequeue () |> ignore<single>
+            PhysicsTimings.Enqueue (single world.Timers.PhysicsTimer.Elapsed.TotalMilliseconds + Seq.last InputTimings)
             PhysicsTimings.Dequeue () |> ignore<single>
             UpdateTimings.Enqueue
                 (single
@@ -3851,11 +3962,12 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             UpdateTimings.Dequeue () |> ignore<single>
             RenderMessagesTimings.Enqueue (single world.Timers.RenderMessagesTimer.Elapsed.TotalMilliseconds + Seq.last UpdateTimings)
             RenderMessagesTimings.Dequeue () |> ignore<single>
-            ImGuiTimings.Enqueue (single world.Timers.ImGuiTimer.Elapsed.TotalMilliseconds + Seq.last RenderMessagesTimings)
+            ImGuiTimings.Enqueue (single world.Timers.ImGuiTime.TotalMilliseconds + Seq.last RenderMessagesTimings)
             ImGuiTimings.Dequeue () |> ignore<single>
             MainThreadTimings.Enqueue (single world.Timers.MainThreadTime.TotalMilliseconds)
             MainThreadTimings.Dequeue () |> ignore<single>
-            FrameTimings.Enqueue (single world.Timers.FrameTimer.Elapsed.TotalMilliseconds)
+            FrameTimings.Enqueue (single FrameTimingStopwatch.Elapsed.TotalMilliseconds)
+            FrameTimingStopwatch.Restart ()
             FrameTimings.Dequeue () |> ignore<single>
             if ImPlot.BeginPlot ("FrameTimings", v2 -1.0f -1.0f, ImPlotFlags.NoTitle ||| ImPlotFlags.NoInputs) then
                 ImPlot.SetupLegend (ImPlotLocation.West, ImPlotLegendFlags.Outside)
@@ -3873,10 +3985,21 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                 ImPlot.PlotLine ("Update Time", &TimingsArray[0], TimingsArray.Length)
                 PhysicsTimings.CopyTo (TimingsArray, 0)
                 ImPlot.PlotLine ("Physics Time", &TimingsArray[0], TimingsArray.Length)
-                MiscTimings.CopyTo (TimingsArray, 0)
-                ImPlot.PlotLine ("Misc Time", &TimingsArray[0], TimingsArray.Length)
-                GcTimings.CopyTo (TimingsArray, 0)
-                ImPlot.PlotShaded ("GC Time", &TimingsArray[0], TimingsArray.Length)
+                InputTimings.CopyTo (TimingsArray, 0)
+                ImPlot.PlotLine ("Input Time", &TimingsArray[0], TimingsArray.Length)
+                AudioTimings.CopyTo (TimingsArray, 0)
+                ImPlot.PlotLine ("Audio Time", &TimingsArray[0], TimingsArray.Length)
+                let gcStallMaxes = world.Timers.GcStallMaxes
+                let gcStallFrameCount = world.Timers.GcStallFrameCount
+                for i in 0 .. dec TimingsArray.Length do
+                    let frameIndex = gcStallFrameCount - int64 (dec TimingsArray.Length - i) // last is this unfinished frame
+                    TimingsArray[i] <-
+                        if  frameIndex >= 0L &&
+                            frameIndex < gcStallFrameCount &&
+                            gcStallFrameCount - frameIndex <= int64 gcStallMaxes.Length then
+                            gcStallMaxes[int (frameIndex % int64 gcStallMaxes.Length)]
+                        else 0.0f
+                ImPlot.PlotShaded ("GC Stall Max", &TimingsArray[0], TimingsArray.Length)
                 ImPlot.EndPlot ()
 
         // fin
@@ -4056,6 +4179,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             let mutable skyBoxEnabled = renderer3dConfig.SkyBoxEnabled
             let mutable lightMappingEnabled = renderer3dConfig.LightMappingEnabled
             let mutable lightShadowingEnabled = renderer3dConfig.LightShadowingEnabled
+            let mutable lightShadowVistaEnabled = renderer3dConfig.LightShadowVistaEnabled
             let mutable sssEnabled = renderer3dConfig.SssEnabled
             let mutable ssaoEnabled = renderer3dConfig.SsaoEnabled
             let mutable ssaoSampleCount = renderer3dConfig.SsaoSampleCount
@@ -4079,6 +4203,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
             renderer3dEdited <- ImGui.Checkbox ("Sky Box Enabled", &skyBoxEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Light Mapping Enabled", &lightMappingEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Light Shadowing Enabled", &lightShadowingEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox ("Light Shadow Vista Enabled", &lightShadowVistaEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Sss Enabled", &sssEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox ("Ssao Enabled", &ssaoEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.SliderInt ("Ssao Sample Count", &ssaoSampleCount, 0, Constants.Render.SsaoSampleCountMax) || renderer3dEdited
@@ -4104,6 +4229,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                     { SkyBoxEnabled = skyBoxEnabled
                       LightMappingEnabled = lightMappingEnabled
                       LightShadowingEnabled = lightShadowingEnabled
+                      LightShadowVistaEnabled = lightShadowVistaEnabled
                       SssEnabled = sssEnabled
                       SsaoEnabled = ssaoEnabled
                       SsaoSampleCount = ssaoSampleCount
@@ -4608,7 +4734,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                    not (EntityRename.Contains '"') &&
                    not (entity'.GetExists world) then
                     snapshot RenameEntity world
-                    World.renameEntityImmediate entity entity' world
+                    renameEntityImmediate entity entity' world
                     SelectedEntities <- SelectedEntities |> Set.remove entity |> Set.add entity'
                     ShowRenameEntityDialog <- false
                 if ImGui.IsKeyReleased ImGuiKey.Escape then ShowRenameEntityDialog <- false
@@ -4734,7 +4860,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1920,1080 Split
                      ("Ctrl+F", "Search the entity hierarchy, or property values when the property editor is focused.")
                      ("Ctrl+Shift+F / Ctrl+Shift+T", "Freeze / thaw all entities.")
                      ("Ctrl+Shift+N", "Rebuild navigation.")
-                     ("Ctrl+Shift+L", "Rerender light maps.")
+                     ("Ctrl+Shift+L", "Rerender lighting (light maps and vista shadows).")
                      ("Ctrl+Z / Ctrl+Y", "Undo / redo.")
                      ("Ctrl+X / Ctrl+C", "Cut / copy the selected entity.")
                      ("Ctrl+V", "Paste an entity where the eye looks.")

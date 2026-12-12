@@ -189,7 +189,7 @@ type VulkanRendererImGui
             // set up render
             let mutable renderArea = VkRect2D (viewport.Bounds.Min.X, viewport.Bounds.Min.Y, uint viewport.Bounds.Size.X, uint viewport.Bounds.Size.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|resolveTexture.ImageView|] None renderArea LoadAttachments $ fun renderingInfo ->
+            Hl.withRenderingInfo [|resolveTexture.ImageView|] None renderArea LoadAttachments true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -308,9 +308,6 @@ type VulkanRendererImGui
 
             // report draw scope
             Hl.reportDrawScope ()
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         member renderer.CleanUp () =
             Sampler.destroy fontSampler

@@ -18,11 +18,17 @@ open Nu
 module Runtime =
 
     let [<Uniform>] mutable GcDebug = match ConfigurationManager.AppSettings["GcDebug"] with null -> false | value -> scvalue value
+    let [<Literal>] GcStallHistoryLength = 1024 // frames of history kept so late suspensions land in theirs
+    let [<Literal>] GcStallCalibrations = 4 // forced gen 0 collections timing the event clock against Stopwatch
 
 [<RequireQualifiedAccess>]
 module Assimp =
 
-    let [<Literal>] PostProcessSteps = Assimp.PostProcessSteps.Triangulate ||| Assimp.PostProcessSteps.GlobalScale ||| Assimp.PostProcessSteps.CalculateTangentSpace
+    let [<Literal>] PostProcessSteps =
+        Assimp.PostProcessSteps.Triangulate |||
+        Assimp.PostProcessSteps.GlobalScale |||
+        Assimp.PostProcessSteps.CalculateTangentSpace |||
+        Assimp.PostProcessSteps.JoinIdenticalVertices
     let [<Literal>] RawPropertyPrefix = "$raw."
     let [<Literal>] RenderStylePropertyName = RawPropertyPrefix + "RenderStyle"
     let [<Literal>] PresencePropertyName = RawPropertyPrefix + "Presence"
@@ -49,16 +55,11 @@ module Assimp =
 [<RequireQualifiedAccess>]
 module Vulkan =
 
-    let [<Uniform>] TileBasedRendering = OperatingSystem.IsAndroid () || OperatingSystem.IsIOS () // TODO: update this as we can determine more platforms where tile-based rendering is used.
-    let [<Uniform>] ImmediateModeRendering = not TileBasedRendering
+    let [<Uniform>] FramesInFlight = match ConfigurationManager.AppSettings["FramesInFlight"] with null -> 2 | value -> max 1 (scvalue value)
     let [<Uniform>] MoltenVk = OperatingSystem.IsIOS () || match ConfigurationManager.AppSettings["MoltenVk"] with null -> true | value -> scvalue value // NOTE: setting this to false uses KosmicKrisp on macOS, but FPS of Metrics project drops from 50 to 2.
-    let [<Uniform>] FramesInFlight = 1 // NOTE: we avoid the use of multiple FiF in order to keep the renderer simple and low-latency.
     let [<Literal>] RenderCommandBufferCountDefault = 32
     let [<Literal>] DescriptorSetCountDefault = 32
     let [<Literal>] SwapchainImageMax = 32 // NOTE: assuming this is a conservative maximum of the number of swapchain images available.
-    let [<Uniform>] ShadowSurfaceInstanceThreshold = if ImmediateModeRendering then 1024 else 2048 // NOTE: splitting render passes is more costly on tile-based renderers.
-    let [<Uniform>] DeferredSurfaceInstanceThreshold = if ImmediateModeRendering then 1024 else 2048 // NOTE: see above.
-    let [<Uniform>] ForwardSurfaceInstanceThreshold = if ImmediateModeRendering then 128 else 256 // NOTE: see above.
 
 [<RequireQualifiedAccess>]
 module ImGui =
@@ -131,7 +132,6 @@ module Engine =
               (* Game Properties *)
               "Eye3dFrustumInterior"
               "Eye3dFrustumExterior"
-              "Eye3dFrustumImposter"
               (* Screen Properties *)
               "TransitionState"
               "Nav3d"
@@ -158,7 +158,6 @@ module Engine =
               "PerimeterMaxLocal"
               "Bounds"
               "Imperative"
-              "PresenceOverride"
               "PublishChangeEvents"
               "PublishPreUpdates"
               "PublishUpdates"
@@ -199,6 +198,25 @@ module Render =
     let [<Literal>] RefractiveIndexName = "RefractiveIndex"
     let [<Literal>] ClearCoatName = "ClearCoat"
     let [<Literal>] ClearCoatRoughnessName = "ClearCoatRoughness"
+    let [<Literal>] ClearCoatNormalName = "ClearCoatNormal"
+    let [<Literal>] WindName = "Wind"
+    let [<Uniform>] FacetSharedSettingNames =
+        Map.ofList
+            [("StaticBillboardFacet", [|ClearCoatName; ClearCoatRoughnessName|])
+             ("AnimatedBillboardFacet", [|ClearCoatName; ClearCoatRoughnessName|])
+             ("BasicStaticBillboardEmitterFacet", [|ClearCoatName; ClearCoatRoughnessName|])
+             ("StaticModelFacet", [|ClearCoatName; ClearCoatRoughnessName|])
+             ("StaticModelSurfaceFacet", [|ClearCoatName; ClearCoatRoughnessName|])
+             ("AnimatedModelFacet", [|ClearCoatName; ClearCoatRoughnessName|])]
+    let [<Uniform>] FacetSharedImageNames =
+        Map.ofList
+            [("StaticBillboardFacet", [|ClearCoatName; ClearCoatRoughnessName; ClearCoatNormalName|])
+             ("AnimatedBillboardFacet", [|ClearCoatName; ClearCoatRoughnessName; ClearCoatNormalName|])
+             ("BasicStaticBillboardEmitterFacet", [|ClearCoatName; ClearCoatRoughnessName; ClearCoatNormalName|])
+             ("StaticModelFacet", [|ClearCoatName; ClearCoatRoughnessName; ClearCoatNormalName|])
+             ("StaticModelSurfaceFacet", [|ClearCoatName; ClearCoatRoughnessName; ClearCoatNormalName|])
+             ("AnimatedModelFacet", [|ClearCoatName; ClearCoatRoughnessName; ClearCoatNormalName|])
+             ("FoliageFacet", [|WindName|])]
     let [<Literal>] UserDefinedSettingName = "UserDefinedSetting"
     let [<Literal>] TwoSidedName = "TwoSided"
     let [<Literal>] ClippedName = "Clipped"
@@ -210,11 +228,9 @@ module Render =
     let [<Uniform>] mutable NearPlaneDistanceInterior = match ConfigurationManager.AppSettings["NearPlaneDistanceInterior"] with null -> 0.125f | value -> scvalue value
     let [<Uniform>] mutable FarPlaneDistanceInterior = match ConfigurationManager.AppSettings["FarPlaneDistanceInterior"] with null -> 20.0f | value -> scvalue value
     let [<Uniform>] mutable NearPlaneDistanceExterior = match ConfigurationManager.AppSettings["NearPlaneDistanceExterior"] with null -> 20.0f | value -> scvalue value
-    let [<Uniform>] mutable FarPlaneDistanceExterior = match ConfigurationManager.AppSettings["FarPlaneDistanceExterior"] with null -> 640.0f | value -> scvalue value
-    let [<Uniform>] mutable NearPlaneDistanceImposter = match ConfigurationManager.AppSettings["NearPlaneDistanceImposter"] with null -> 640.0f | value -> scvalue value
-    let [<Uniform>] mutable FarPlaneDistanceImposter = match ConfigurationManager.AppSettings["FarPlaneDistanceImposter"] with null -> 4096.0f | value -> scvalue value
+    let [<Uniform>] mutable FarPlaneDistanceExterior = match ConfigurationManager.AppSettings["FarPlaneDistanceExterior"] with null -> 4096.0f | value -> scvalue value
     let [<Uniform>] mutable NearPlaneDistanceOmnipresent = NearPlaneDistanceInterior
-    let [<Uniform>] mutable FarPlaneDistanceOmnipresent = FarPlaneDistanceImposter
+    let [<Uniform>] mutable FarPlaneDistanceOmnipresent = FarPlaneDistanceExterior
     let [<Uniform>] mutable DisplayVirtualResolution = match ConfigurationManager.AppSettings["DisplayVirtualResolution"] with null -> v2i 640 360 | value -> scvalue value
     let [<Uniform>] mutable SsaoResolutionDivisor = match ConfigurationManager.AppSettings["SsaoResolutionDivisor"] with null -> 2 | value -> scvalue value
     let [<Uniform>] mutable AtmosphereCloudResolutionDivisor = match ConfigurationManager.AppSettings["AtmosphereCloudResolutionDivisor"] with null -> 2 | value -> scvalue value
@@ -223,7 +239,6 @@ module Render =
     let [<Uniform>] mutable ObstructionResolution = match ConfigurationManager.AppSettings["ObstructionResolution"] with null -> 1024 | value -> scvalue value
     let [<Uniform>] mutable ObstructionSpan = match ConfigurationManager.AppSettings["ObstructionSpan"] with null -> 256.0f | value -> scvalue value
     let [<Uniform>] mutable ObstructionHeight = match ConfigurationManager.AppSettings["ObstructionHeight"] with null -> 64.0f | value -> scvalue value
-    let [<Uniform>] Play3dBoxSize = Vector3 64.0f
     let [<Uniform>] WindowClearColor = Color.Zero
     let [<Uniform>] ViewportClearColor = Color.Zero // NOTE: do not change this color as the deferred lighting shader checks if position.w zero to ignore fragment.
     let [<Uniform>] AmbientClearColor = Color.One // NOTE: do not change this color as it has special meaning to the shader.
@@ -241,41 +256,47 @@ module Render =
     let [<Literal>] StaticModelMessagesPrealloc = 256
     let [<Literal>] StaticModelSurfaceMessagesPrealloc = 256
     let [<Literal>] BonesMax = 128 // NOTE: remember to update BONES_MAX in shaders when changing this!
-    let [<Literal>] AnimatedModelRateScalar = 30.0f // some arbitrary scale that mixamo fbx exported from blender seems to like...
+    let [<Literal>] AnimatedModelTicksPerSecondDefault = 30.0 // for animations whose files don't give their ticks per second
     let [<Literal>] AnimatedModelMessagesPrealloc = 128
     let [<Literal>] AnimatedModelSurfaceMessagesPrealloc = 128
     let [<Literal>] InstanceFieldCount = 52 // NOTE: up to 35 is reserved for engine use, 36 - 43 are shared, and 44 - 51 are user-defined.
     let [<Literal>] InstanceBatchPrealloc = 256
     let [<Literal>] TerrainLayersMax = 6
+    let [<Literal>] TerrainMorphPixels = 8.0f // fewest pixels a terrain grid cell spans before morphing onto a coarser grid
     let [<Literal>] BrdfResolution = 256 // NOTE: half typical resolution because we use 32-bit floats instead of 16-bit.
     let [<Literal>] BrdfSamples = 1024
     let [<Uniform>] SmaaAreaTextureResolution = v2i 160 560
     let [<Uniform>] SmaaSearchTextureResolution = v2i 64 16
     let [<Literal>] LightMapsMaxDeferred = 26 // NOTE: remember to update LIGHT_MAPS_MAX in deferred shaders when changing this!
     let [<Literal>] LightMapsMaxForward = 2 // NOTE: remember to update LIGHT_MAPS_MAX in forward shaders when changing this!
-    let [<Literal>] LightsMaxDeferred = 64 // NOTE: remember to update LIGHTS_MAX in deferred shaders when changing this!
+    let [<Literal>] LightsMaxDeferred = 96 // NOTE: remember to update LIGHTS_MAX in deferred shaders when changing this!
     let [<Literal>] LightsMaxForward = 9 // NOTE: remember to update LIGHTS_MAX in forward shaders when changing this!
     let [<Uniform>] mutable ShadowVirtualResolution = match ConfigurationManager.AppSettings["ShadowVirtualResolution"] with null -> 256 | value -> scvalue value
     let [<Uniform>] mutable ShadowDisplayScalarMax = match ConfigurationManager.AppSettings["ShadowDisplayScalarMax"] with null -> (if ResourceConstrained then 2 else 3) | value -> scvalue value
     let [<Literal>] ShadowTexturesMax = 12 // NOTE: remember to update SHADOW_TEXTURES_MAX in shaders when changing this!
-    let [<Literal>] ShadowMapsMax = 12 // NOTE: remember to update SHADOW_MAPS_MAX in shaders when changing this!
+    let [<Literal>] ShadowMapsMax = 24
     let [<Literal>] ShadowCascadesMax = 1 // NOTE: remember to update SHADOW_CASCADES_MAX in shaders when changing this!
     let [<Literal>] ShadowCascadeLevels = 3 // NOTE: remember to update SHADOW_CASCADE_LEVELS_SIZE in shaders when changing this!
     let [<Uniform>] mutable ShadowCascadeSplitLambda = match ConfigurationManager.AppSettings["ShadowCascadeSplitLambda"] with null -> 0.75f | value -> scvalue value // blend of logarithmic (1) and uniform (0) cascade splits
     let [<Literal>] ShadowCascadeDepthExtension = 1.0f // how far beyond each cascade toward the light, relative to the light cutoff, casters are gathered for pancaking
     let [<Literal>] ShadowCascadeCullExtension = 0.5f // how far beyond the light cutoff, relative to it, the cull volume reaches sideways for cascade spheres reaching past it
+    let [<Literal>] ShadowVistaLevel = ShadowCascadeLevels // face index of a cascaded light's vista shadow pass, following its cascade levels
+    let [<Literal>] ShadowVistaResolutionMax = 8192
+    let [<Uniform>] mutable ShadowVistaDivisor = match ConfigurationManager.AppSettings["ShadowVistaDivisor"] with null -> 2 | value -> scvalue value // divides the vista shadow resolution max
+    let [<Literal>] ShadowMatricesMax = ShadowTexturesMax + ShadowCascadesMax * ShadowCascadeLevels + ShadowCascadesMax // NOTE: remember to update SHADOW_MATRICES_MAX in shaders when changing this!
     let [<Literal>] ShadowFovMax = 2.1f // NOTE: remember to update SHADOW_FOV_MAX in shaders when changing this!
     let [<Literal>] ReflectionMapResolution = 1024
     let [<Literal>] IrradianceMapCoefficients = 9 // NOTE: the spherical harmonic coefficients of bands 0 through 2, which shaders assume.
     let [<Literal>] IrradianceSampleResolution = 8 // samples along each side of each cube face from the mip of that size, each its texels' average
     let [<Literal>] IrradianceSampleResolutionUnmipped = 32 // samples along each side of each cube face of a cube map without that mip
-    let [<Literal>] EnvironmentFilterResolution = 512
+    let [<Literal>] EnvironmentFilterResolution = 256
     let [<Literal>] EnvironmentFilterMips = 7 // NOTE: changing this requires changing the REFLECTION_LOD_MAX constants in shader code.
     let [<Uniform>] AtmosphereTransmittanceResolution = Vector2i (256, 64) // NOTE: must match the atmosphere shaders.
     let [<Uniform>] AtmosphereMultiScatteringResolution = Vector2i (32, 32) // NOTE: must match the atmosphere shaders.
     let [<Literal>] BloomSampleLevels = 6
     let [<Literal>] UserDefinedSettingCount = 8 // NOTE: to change this requires more changes across F# and shaders!
     let [<Literal>] PipelineNameDefault = "Default"
+    let [<Literal>] PipelineNameFoliageImpostor = "FoliageImpostor" // built-in pipeline of foliage impostors
     let [<Literal>] SkyBoxEnabledDefault = true
     let [<Literal>] LightMappingEnabledDefault = true
     let [<Literal>] LightCutoffMarginDefault = 0.4f
@@ -285,7 +306,9 @@ module Render =
     let [<Literal>] LightShadowSamplesDefault = 3
     let [<Literal>] LightShadowBiasDefault = 0.025f
     let [<Literal>] LightShadowSampleScalarDefault = 0.02f
-    let [<Literal>] LightShadowExponentDefault = 40.0f
+    let [<Uniform>] LightShadowExponentsDefault = Vector4 (30.0f, 30.0f, 30.0f, 85.0f)
+    let [<Literal>] LightShadowVistaEnabledGlobalDefault = true
+    let [<Literal>] LightShadowVistaEnabledLocalDefault = true
     let [<Literal>] LightShadowRadiusDefault = 1.25f
     let [<Literal>] LightShadowDensityDefault = 12.0f
     let [<Literal>] LightMapSingletonBlendMarginDefault = 0.1f
@@ -301,7 +324,7 @@ module Render =
     let [<Literal>] AutoExposureScalarMaxDefault = 4.0f
     let [<Literal>] AutoExposureLightAdaptationSpeedDefault = 10.0f
     let [<Literal>] AutoExposureDarkAdaptationSpeedDefault = 1.0f
-    let [<Literal>] AutoExposureMeteringResolution = 64
+    let [<Literal>] AutoExposureMeteringResolution = 16 // NOTE: a simple compute shader would be faster for auto-exposure, but this is probably cheap enough for now.
     let [<Uniform>] ToneMapTypeDefault = AgXToneMap
     let [<Uniform>] ToneMapSlopeDefault = v3One
     let [<Uniform>] ToneMapOffsetDefault = v3Zero
@@ -345,9 +368,9 @@ module Render =
     let [<Literal>] SsrlRefinementsMaxDefault = 8
     let [<Literal>] SsrlRayThicknessDefault = 0.02f
     let [<Literal>] SsrlTowardEyeCutoffDefault = 0.9f
-    let [<Literal>] SsrlDepthCutoffDefault = 24.0f
+    let [<Literal>] SsrlDepthCutoffDefault = 64.0f
     let [<Literal>] SsrlDepthCutoffMarginDefault = 0.2f
-    let [<Literal>] SsrlDistanceCutoffDefault = 24.0f
+    let [<Literal>] SsrlDistanceCutoffDefault = 64.0f
     let [<Literal>] SsrlDistanceCutoffMarginDefault = 0.2f
     let [<Literal>] SsrlRoughnessCutoffDefault = 0.3f
     let [<Literal>] SsrlRoughnessCutoffMarginDefault = 0.3f
@@ -402,6 +425,7 @@ module Render =
     let [<Literal>] LightCutoffDefault = 3.0f
     let [<Uniform>] AttenuationLinearDefault = 1.0f / (BrightnessDefault * LightCutoffDefault)
     let [<Uniform>] AttenuationQuadraticDefault = 1.0f / (BrightnessDefault * pown LightCutoffDefault 2)
+    let [<Literal>] LightOcclusionFadeStart = 0.75f // fraction of a presence limit distance where lights begin fading
     let [<Uniform>] AlbedoDefault = Color.White
     let [<Uniform>] RoughnessDefault = 1.0f
     let [<Literal>] MetallicDefault = 1.0f
@@ -576,10 +600,29 @@ module Foliage =
 
     let [<Literal>] WindCycle = 60.0f // seconds after which wind motion repeats, keeping its phase precise
     let [<Literal>] GustTileSize = 24.0f // meters per gust noise tile (must match GUST_SCALE in foliage shaders)
-    let [<Literal>] SettingPackScale = 1024.0f // packing scale of paired settings (must match foliage shaders)
+    let [<Literal>] LodBand = 0.2f // fraction of a level over which it cross-fades (must match LOD_BAND in foliage shaders)
     let [<Literal>] VariationResolution = 128
     let [<Literal>] VariationPeriod = 8 // noise lattice cells across the variation texture
     let [<Literal>] VariationOctaveRatio = 2.37f // non-integer so that the two octaves don't repeat together
+    let [<Literal>] LodsMax = 10 // levels of detail a foliage model can have, named by a trailing digit from 0 to 9
+    let [<Literal>] AlbedoAlphaMin = 0.3f // albedo alpha below which foliage clips (must match ALBEDO_ALPHA_MIN in shaders)
+    let [<Literal>] ImpostorFrames = 8 // frames along each side of an impostor's octahedral atlas
+    let [<Literal>] ImpostorFrameResolution = 256 // texels along each side of an impostor frame
+    let [<Literal>] ImpostorSupersampling = 2 // samples along each side of an impostor texel when baking
+    let [<Literal>] ImpostorSpreadRings = 16 // rings of texels an impostor frame's colors spread past its edges
+
+[<RequireQualifiedAccess>]
+module Water =
+
+    let [<Literal>] WaveCycle = 256.0f // seconds over which waves repeat, keeping their phase precise (see WAVE_CYCLE)
+    let [<Literal>] GridCellSize = 0.5f // edge length of the cells of the water grid's finest level
+    let [<Literal>] GridPatchCells = 16 // cells across each side of the patches that tile the water grid's levels
+    let [<Literal>] GridLevelRange = 96.0f // distance each water grid level reaches in its cells (see GRID_LEVEL_RANGE)
+    let [<Literal>] GridExtent = 16384.0f // least distance from the eye that the water grid reaches
+    let [<Literal>] GridCullMargin = 1.0f // least distance that waves and washes may displace water from its patch
+    let [<Literal>] GridCullMarginPerWaveHeight = 3.0f // growth of that distance per meter of wave height
+    let [<Literal>] ShoreMapResolution = 1024 // texels across each side of a shore map
+    let [<Literal>] ShoreDistanceMax = 256.0f // distance out from shore beyond which shore maps stop measuring it
 
 [<RequireQualifiedAccess>]
 module Effects =
@@ -613,11 +656,17 @@ module Paths =
     let [<Literal>] PhysicallyBasedShadowTerrainPointShaderFilePath = "Assets/Default/PhysicallyBasedShadowTerrainPoint"
     let [<Literal>] PhysicallyBasedShadowTerrainSpotShaderFilePath = "Assets/Default/PhysicallyBasedShadowTerrainSpot"
     let [<Literal>] PhysicallyBasedShadowTerrainDirectionalShaderFilePath = "Assets/Default/PhysicallyBasedShadowTerrainDirectional"
+    let [<Literal>] PhysicallyBasedShadowFoliagePointShaderFilePath = "Assets/Default/PhysicallyBasedShadowFoliagePoint"
+    let [<Literal>] PhysicallyBasedShadowFoliageSpotShaderFilePath = "Assets/Default/PhysicallyBasedShadowFoliageSpot"
+    let [<Literal>] PhysicallyBasedShadowFoliageDirectionalShaderFilePath = "Assets/Default/PhysicallyBasedShadowFoliageDirectional"
+    let [<Literal>] PhysicallyBasedShadowFoliageImpostorPointShaderFilePath = "Assets/Default/PhysicallyBasedShadowFoliageImpostorPoint"
+    let [<Literal>] PhysicallyBasedShadowFoliageImpostorSpotShaderFilePath = "Assets/Default/PhysicallyBasedShadowFoliageImpostorSpot"
+    let [<Literal>] PhysicallyBasedShadowFoliageImpostorDirectionalShaderFilePath = "Assets/Default/PhysicallyBasedShadowFoliageImpostorDirectional"
     let [<Literal>] PhysicallyBasedDeferredStaticShaderFilePath = "Assets/Default/PhysicallyBasedDeferredStatic"
     let [<Literal>] PhysicallyBasedDeferredStaticClippedShaderFilePath = "Assets/Default/PhysicallyBasedDeferredStaticClipped"
     let [<Literal>] PhysicallyBasedDeferredAnimatedShaderFilePath = "Assets/Default/PhysicallyBasedDeferredAnimated"
     let [<Literal>] PhysicallyBasedDeferredFoliageShaderFilePath = "Assets/Default/PhysicallyBasedDeferredFoliage"
-    let [<Literal>] PhysicallyBasedDeferredFoliageClippedShaderFilePath = "Assets/Default/PhysicallyBasedDeferredFoliageClipped"
+    let [<Literal>] PhysicallyBasedDeferredFoliageImpostorShaderFilePath = "Assets/Default/PhysicallyBasedDeferredFoliageImpostor"
     let [<Literal>] PhysicallyBasedDeferredTerrainShaderFilePath = "Assets/Default/PhysicallyBasedDeferredTerrain"
     let [<Literal>] PhysicallyBasedDeferredLighting3dShaderFilePath = "Assets/Default/PhysicallyBasedDeferredLighting3d"
     let [<Literal>] PhysicallyBasedDeferredFogging3dShaderFilePath = "Assets/Default/PhysicallyBasedDeferredFogging3d"
@@ -633,6 +682,7 @@ module Paths =
     let [<Literal>] PhysicallyBasedDeferredAtmosphereShaderFilePath = "Assets/Default/PhysicallyBasedDeferredAtmosphere"
     let [<Literal>] PhysicallyBasedForwardStaticShaderFilePath = "Assets/Default/PhysicallyBasedForwardStatic"
     let [<Literal>] PhysicallyBasedForwardAnimatedShaderFilePath = "Assets/Default/PhysicallyBasedForwardAnimated"
+    let [<Literal>] PhysicallyBasedForwardWaterShaderFilePath = "Assets/Default/PhysicallyBasedForwardWater"
     let [<Literal>] FilterBox1dShaderFilePath = "Assets/Default/FilterBox1d"
     let [<Literal>] FilterGaussianEsmShaderFilePath = "Assets/Default/FilterGaussianEsm"
     let [<Literal>] FilterGaussianDofShaderFilePath = "Assets/Default/FilterGaussianDof"

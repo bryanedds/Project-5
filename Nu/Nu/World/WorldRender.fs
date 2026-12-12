@@ -22,9 +22,14 @@ module WorldRender =
         static member getRenderer3dConfig (world : World) =
             world.Subsystems.RendererProcess.Renderer3dConfig
 
-        /// Get the adapted scene luminance that 3d auto-exposure last metered, before exposure, when it's adapting.
-        static member getAutoExposureLuminanceOpt (world : World) =
-            world.Subsystems.RendererProcess.AutoExposureLuminanceOpt
+        /// Get the 3d rendered adapted luminance that auto-exposure last metered, before exposure, when it's adapting.
+        static member getLuminance3dAdaptedOpt (world : World) =
+            world.Subsystems.RendererProcess.Luminance3dAdaptedOpt
+
+        /// Get the 3d rendered luminance that auto-exposure last metered, before adapting to it and before exposure,
+        /// when it's adapting.
+        static member getLuminance3dOpt (world : World) =
+            world.Subsystems.RendererProcess.Luminance3dOpt
 
         /// Enqueue a rendering message to the world.
         static member enqueueRenderMessage3d (message : RenderMessage3d) world =
@@ -65,11 +70,28 @@ module WorldRender =
         static member unloadRenderPackage3d packageName world =
             let unloadRenderPackageMessage = UnloadRenderPackage3d packageName
             World.enqueueRenderMessage3d unloadRenderPackageMessage world
+            world.WorldExtension.StaticShadowPasses.Resend 1 // the renderer forgets kept casters
 
         /// Send a message to the 3d renderer to reload its rendering assets.
         static member reloadRenderAssets3d world =
             let reloadRenderAssetsMessage = ReloadRenderAssets3d
             World.enqueueRenderMessage3d reloadRenderAssetsMessage world
+            world.WorldExtension.StaticShadowPasses.Resend 2 // the renderer forgets kept casters in its next frame
+
+        /// Request that the static shadows of point and spot lights render anew, such as after editing what they
+        /// shadow.
+        static member requestStaticShadowRender (world : World) =
+            world.WorldExtension.StaticShadowPasses.Resend 1
+
+        /// Send a message to the render to create the given user-defined 3d image from bgra pixels, rows from the top.
+        static member createUserDefinedImage3d resolution pixels image world =
+            let message = CreateUserDefinedImage3d { Resolution = resolution; Pixels = pixels; Image = image }
+            World.enqueueRenderMessage3d message world
+
+        /// Send a message to the render to destroy the given user-defined 3d image.
+        static member destroyUserDefinedImage3d image world =
+            let message = DestroyUserDefinedImage3d { Image = image }
+            World.enqueueRenderMessage3d message world
 
         /// Send a message to the render to create the given user-defined static model.
         static member createUserDefinedStaticModel surfaceDescriptors bounds staticModel world =

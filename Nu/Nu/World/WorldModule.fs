@@ -9,6 +9,7 @@ open System
 open System.Collections.Generic
 open System.Numerics
 open System.Reflection
+open System.Text
 open Prime
 
 /// Global operators for the world.
@@ -80,6 +81,10 @@ module internal WorldModuleInternal =
         Unchecked.defaultof<_>
         
     let mutable internal tryProcessEntity : bool -> Entity -> World -> unit =
+        Unchecked.defaultof<_>
+
+    /// F# reach function for checking that an entity dispatcher is an ImSim dispatcher.
+    let mutable internal isEntityDispatcherImSim : EntityDispatcher -> bool =
         Unchecked.defaultof<_>
 
     let mutable internal signal : obj -> Simulant -> World -> unit =
@@ -652,6 +657,18 @@ module WorldModule =
         /// Request a light map render for the current frame, such as when a light probe needs to be rendered.
         static member requestLightMapRender world =
             World.mapAmbientState AmbientState.requestLightMapRender world
+
+        static member internal acknowledgeVistaShadowRenderRequest world =
+            World.mapAmbientState AmbientState.acknowledgeVistaShadowRenderRequest world
+
+        /// Get whether a vista shadow render was requested.
+        static member getVistaShadowRenderRequested (world : World) =
+            AmbientState.getVistaShadowRenderRequested world.AmbientState
+
+        /// Request a vista shadow render for the current frame, such as when a cascaded light's vista shadows need to
+        /// be rendered.
+        static member requestVistaShadowRender world =
+            World.mapAmbientState AmbientState.requestVistaShadowRender world
 
         static member internal acknowledgeObstructionRenderRequest world =
             World.mapAmbientState AmbientState.acknowledgeObstructionRenderRequest world
@@ -1443,6 +1460,19 @@ module WorldModule =
             let deferrals = UMap.clear world.WorldState.WorldExtension.EditDeferrals
             let worldExtension = { world.WorldExtension with EditDeferrals = deferrals }
             world.WorldState <- { world.WorldState with WorldExtension = worldExtension }
+
+    type World with // caching
+
+        /// Get the file path of an entity cache resource for the given variant name.
+        static member getCacheResourceFilePath (groupFilePath : string) (entity : Entity) (variantName : string) =
+            let names = entity.EntityAddress.Names
+            let builder = StringBuilder (groupFilePath.Length + 64)
+            builder.Append(groupFilePath).Append('+') |> ignore<StringBuilder>
+            for i in 3 .. dec names.Length do
+                if i > 3 then builder.Append '.' |> ignore<StringBuilder>
+                builder.Append names[i] |> ignore<StringBuilder>
+            if not (String.IsNullOrEmpty variantName) then builder.Append('+').Append(variantName) |> ignore<StringBuilder>
+            builder.Append(".raw").ToString()
 
     type World with // Debugging
 

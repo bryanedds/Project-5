@@ -104,14 +104,16 @@ type BloomUpSampleStruct =
 type BloomApplyStruct =
     [<FieldOffset(0)>] val mutable strength : single
 
-[<Struct; StructLayout (LayoutKind.Explicit)>]
+[<Struct; StructLayout (LayoutKind.Explicit, Size = 80)>]
 type ShadowVertStruct =
     [<FieldOffset(0)>] val mutable viewProjection : Matrix4x4
+    [<FieldOffset(64)>] val mutable eye3dCenter : Vector3 // the eye's rather than the light's, by which foliage fades
 
-[<Struct; StructLayout (LayoutKind.Explicit)>]
+[<Struct; StructLayout (LayoutKind.Explicit, Size = 32)>]
 type ShadowFragStruct =
     [<FieldOffset(0)>] val mutable eyeCenter : Vector3
     [<FieldOffset(12)>] val mutable lightShadowExponent : single
+    [<FieldOffset(16)>] val mutable ditherOrigin : Vector2 // shadow map pixel of the world origin, anchoring dither
 
 [<Struct; StructLayout (LayoutKind.Explicit)>]
 type TerrainStruct =
@@ -121,6 +123,17 @@ type TerrainStruct =
     [<FieldOffset(12)>] val mutable lightShadowSampleScalar : single
     [<FieldOffset(16)>] val mutable lightShadowExponent : single
     [<FieldOffset(20)>] val mutable lightShadowDensity : single
+
+/// How a terrain patch's vertices morph onto coarser grids, each choosing its grid by its distance from the origin and
+/// its facing.
+[<Struct; StructLayout (LayoutKind.Explicit)>]
+type TerrainMorphStruct =
+    [<FieldOffset(0)>] val mutable origin : Vector3 // where distances are measured from, the top-level eye's center
+    [<FieldOffset(12)>] val mutable pixelsPerMeter : single // pixels a meter spans one meter in front of the origin
+    [<FieldOffset(16)>] val mutable patchOffset : Vector2i // grid offset of the patch in the terrain
+    [<FieldOffset(24)>] val mutable patchResolutionX : int // vertices along each row of the patch
+    [<FieldOffset(28)>] val mutable levelsMax : int // coarsest grid, each level doubling the grid's spacing
+    [<FieldOffset(32)>] val mutable cellPixels : single // fewest pixels a grid cell spans before it coarsens
 
 [<Struct; StructLayout (LayoutKind.Explicit)>]
 type Lighting3dStruct =
@@ -176,6 +189,7 @@ type Lighting3dStruct =
     [<FieldOffset(236)>] val mutable ssrlEdgeVerticalMargin : single
     [<FieldOffset(240)>] val mutable shadowNear : single
     [<FieldOffset(244)>] val mutable shadowCascadeSplitLambda : single
+    [<FieldOffset(256)>] val mutable lightShadowExponents : Vector4
 
 /// The fog obstruction's uniform values, laid out as the deferred composition shader's FogObstructionStruct.
 [<Struct; StructLayout (LayoutKind.Explicit)>]
@@ -201,6 +215,7 @@ type Lighting3d2Struct =
     [<FieldOffset(48)>] val mutable cloudShadowSpan : single
     [<FieldOffset(52)>] val mutable cloudShadowEnabled : int
     [<FieldOffset(56)>] val mutable cloudShadowGroundHeight : single
+    [<FieldOffset(64)>] val mutable lightShadowExponents : Vector4
 
 [<Struct; StructLayout (LayoutKind.Explicit, Size = 64)>]
 type LightMapStruct =
@@ -328,7 +343,7 @@ type PhysicallyBasedAttachments3d =
       SmaaBlendingWeightAttachment : Texture
       GammaCorrectionAttachment : Texture
       ShadowTextureArrayAttachments : Texture * Texture
-      ShadowMapAttachmentsArray : (Texture * Texture) array
+      ShadowMapArrayAttachments : Texture * Texture
       ShadowCascadeArrayAttachmentsArray : (Texture * Texture) array
       GeometryAttachments : Texture * Texture * Texture * Texture * Texture * Texture * Texture * Texture * Texture
       LightingAttachment : Texture
@@ -1040,11 +1055,17 @@ type PhysicallyBasedPipelines =
       ShadowTerrainPointPipeline : PhysicallyBasedDeferredTerrainPipeline
       ShadowTerrainSpotPipeline : PhysicallyBasedDeferredTerrainPipeline
       ShadowTerrainDirectionalPipeline : PhysicallyBasedDeferredTerrainPipeline
+      ShadowFoliagePointPipeline : PhysicallyBasedShadowPipeline
+      ShadowFoliageSpotPipeline : PhysicallyBasedShadowPipeline
+      ShadowFoliageDirectionalPipeline : PhysicallyBasedShadowPipeline
+      ShadowFoliageImpostorPointPipeline : PhysicallyBasedShadowPipeline
+      ShadowFoliageImpostorSpotPipeline : PhysicallyBasedShadowPipeline
+      ShadowFoliageImpostorDirectionalPipeline : PhysicallyBasedShadowPipeline
       DeferredStaticPipeline : PhysicallyBasedPipeline
       DeferredStaticClippedPipeline : PhysicallyBasedPipeline
       DeferredAnimatedPipeline : PhysicallyBasedPipeline
       DeferredFoliagePipeline : PhysicallyBasedPipeline
-      DeferredFoliageClippedPipeline : PhysicallyBasedPipeline
+      DeferredFoliageImpostorPipeline : PhysicallyBasedPipeline
       DeferredTerrainPipeline : PhysicallyBasedDeferredTerrainPipeline
       DeferredLighting3dPipeline : PhysicallyBasedDeferredLighting3dPipeline
       DeferredFogging3dPipeline : PhysicallyBasedDeferredFogging3dPipeline
@@ -1060,14 +1081,15 @@ type PhysicallyBasedPipelines =
       DeferredAtmospherePipeline : PhysicallyBasedDeferredAtmospherePipeline
       ForwardStaticPipeline : PhysicallyBasedPipeline
       ForwardAnimatedPipeline : PhysicallyBasedPipeline
+      ForwardWaterPipeline : PhysicallyBasedPipeline
       UserDefinedDeferredStaticPipelines : Dictionary<string, PhysicallyBasedPipeline>
       UserDefinedDeferredStaticClippedPipelines : Dictionary<string, PhysicallyBasedPipeline>
       UserDefinedDeferredAnimatedPipelines : Dictionary<string, PhysicallyBasedPipeline>
       UserDefinedFoliagePipelines : Dictionary<string, PhysicallyBasedPipeline>
-      UserDefinedFoliageClippedPipelines : Dictionary<string, PhysicallyBasedPipeline>
       UserDefinedForwardStaticPipelines : Dictionary<string, PhysicallyBasedPipeline>
       UserDefinedForwardAnimatedPipelines : Dictionary<string, PhysicallyBasedPipeline>
-      UserDefinedTerrainPipelines : Dictionary<string, PhysicallyBasedDeferredTerrainPipeline> }
+      UserDefinedTerrainPipelines : Dictionary<string, PhysicallyBasedDeferredTerrainPipeline>
+      UserDefinedWaterPipelines : Dictionary<string, PhysicallyBasedPipeline> }
 
 /// Physically-based rendering operations.
 [<RequireQualifiedAccess>]
@@ -1190,7 +1212,7 @@ module PhysicallyBased =
             Attachment.createColorAttachment
                 Texture2d VkImageUsageFlags.Sampled R16f Red
                 Constants.Render.AutoExposureMeteringResolution Constants.Render.AutoExposureMeteringResolution context
-        let autoExposureAdaptationAttachment = Attachment.createColorAttachment Texture2d (VkImageUsageFlags.Sampled ||| VkImageUsageFlags.TransferSrc) R32f Red 1 1 context
+        let autoExposureAdaptationAttachment = Attachment.createColorAttachment Texture2d (VkImageUsageFlags.Sampled ||| VkImageUsageFlags.TransferSrc) Rg32f Rg 1 1 context
         let autoExposureLuminanceAttachment = Attachment.createColorAttachment Texture2d (VkImageUsageFlags.Sampled ||| VkImageUsageFlags.TransferDst) R32f Red 1 1 context
 
         // create tone-mapping attachment
@@ -1208,11 +1230,10 @@ module PhysicallyBased =
             let shadowResolution = geometryViewport.ShadowTextureResolution
             Attachment.createShadowTextureArrayAttachments shadowResolution.X shadowResolution.Y Constants.Render.ShadowTexturesMax context
 
-        // create shadow map attachments array
-        let shadowMapAttachmentsArray =
-            [|for _ in 0 .. dec Constants.Render.ShadowMapsMax do
-                let shadowResolution = geometryViewport.ShadowMapResolution
-                Attachment.createShadowMapAttachments shadowResolution.X shadowResolution.Y context|]
+        // create shadow map array attachments
+        let shadowMapArrayAttachments =
+            let shadowResolution = geometryViewport.ShadowMapResolution
+            Attachment.createShadowMapArrayAttachments shadowResolution.X shadowResolution.Y Constants.Render.ShadowMapsMax context
 
         // create shadow cascade array attachments array
         let shadowCascadeArrayAttachmentsArray =
@@ -1278,7 +1299,7 @@ module PhysicallyBased =
           SmaaBlendingWeightAttachment = smaaBlendingWeightAttachment
           GammaCorrectionAttachment = gammaCorrectionAttachment
           ShadowTextureArrayAttachments = shadowTextureArrayAttachments
-          ShadowMapAttachmentsArray = shadowMapAttachmentsArray
+          ShadowMapArrayAttachments = shadowMapArrayAttachments
           ShadowCascadeArrayAttachmentsArray = shadowCascadeArrayAttachmentsArray
           GeometryAttachments = geometryAttachments
           LightingAttachment = lightingAttachment
@@ -1314,9 +1335,8 @@ module PhysicallyBased =
         Attachment.updateGammaCorrectionAttachmentSize geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y attachments.GammaCorrectionAttachment context
         let (colorTexture, zTexture) = attachments.ShadowTextureArrayAttachments
         Attachment.updateShadowTextureArrayAttachmentsSize geometryViewport.ShadowTextureResolution.X geometryViewport.ShadowTextureResolution.Y colorTexture zTexture context
-        for i in 0 .. dec attachments.ShadowMapAttachmentsArray.Length do
-            let (colorTexture, zTexture) = attachments.ShadowMapAttachmentsArray[i]
-            Attachment.updateShadowMapAttachmentsSize geometryViewport.ShadowMapResolution.X geometryViewport.ShadowMapResolution.Y colorTexture zTexture context
+        let (colorTexture, zTexture) = attachments.ShadowMapArrayAttachments
+        Attachment.updateShadowMapArrayAttachmentsSize geometryViewport.ShadowMapResolution.X geometryViewport.ShadowMapResolution.Y colorTexture zTexture context
         for i in 0 .. dec attachments.ShadowCascadeArrayAttachmentsArray.Length do
             let (colorTexture, zTexture) = attachments.ShadowCascadeArrayAttachmentsArray[i]
             Attachment.updateShadowCascadeArrayAttachmentsSize geometryViewport.ShadowCascadeResolution.X geometryViewport.ShadowCascadeResolution.Y colorTexture zTexture context
@@ -1357,9 +1377,8 @@ module PhysicallyBased =
         Attachment.destroyGammaCorrectionAttachment attachments.GammaCorrectionAttachment context
         let (colorTexture, zTexture) = attachments.ShadowTextureArrayAttachments
         Attachment.destroyShadowTextureArrayAttachments colorTexture zTexture context
-        for i in 0 .. dec attachments.ShadowMapAttachmentsArray.Length do
-            let (colorTexture, zTexture) = attachments.ShadowMapAttachmentsArray[i]
-            Attachment.destroyShadowMapAttachments colorTexture zTexture context
+        let (colorTexture, zTexture) = attachments.ShadowMapArrayAttachments
+        Attachment.destroyShadowMapArrayAttachments colorTexture zTexture context
         for i in 0 .. dec attachments.ShadowCascadeArrayAttachmentsArray.Length do
             let (colorTexture, zTexture) = attachments.ShadowCascadeArrayAttachmentsArray[i]
             Attachment.destroyShadowCascadeArrayAttachments colorTexture zTexture context
@@ -2183,6 +2202,50 @@ module PhysicallyBased =
         let (vertexData, indexData, bounds) = createPhysicallyBasedBillboardMesh ()
         createPhysicallyBasedStaticGeometry VkPrimitiveTopology.TriangleList (vertexData.AsMemory ()) (indexData.AsMemory ()) bounds contextOpt
 
+    /// Create a mesh for physically-based water, a square patch of uniform cells one unit across, which the water's
+    /// grid tiles at doubling scales out from the eye.
+    let createPhysicallyBasedWaterMesh () =
+
+        // make vertex data, facing up, at whole cell coordinates so that the water shader can tell which vertices to
+        // morph onto the next coarser level's
+        let cellsAcross = Constants.Water.GridPatchCells
+        let verticesAcross = inc cellsAcross
+        let vertexData = Array.zeroCreate<single> (verticesAcross * verticesAcross * StaticVertexFieldCount)
+        for j in 0 .. dec verticesAcross do
+            for i in 0 .. dec verticesAcross do
+                let offset = (j * verticesAcross + i) * StaticVertexFieldCount
+                vertexData[offset] <- single i // position
+                vertexData[offset + 2] <- single j
+                vertexData[offset + 10] <- 1.0f // normal
+                vertexData[offset + 12] <- 1.0f // tangent
+
+        // make index data, wound to face up
+        let indexData = Array.zeroCreate<int> (cellsAcross * cellsAcross * 6)
+        for j in 0 .. dec cellsAcross do
+            for i in 0 .. dec cellsAcross do
+                let offset = (j * cellsAcross + i) * 6
+                let v00 = j * verticesAcross + i
+                let v10 = v00 + 1
+                let v01 = v00 + verticesAcross
+                let v11 = v01 + 1
+                indexData[offset] <- v00
+                indexData[offset + 1] <- v01
+                indexData[offset + 2] <- v10
+                indexData[offset + 3] <- v10
+                indexData[offset + 4] <- v01
+                indexData[offset + 5] <- v11
+
+        // make bounds
+        let bounds = box3 v3Zero (v3 (single cellsAcross) 0.0f (single cellsAcross))
+
+        // fin
+        (vertexData, indexData, bounds)
+
+    /// Create physically-based water geometry.
+    let createPhysicallyBasedWaterGeometry contextOpt =
+        let (vertexData, indexData, bounds) = createPhysicallyBasedWaterMesh ()
+        createPhysicallyBasedStaticGeometry VkPrimitiveTopology.TriangleList (vertexData.AsMemory ()) (indexData.AsMemory ()) bounds contextOpt
+
     /// Create physically-based static geometry from an assimp mesh.
     let createPhysicallyBasedStaticGeometryFromMesh indexData (mesh : Assimp.Mesh) contextOpt =
         match createPhysicallyBasedStaticMesh indexData mesh with
@@ -2300,8 +2363,8 @@ module PhysicallyBased =
             match contextOpt with
             | Some context ->
 
-                // create buffers
-                let vertexBuffer = VulkanBuffer.createVertexStagedFromMemory vertexData context
+                // create buffers, the vertex buffer also read by shaders to morph onto coarser grids
+                let vertexBuffer = VulkanBuffer.createVertexStorageStagedFromMemory vertexData context
                 let instanceBuffer = VulkanBuffer.create Instance (Constants.Render.InstanceFieldCount * sizeof<single>) context
                 let indexBuffer = VulkanBuffer.createIndexStagedFromMemory indexData context
 
@@ -2408,7 +2471,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -2440,9 +2503,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -2502,7 +2562,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment; depthAttachment|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment; depthAttachment|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -2534,9 +2594,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -2598,7 +2655,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -2630,9 +2687,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -2703,7 +2757,7 @@ module PhysicallyBased =
             let clearColor = Color (1.0f, Single.MaxValue, 0.0f, 0.0f) // TODO: P1: make derived from constant.
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment|] None renderArea (ClearAttachments clearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment|] None renderArea (ClearAttachments clearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -2736,9 +2790,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -2809,7 +2860,7 @@ module PhysicallyBased =
             let clearColor = Color (1.0f, Single.MaxValue, 0.0f, 0.0f) // TODO: P1: make derived from constant.
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment|] None renderArea (ClearAttachments clearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment|] None renderArea (ClearAttachments clearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -2842,9 +2893,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -2949,7 +2997,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -2981,9 +3029,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3068,7 +3113,7 @@ module PhysicallyBased =
                 // set up render
                 let mutable renderArea = VkRect2D (0, 0, uint targetResolution.X, uint targetResolution.Y)
                 let mutable vkViewport = Hl.makeViewport false renderArea
-                Hl.withRenderingInfo [|targetTexture.ImageView|] None renderArea DontCareAttachments $ fun renderingInfo ->
+                Hl.withRenderingInfo [|targetTexture.ImageView|] None renderArea DontCareAttachments true $ fun renderingInfo ->
                     let mutable renderingInfo = renderingInfo
                     DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
                 DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3100,9 +3145,6 @@ module PhysicallyBased =
 
                 // advance pipeline
                 Pipeline.advance pipeline.Pipeline
-
-                // advance rendering command buffer
-                VulkanContext.advanceRenderCommandBuffer context
                 
                 // transition target to read
                 Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead targetTexture context.RenderCommandBuffer
@@ -3186,7 +3228,7 @@ module PhysicallyBased =
                 // set up render
                 let mutable renderArea = VkRect2D (0, 0, uint targetResolution.X, uint targetResolution.Y)
                 let mutable vkViewport = Hl.makeViewport false renderArea
-                Hl.withRenderingInfo [|targetTexture.ImageView|] None renderArea LoadAttachments $ fun renderingInfo ->
+                Hl.withRenderingInfo [|targetTexture.ImageView|] None renderArea LoadAttachments true $ fun renderingInfo ->
                     let mutable renderingInfo = renderingInfo
                     DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
                 DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3218,9 +3260,6 @@ module PhysicallyBased =
 
                 // advance pipeline
                 Pipeline.advance pipeline.Pipeline
-
-                // advance rendering command buffer
-                VulkanContext.advanceRenderCommandBuffer context
                 
                 // transition target to read
                 Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead targetTexture context.RenderCommandBuffer
@@ -3292,7 +3331,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3324,9 +3363,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3398,7 +3434,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3430,9 +3466,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3489,7 +3522,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3521,9 +3554,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3610,7 +3640,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3642,9 +3672,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3740,7 +3767,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3772,9 +3799,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3848,7 +3872,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3880,9 +3904,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -3966,7 +3987,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -3998,9 +4019,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -4059,7 +4077,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -4091,9 +4109,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -4164,7 +4179,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -4196,9 +4211,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -4268,7 +4280,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -4300,9 +4312,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -4381,7 +4390,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -4413,9 +4422,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -4453,21 +4459,71 @@ module PhysicallyBased =
         // fin
         physicallyBasedDepthPipeline
 
+    /// Create a PhysicallyBasedShadowPipeline for foliage, which also samples its material's albedo to clip by alpha.
+    let createPhysicallyBasedShadowFoliagePipeline shaderPath vertexBindings colorAttachmentFormats depthAttachmentFormat context =
+
+        // create set 0 uniform buffers
+        let shadowVertUniform = VulkanBuffer.create Uniform sizeof<ShadowVertStruct> context
+        let shadowFragUniform = VulkanBuffer.create Uniform sizeof<ShadowFragStruct> context
+
+        // create set 1 uniform buffers
+        let boneUniform = VulkanBuffer.create Uniform (Constants.Render.BonesMax * sizeof<Matrix4x4>) context
+
+        // create pipeline
+        let pipeline =
+            Pipeline.create
+                shaderPath
+                [|VulkanUnblended|] [|CullNone; CullBack; CullFront|] vertexBindings
+                [|Pipeline.descriptorSet<int>
+                    [|Pipeline.descriptor 0 UniformBuffer VertexStage 1
+                      Pipeline.descriptor 1 UniformBuffer FragmentStage 1|]
+                  Pipeline.descriptorSet<int>
+                    [|Pipeline.descriptor 0 UniformBuffer VertexStage 1|]
+                  Pipeline.descriptorSet<PhysicallyBasedMaterial>
+                    [|Pipeline.descriptor 0 SampledImage FragmentStage 1 // albedoTexture
+                      Pipeline.descriptor 1 SampledImage FragmentStage 1|] // normalTexture, holding impostor depths
+                  Pipeline.descriptorSet<Unit>
+                    [|Pipeline.descriptor 0 Sampler FragmentStage 1|]|] // materialRepeatSampler
+                [||] colorAttachmentFormats (Some depthAttachmentFormat)
+                [|shadowVertUniform; boneUniform; shadowFragUniform|]
+
+        // make PhysicallyBasedShadowPipeline
+        { ShadowVertUniform = shadowVertUniform
+          BoneUniform = boneUniform
+          ShadowFragUniform = shadowFragUniform
+          Pipeline = pipeline }
+
     /// Destroy PhysicallyBasedShadowPipeline.
     let destroyPhysicallyBasedShadowPipeline (physicallyBasedShadowPipeline : PhysicallyBasedShadowPipeline) context =
         Pipeline.destroy physicallyBasedShadowPipeline.Pipeline context
 
-    /// Begin drawing a batch of physically-based shadow surfaces.
-    let beginPhysicallyBasedShadowSurfaces
-        (cubeMapFace : bool)
-        (eyeCenter : Vector3)
-        (view : Matrix4x4)
-        (projectionUnflipped : Matrix4x4)
-        (lightShadowExponent : single)
+    /// Begin rendering a shadow, its depth attachment's contents not being stored at the end of rendering since only
+    /// its color is read once it's rendered.
+    let beginPhysicallyBasedShadow
         (loadOperation : LoadOperation)
         (colorAttachment : VkImageView)
         (depthAttachment : Texture)
         (resolution : Vector2i)
+        (context : VulkanContext) =
+
+        // set up render
+        let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
+        let mutable vkViewport = Hl.makeViewport false renderArea
+        Hl.withRenderingInfo [|colorAttachment|] (Some depthAttachment.ImageView) renderArea loadOperation false $ fun renderingInfo ->
+            let mutable renderingInfo = renderingInfo
+            DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
+        DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
+        DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
+
+    /// Specify the uniforms of a pipeline's physically-based shadow surfaces for the given render pass.
+    let specifyPhysicallyBasedShadowSurfaces
+        (cubeMapFace : bool)
+        (eye3dCenter : Vector3)
+        (eyeCenter : Vector3)
+        (view : Matrix4x4)
+        (projectionUnflipped : Matrix4x4)
+        (lightShadowExponent : single)
+        (ditherOrigin : Vector2)
         (renderPassIndex : int)
         (pipeline : PhysicallyBasedShadowPipeline)
         (context : VulkanContext) =
@@ -4477,25 +4533,17 @@ module PhysicallyBased =
         let projection = if cubeMapFace then projectionUnflipped else projectionUnflipped.Flipped
         let viewProjection = view * projection
 
-        // set up render
-        let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
-        let mutable vkViewport = Hl.makeViewport false renderArea
-        Hl.withRenderingInfo [|colorAttachment|] (Some depthAttachment.ImageView) renderArea loadOperation $ fun renderingInfo ->
-            let mutable renderingInfo = renderingInfo
-            DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
-        DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
-        DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
-
         // specify uniforms
         let mutable uniformsDescriptorSet = Pipeline.specifyDescriptorSet 0 renderPassIndex pipeline.Pipeline $ fun vkSet ->
 
             // specify shadow vert
-            let shadowVert = ShadowVertStruct (viewProjection = viewProjection)
+            let shadowVert = ShadowVertStruct (viewProjection = viewProjection, eye3dCenter = eye3dCenter)
             VulkanBuffer.uploadValue shadowVert pipeline.ShadowVertUniform context
             Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.ShadowVertUniform vkSet
 
             // specify shadow frag
-            let shadowFrag = ShadowFragStruct (eyeCenter = eyeCenter, lightShadowExponent = lightShadowExponent)
+            let shadowFrag =
+                ShadowFragStruct (eyeCenter = eyeCenter, lightShadowExponent = lightShadowExponent, ditherOrigin = ditherOrigin)
             VulkanBuffer.uploadValue shadowFrag pipeline.ShadowFragUniform context
             Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.ShadowFragUniform vkSet
 
@@ -4571,17 +4619,83 @@ module PhysicallyBased =
             // abort
             | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
 
-    /// End the process of drawing physically-based shadow surfaces.
-    let endPhysicallyBasedShadowSurfaces (_ : PhysicallyBasedShadowPipeline) (context : VulkanContext) =
+    /// Draw a batch of physically-based foliage shadow surfaces, clipped by their material's albedo alpha.
+    let drawPhysicallyBasedShadowFoliageSurfaces
+        (cubeMapFace : bool)
+        (surfacesCount : int)
+        (instanceFields : single array)
+        (material : PhysicallyBasedMaterial)
+        (materialRepeatSampler : Sampler)
+        (geometry : PhysicallyBasedGeometry)
+        (uniformsDescriptorSet : VkDescriptorSet)
+        (pipeline : PhysicallyBasedShadowPipeline)
+        (context : VulkanContext) =
+
+        // ensure there is a surface to render to avoid potentially utilizing destroyed textures
+        if surfacesCount > 0 then
+
+            // only draw when required vkPipeline exists
+            // NOTE: we invert cull mode when rendering to a cube map face since it lacks a flipped projection!
+            let cullMode = if cubeMapFace then material.CullMode.Inverted else material.CullMode
+            match Pipeline.tryGetVkPipeline VulkanUnblended cullMode pipeline.Pipeline with
+            | Some vkPipeline ->
+
+                // specify instancing
+                use instanceFieldsPin = new ArrayPin<_> (instanceFields)
+                VulkanBuffer.uploadData (Constants.Render.InstanceFieldCount * sizeof<single>) surfacesCount instanceFieldsPin.NativeInt geometry.InstanceBuffer context
+
+                // specify the unused dynamic set, the material's albedo and normal, and the sampler
+                let mutable dynamicDescriptorSet = Pipeline.specifyDescriptorSet 1 0 pipeline.Pipeline ignore
+                let mutable materialDescriptorSet = Pipeline.specifyDescriptorSet 2 material pipeline.Pipeline $ fun vkSet ->
+                    Pipeline.writeDescriptorSampledTexture 0 0 material.AlbedoTexture vkSet
+                    Pipeline.writeDescriptorSampledTexture 1 0 material.NormalTexture vkSet
+                let mutable samplerDescriptorSet = Pipeline.specifyDescriptorSet 3 Unit pipeline.Pipeline $ fun vkSet ->
+                    Pipeline.writeDescriptorSampler 0 0 materialRepeatSampler vkSet
+
+                // set up pipeline
+                DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
+                DeviceApi.vkCmdSetDepthTestEnable (context.RenderCommandBuffer, true)
+                DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, true)
+                DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, VkCompareOp.Less)
+
+                // bind vertex and index buffers
+                let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
+                let vertexOffsets = [|0UL; 0UL|]
+                use vertexBuffersPin = new ArrayPin<_> (vertexBuffers)
+                use vertexOffsetsPin = new ArrayPin<_> (vertexOffsets)
+                DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 0u, 2u, vertexBuffersPin.Pointer, vertexOffsetsPin.Pointer)
+                DeviceApi.vkCmdBindIndexBuffer (context.RenderCommandBuffer, geometry.IndexBuffer.VkBuffer, 0UL, VkIndexType.Uint32)
+
+                // bind descriptor sets
+                let mutable uniformDescriptorSet = uniformsDescriptorSet
+                DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformDescriptorSet, 0u, nullPtr)
+                DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 1u, 1u, &&dynamicDescriptorSet, 0u, nullPtr)
+                DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 2u, 1u, &&materialDescriptorSet, 0u, nullPtr)
+                DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 3u, 1u, &&samplerDescriptorSet, 0u, nullPtr)
+
+                // draw
+                DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, uint surfacesCount, 0u, 0, 0u)
+
+                // report drawing
+                Hl.reportDrawCall surfacesCount false
+
+                // advance instancing
+                VulkanBuffer.advance geometry.InstanceBuffer
+
+                // advance pipeline
+                Pipeline.advance pipeline.Pipeline
+
+            // abort
+            | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
+
+    /// End rendering a shadow.
+    let endPhysicallyBasedShadow (context : VulkanContext) =
 
         // tear down render
         DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
 
         // report draw scope
         Hl.reportDrawScope ()
-
-        // advance rendering command buffer
-        VulkanContext.advanceRenderCommandBuffer context
 
     /// Create a physically-based pipeline.
     let createPhysicallyBasedPipeline lightMapsMax lightsMax shaderPath blends cullModes vertexBindings colorAttachmentFormats depthAttachmentFormat context =
@@ -4591,12 +4705,11 @@ module PhysicallyBased =
         let lightingUniform = VulkanBuffer.create Uniform sizeof<Lighting3dStruct> context
 
         // create set 2 uniform buffers
-        let shadowMatrixMax = Constants.Render.ShadowTexturesMax + Constants.Render.ShadowCascadesMax * Constants.Render.ShadowCascadeLevels
         let boneUniform = VulkanBuffer.create Uniform (Constants.Render.BonesMax * sizeof<Matrix4x4>) context
         let lightMapsUniform = VulkanBuffer.create Uniform (lightMapsMax * sizeof<LightMapStruct>) context
         let lighting3Uniform = VulkanBuffer.create Uniform sizeof<Lighting3d3Struct> context
         let lightsUniform = VulkanBuffer.create Uniform (lightsMax * sizeof<Light3dStruct>) context
-        let shadowMatrixUniform = VulkanBuffer.create Uniform (shadowMatrixMax * sizeof<Matrix4x4>) context
+        let shadowMatrixUniform = VulkanBuffer.create Uniform (Constants.Render.ShadowMatricesMax * sizeof<Matrix4x4>) context
 
         // create pipeline
         let pipeline =
@@ -4642,8 +4755,9 @@ module PhysicallyBased =
                       Pipeline.descriptor 5 SampledImage FragmentStage lightMapsMax // irradianceMaps
                       Pipeline.descriptor 6 SampledImage FragmentStage lightMapsMax // environmentFilterMaps
                       Pipeline.descriptor 7 SampledImage FragmentStage 1 // shadowTextures
-                      Pipeline.descriptor 8 SampledImage FragmentStage Constants.Render.ShadowMapsMax // shadowMaps
-                      Pipeline.descriptor 9 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowCascades
+                      Pipeline.descriptor 8 SampledImage FragmentStage 1 // shadowMaps
+                      Pipeline.descriptor 9 SampledImage FragmentStage Constants.Render.ShadowCascadesMax // shadowCascades
+                      Pipeline.descriptor 10 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
 
                   // descriptor set 3: samplers
                   Pipeline.descriptorSet<Unit>
@@ -4695,9 +4809,9 @@ module PhysicallyBased =
         (pipeline : PhysicallyBasedPipeline)
         (context : VulkanContext) =
 
-        // compute vulkan-appropriate matrices
+        // compute vulkan-appropriate matrices, reversing depth as the geometry passes do
         let viewInverse = view.Inverted
-        let projection = projectionUnflipped.Flipped
+        let projection = projectionUnflipped.FlippedReversed
         let projectionInverse = projection.Inverted
         let viewProjection = view * projection
 
@@ -4719,7 +4833,7 @@ module PhysicallyBased =
         // set up render
         let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
         let mutable vkViewport = Hl.makeViewport false renderArea
-        Hl.withRenderingInfo colorAttachments (Some depthAttachment.ImageView) renderArea loadOperation $ fun renderingInfo ->
+        Hl.withRenderingInfo colorAttachments (Some depthAttachment.ImageView) renderArea loadOperation true $ fun renderingInfo ->
             let mutable renderingInfo = renderingInfo
             DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
         DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -4753,21 +4867,23 @@ module PhysicallyBased =
 
                 // specify material
                 let mutable materialDescriptorSet = Pipeline.specifyDescriptorSet 1 material pipeline.Pipeline $ fun vkSet ->
-                    Pipeline.writeDescriptorSampledTexture 0 0 material.AlbedoTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 1 0 material.RoughnessTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 2 0 material.MetallicTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 3 0 material.AmbientOcclusionTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 4 0 material.EmissionTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 5 0 material.NormalTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 6 0 material.SubdermalTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 7 0 material.FinenessTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 8 0 material.ScatterTexture vkSet
-                    Pipeline.writeDescriptorSampledTexture 9 0 material.SharedImage0Texture vkSet
-                    Pipeline.writeDescriptorSampledTexture 10 0 material.SharedImage1Texture vkSet
-                    Pipeline.writeDescriptorSampledTexture 11 0 material.SharedImage2Texture vkSet
-                    Pipeline.writeDescriptorSampledTexture 12 0 material.UserDefinedImage0Texture vkSet
-                    Pipeline.writeDescriptorSampledTexture 13 0 material.UserDefinedImage1Texture vkSet
-                    Pipeline.writeDescriptorSampledTexture 14 0 material.UserDefinedImage2Texture vkSet
+                    let imageViews = NativePtr.stackalloc<VkImageView> 15
+                    NativePtr.set imageViews 0 material.AlbedoTexture.ImageView
+                    NativePtr.set imageViews 1 material.RoughnessTexture.ImageView
+                    NativePtr.set imageViews 2 material.MetallicTexture.ImageView
+                    NativePtr.set imageViews 3 material.AmbientOcclusionTexture.ImageView
+                    NativePtr.set imageViews 4 material.EmissionTexture.ImageView
+                    NativePtr.set imageViews 5 material.NormalTexture.ImageView
+                    NativePtr.set imageViews 6 material.SubdermalTexture.ImageView
+                    NativePtr.set imageViews 7 material.FinenessTexture.ImageView
+                    NativePtr.set imageViews 8 material.ScatterTexture.ImageView
+                    NativePtr.set imageViews 9 material.SharedImage0Texture.ImageView
+                    NativePtr.set imageViews 10 material.SharedImage1Texture.ImageView
+                    NativePtr.set imageViews 11 material.SharedImage2Texture.ImageView
+                    NativePtr.set imageViews 12 material.UserDefinedImage0Texture.ImageView
+                    NativePtr.set imageViews 13 material.UserDefinedImage1Texture.ImageView
+                    NativePtr.set imageViews 14 material.UserDefinedImage2Texture.ImageView
+                    Pipeline.writeDescriptorSampledImageViewBindings 0 15 imageViews vkSet
 
                 // specify dynamic when animated
                 let mutable dynamicDescriptorSet =
@@ -4783,7 +4899,7 @@ module PhysicallyBased =
                 DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
                 DeviceApi.vkCmdSetDepthTestEnable (context.RenderCommandBuffer, not material.DepthTest.IsAlwaysPassTest)
                 DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, material.DepthWrite)
-                DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, Pipeline.depthTestToVkCompareOp material.DepthTest)
+                DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, Pipeline.depthTestToVkCompareOpReversed material.DepthTest)
 
                 // bind vertex and index buffers
                 let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
@@ -4824,9 +4940,6 @@ module PhysicallyBased =
         // report draw scope
         Hl.reportDrawScope ()
 
-        // advance rendering command buffer
-        VulkanContext.advanceRenderCommandBuffer context
-
     let createPhysicallyBasedTerrainPipeline shaderFilePath colorAttachmentFormats depthTest context =
 
         // create uniform buffers
@@ -4855,8 +4968,10 @@ module PhysicallyBased =
                       Pipeline.descriptor 2 Sampler VertexAndFragmentStage 1
                       Pipeline.descriptor 3 Sampler VertexAndFragmentStage 1
                       Pipeline.descriptor 4 Sampler VertexAndFragmentStage 1
-                      Pipeline.descriptor 5 Sampler VertexAndFragmentStage 1|]|]
-                [||] colorAttachmentFormats (Some depthTest)
+                      Pipeline.descriptor 5 Sampler VertexAndFragmentStage 1|]
+                  Pipeline.descriptorSet<VkBuffer>
+                    [|Pipeline.descriptor 0 StorageBuffer VertexAndFragmentStage 1|]|] // vertices
+                [|Pipeline.pushConstant 0 sizeof<TerrainMorphStruct> VertexStage|] colorAttachmentFormats (Some depthTest)
                 [|eyeUniform; terrainUniform|]
 
         // make PhysicallyBasedDeferredLighting3dPipeline
@@ -4872,11 +4987,31 @@ module PhysicallyBased =
     let destroyPhysicallyBasedDeferredTerrainPipeline (pipeline : PhysicallyBasedDeferredTerrainPipeline) context =
         Pipeline.destroy pipeline.Pipeline context
 
+    /// Begin drawing a batch of physically-based terrain patches.
+    let beginPhysicallyBasedTerrain
+        (loadOperation : LoadOperation)
+        (colorAttachments : VkImageView array)
+        (depthAttachment : Texture)
+        (resolution : Vector2i)
+        (context : VulkanContext) =
+
+        // set up render
+        let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
+        let mutable vkViewport = Hl.makeViewport false renderArea
+        Hl.withRenderingInfo colorAttachments (Some depthAttachment.ImageView) renderArea loadOperation true $ fun renderingInfo ->
+            let mutable renderingInfo = renderingInfo
+            DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
+        DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
+        DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
+
+    /// Draw a physically-based terrain patch.
     let drawPhysicallyBasedTerrain
         (shadowCubeMapFace : bool)
+        (depthReversed : bool)
         (eyeCenter : Vector3)
         (view : Matrix4x4)
         (projectionUnflipped : Matrix4x4)
+        (terrainMorph : TerrainMorphStruct)
         (instanceFields : single array)
         (lightShadowSamples : int)
         (lightShadowBias : single)
@@ -4888,31 +5023,22 @@ module PhysicallyBased =
         (userDefinedImage1Texture : Texture)
         (materialSamplers : Sampler array)
         (geometry : PhysicallyBasedGeometry)
-        (colorAttachments : VkImageView array)
-        (depthAttachment : Texture)
-        (resolution : Vector2i)
         (renderPassIndex : int)
         (pipeline : PhysicallyBasedDeferredTerrainPipeline)
         (context : VulkanContext) =
 
-        // compute vulkan-appropriate matrices
+        // compute vulkan-appropriate matrices, reversing depth when the pass does
         // NOTE: we do NOT flip when rendering to a shadow cube map face!
         let viewInverse = view.Inverted
-        let projection = if shadowCubeMapFace then projectionUnflipped else projectionUnflipped.Flipped
+        let projection =
+            if shadowCubeMapFace then projectionUnflipped
+            elif depthReversed then projectionUnflipped.FlippedReversed
+            else projectionUnflipped.Flipped
         let projectionInverse = projection.Inverted
         let viewProjection = view * projection
 
         // enforce layer limit
         let layersCount = min materials.Length Constants.Render.TerrainLayersMax
-            
-        // set up render
-        let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
-        let mutable vkViewport = Hl.makeViewport false renderArea
-        Hl.withRenderingInfo colorAttachments (Some depthAttachment.ImageView) renderArea LoadAttachments $ fun renderingInfo ->
-            let mutable renderingInfo = renderingInfo
-            DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
-        DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
-        DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
 
         // only draw when required vkPipeline exists
         // NOTE: we invert cull mode when rendering to a shadow cube map face since it lacks a flipped projection!
@@ -4959,6 +5085,11 @@ module PhysicallyBased =
                 Pipeline.writeDescriptorSampler 4 0 materialSamplers[4] vkSet
                 Pipeline.writeDescriptorSampler 5 0 materialSamplers[5] vkSet
 
+            // specify vertices, read by the vertex shader to morph onto coarser grids and by the fragment shader to
+            // look up attributes at full resolution
+            let mutable verticesDescriptorSet = Pipeline.specifyDescriptorSet 3 geometry.VertexBuffer.VkBuffer pipeline.Pipeline $ fun vkSet ->
+                Pipeline.writeDescriptorStorageVkBuffer 0 0 geometry.VertexBuffer.VkBuffer vkSet
+
             // specify instancing
             use instanceFieldsPin = new ArrayPin<_> (instanceFields)
             VulkanBuffer.uploadData (Constants.Render.InstanceFieldCount * sizeof<single>) 1 instanceFieldsPin.NativeInt geometry.InstanceBuffer context
@@ -4967,7 +5098,7 @@ module PhysicallyBased =
             DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
             DeviceApi.vkCmdSetDepthTestEnable (context.RenderCommandBuffer, true)
             DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, true)
-            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, VkCompareOp.Less)
+            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, if depthReversed then VkCompareOp.Greater else VkCompareOp.Less)
 
             // bind vertex and index buffers
             let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
@@ -4981,6 +5112,13 @@ module PhysicallyBased =
             DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformsDescriptorSet, 0u, nullPtr)
             DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 1u, 1u, &&materialsDescriptorSet, 0u, nullPtr)
             DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 2u, 1u, &&samplerDescriptorSet, 0u, nullPtr)
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 3u, 1u, &&verticesDescriptorSet, 0u, nullPtr)
+
+            // specify morph
+            let mutable terrainMorph = terrainMorph
+            DeviceApi.vkCmdPushConstants
+                (context.RenderCommandBuffer, pipeline.Pipeline.PipelineLayout, VertexStage.VkShaderStageFlags,
+                 0u, uint sizeof<TerrainMorphStruct>, NativePtr.toVoidPtr &&terrainMorph)
 
             // draw
             DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, 1u, 0u, 0, 0u)
@@ -4997,24 +5135,23 @@ module PhysicallyBased =
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
 
+    /// End drawing a batch of physically-based terrain patches.
+    let endPhysicallyBasedTerrain (_ : PhysicallyBasedDeferredTerrainPipeline) (context : VulkanContext) =
+
         // tear down render
         DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
 
         // report draw scope
         Hl.reportDrawScope ()
 
-        // advance rendering command buffer
-        VulkanContext.advanceRenderCommandBuffer context
-
     /// Create a PhysicallyBasedDeferredLighting3dPipeline.
     let createPhysicallyBasedDeferredLighting3dPipeline colorAttachmentFormat context =
 
         // create uniform buffers
-        let shadowMatrixMax = Constants.Render.ShadowTexturesMax + Constants.Render.ShadowCascadesMax * Constants.Render.ShadowCascadeLevels
         let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
         let lightingUniform = VulkanBuffer.create Uniform sizeof<Lighting3d2Struct> context
         let lightUniform = VulkanBuffer.create Uniform (Constants.Render.LightsMaxDeferred * sizeof<Light3dStruct>) context
-        let shadowMatrixUniform = VulkanBuffer.create Uniform (shadowMatrixMax * sizeof<Matrix4x4>) context
+        let shadowMatrixUniform = VulkanBuffer.create Uniform (Constants.Render.ShadowMatricesMax * sizeof<Matrix4x4>) context
 
         // create pipeline
         let pipeline =
@@ -5035,9 +5172,10 @@ module PhysicallyBased =
                       Pipeline.descriptor 10 SampledImage FragmentStage 1 // clearCoatPlus
                       Pipeline.descriptor 11 SampledImage FragmentStage 1 // userDefinedBuffer
                       Pipeline.descriptor 12 SampledImage FragmentStage 1 // shadowTextures
-                      Pipeline.descriptor 13 SampledImage FragmentStage Constants.Render.ShadowMapsMax // shadowMaps
+                      Pipeline.descriptor 13 SampledImage FragmentStage 1 // shadowMaps
                       Pipeline.descriptor 14 SampledImage FragmentStage Constants.Render.ShadowCascadesMax // shadowCascades
-                      Pipeline.descriptor 15 SampledImage FragmentStage 1|] // cloudShadow
+                      Pipeline.descriptor 15 SampledImage FragmentStage 1 // cloudShadow
+                      Pipeline.descriptor 16 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
                   Pipeline.descriptorSet<Unit>
                     [|Pipeline.descriptor 0 Sampler FragmentStage 1
                       Pipeline.descriptor 1 Sampler FragmentStage 1|]|]
@@ -5069,6 +5207,7 @@ module PhysicallyBased =
         (lightShadowBias : single)
         (lightShadowSampleScalar : single)
         (lightShadowExponent : single)
+        (lightShadowExponents : Vector4)
         (lightShadowDensity : single)
         (sssEnabled : int)
         (depthTexture : Texture)
@@ -5080,8 +5219,9 @@ module PhysicallyBased =
         (clearCoatPlusTexture : Texture)
         (userDefinedBufferTexture : Texture)
         (shadowTextureArray : Texture)
-        (shadowMaps : Texture array)
+        (shadowMapArray : Texture)
         (shadowCascades : Texture array)
+        (shadowVistas : Texture array)
         (cloudShadowTexture : Texture)
         (lightOrigins : Vector3 array)
         (lightDirections : Vector3 array)
@@ -5148,6 +5288,7 @@ module PhysicallyBased =
                     lighting2.cloudShadowEnabled <- 1
                     lighting2.cloudShadowGroundHeight <- cloudShadowGroundHeight
                 | ValueNone -> lighting2.cloudShadowEnabled <- 0
+                lighting2.lightShadowExponents <- lightShadowExponents
                 VulkanBuffer.uploadValue lighting2 pipeline.Lighting2Uniform context
                 Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.Lighting2Uniform vkSet
 
@@ -5177,7 +5318,7 @@ module PhysicallyBased =
 
                 // specify shadow matrices
                 use shadowMatricesPin = new ArrayPin<_> (shadowMatrices)
-                let shadowMatricesCount = min shadowMatrices.Length (Constants.Render.ShadowTexturesMax + Constants.Render.ShadowCascadesMax * Constants.Render.ShadowCascadeLevels)
+                let shadowMatricesCount = min shadowMatrices.Length Constants.Render.ShadowMatricesMax
                 VulkanBuffer.uploadData sizeof<Matrix4x4> shadowMatricesCount shadowMatricesPin.NativeInt pipeline.ShadowMatrixUniform context
                 Pipeline.writeDescriptorUniformBuffer 3 0 pipeline.ShadowMatrixUniform vkSet
 
@@ -5191,9 +5332,10 @@ module PhysicallyBased =
                 Pipeline.writeDescriptorSampledTexture 10 0 clearCoatPlusTexture vkSet
                 Pipeline.writeDescriptorSampledTexture 11 0 userDefinedBufferTexture vkSet
                 Pipeline.writeDescriptorSampledTexture 12 0 shadowTextureArray vkSet
-                Pipeline.writeDescriptorSampledTextures 13 0 (Array.tryTake Constants.Render.ShadowMapsMax shadowMaps) vkSet
+                Pipeline.writeDescriptorSampledTexture 13 0 shadowMapArray vkSet
                 Pipeline.writeDescriptorSampledTextures 14 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowCascades) vkSet
                 Pipeline.writeDescriptorSampledTexture 15 0 cloudShadowTexture vkSet
+                Pipeline.writeDescriptorSampledTextures 16 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
 
             // specify samplers
             let mutable samplersDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
@@ -5203,7 +5345,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|lightAccumAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|lightAccumAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -5237,9 +5379,6 @@ module PhysicallyBased =
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
 
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
-
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
 
@@ -5247,12 +5386,11 @@ module PhysicallyBased =
     let createPhysicallyBasedDeferredFogging3dPipeline colorAttachmentFormat context =
 
         // create uniform buffers
-        let shadowMatrixMax = Constants.Render.ShadowTexturesMax + Constants.Render.ShadowCascadesMax * Constants.Render.ShadowCascadeLevels
         let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
         let lightingUniform = VulkanBuffer.create Uniform sizeof<Lighting3dStruct> context
         let lighting3Uniform = VulkanBuffer.create Uniform sizeof<Lighting3d3Struct> context
         let lightsUniform = VulkanBuffer.create Uniform (Constants.Render.LightsMaxDeferred * sizeof<Light3dStruct>) context
-        let shadowMatricesUniform = VulkanBuffer.create Uniform (shadowMatrixMax * sizeof<Matrix4x4>) context
+        let shadowMatricesUniform = VulkanBuffer.create Uniform (Constants.Render.ShadowMatricesMax * sizeof<Matrix4x4>) context
 
         // create pipeline
         let pipeline =
@@ -5267,9 +5405,10 @@ module PhysicallyBased =
                       Pipeline.descriptor 4 UniformBuffer FragmentStage 1 // shadowMatrices
                       Pipeline.descriptor 5 SampledImage FragmentStage 1 // depth
                       Pipeline.descriptor 6 SampledImage FragmentStage 1 // shadowTextures
-                      Pipeline.descriptor 7 SampledImage FragmentStage Constants.Render.ShadowMapsMax // shadowMaps
+                      Pipeline.descriptor 7 SampledImage FragmentStage 1 // shadowMaps
                       Pipeline.descriptor 8 SampledImage FragmentStage Constants.Render.ShadowCascadesMax // shadowCascades
-                      Pipeline.descriptor 9 SampledImage FragmentStage 1|] // fogNoiseTexture
+                      Pipeline.descriptor 9 SampledImage FragmentStage 1 // fogNoiseTexture
+                      Pipeline.descriptor 10 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
                   Pipeline.descriptorSet<Unit>
                     [|Pipeline.descriptor 0 Sampler FragmentStage 1
                       Pipeline.descriptor 1 Sampler FragmentStage 1
@@ -5310,8 +5449,9 @@ module PhysicallyBased =
         (shadowNear : single)
         (depthTexture : Texture)
         (shadowTextureArray : Texture)
-        (shadowMaps : Texture array)
+        (shadowMapArray : Texture)
         (shadowCascades : Texture array)
+        (shadowVistas : Texture array)
         (fogNoiseTexture : Texture)
         (lightMapsCount : int)
         (lightMapSingletonBlendMargin : single)
@@ -5409,16 +5549,17 @@ module PhysicallyBased =
 
                 // specify shadow matrices
                 use shadowMatricesPin = new ArrayPin<_> (shadowMatrices)
-                let shadowMatricesCount = min shadowMatrices.Length (Constants.Render.ShadowTexturesMax + Constants.Render.ShadowCascadesMax * Constants.Render.ShadowCascadeLevels)
+                let shadowMatricesCount = min shadowMatrices.Length Constants.Render.ShadowMatricesMax
                 VulkanBuffer.uploadData sizeof<Matrix4x4> shadowMatricesCount shadowMatricesPin.NativeInt pipeline.ShadowMatricesUniform context
                 Pipeline.writeDescriptorUniformBuffer 4 0 pipeline.ShadowMatricesUniform vkSet
 
                 // specify textures
                 Pipeline.writeDescriptorSampledTexture 5 0 depthTexture vkSet
                 Pipeline.writeDescriptorSampledTexture 6 0 shadowTextureArray vkSet
-                Pipeline.writeDescriptorSampledTextures 7 0 (Array.tryTake Constants.Render.ShadowMapsMax shadowMaps) vkSet
+                Pipeline.writeDescriptorSampledTexture 7 0 shadowMapArray vkSet
                 Pipeline.writeDescriptorSampledTextures 8 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowCascades) vkSet
                 Pipeline.writeDescriptorSampledTexture 9 0 fogNoiseTexture vkSet
+                Pipeline.writeDescriptorSampledTextures 10 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
 
             // specify samplers
             let mutable samplersDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
@@ -5429,7 +5570,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|foggingAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|foggingAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -5462,9 +5603,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -5582,7 +5720,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -5614,9 +5752,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -5725,7 +5860,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.AmbientClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.AmbientClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -5757,9 +5892,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -5852,7 +5984,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.IrradianceClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.IrradianceClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -5884,9 +6016,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6008,7 +6137,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.EnvironmentClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.EnvironmentClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6040,9 +6169,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6136,7 +6262,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.SsaoClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.SsaoClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6168,9 +6294,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6317,7 +6440,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6350,9 +6473,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6471,7 +6591,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6504,9 +6624,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6637,7 +6754,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6670,9 +6787,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6811,7 +6925,7 @@ module PhysicallyBased =
             // set up render
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|compositionAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) $ fun renderingInfo ->
+            Hl.withRenderingInfo [|compositionAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6844,9 +6958,6 @@ module PhysicallyBased =
 
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
-
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
@@ -6951,7 +7062,7 @@ module PhysicallyBased =
             // set up render, drawing over the composition while keeping what's there
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|compositionAttachment.ImageView|] None renderArea LoadAttachments $ fun renderingInfo ->
+            Hl.withRenderingInfo [|compositionAttachment.ImageView|] None renderArea LoadAttachments true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -6984,9 +7095,6 @@ module PhysicallyBased =
             // advance pipeline
             Pipeline.advance pipeline.Pipeline
 
-            // advance rendering command buffer
-            VulkanContext.advanceRenderCommandBuffer context
-
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
 
@@ -7004,6 +7112,7 @@ module PhysicallyBased =
         (lightShadowBias : single)
         (lightShadowSampleScalar : single)
         (lightShadowExponent : single)
+        (lightShadowExponents : Vector4)
         (lightShadowDensity : single)
         (fogEnabled : int)
         (fogType : int)
@@ -7040,9 +7149,9 @@ module PhysicallyBased =
         (pipeline : PhysicallyBasedPipeline)
         (context : VulkanContext) =
 
-        // compute vulkan-appropriate matrices
+        // compute vulkan-appropriate matrices, reversing depth as the geometry passes do
         let viewInverse = view.Inverted
-        let projection = projectionUnflipped.Flipped
+        let projection = projectionUnflipped.FlippedReversed
         let projectionInverse = projection.Inverted
         let viewProjection = view * projection
 
@@ -7089,6 +7198,7 @@ module PhysicallyBased =
             lighting.ssrrEdgeVerticalMargin <- ssrrEdgeVerticalMargin
             lighting.shadowNear <- shadowNear
             lighting.shadowCascadeSplitLambda <- Constants.Render.ShadowCascadeSplitLambda
+            lighting.lightShadowExponents <- lightShadowExponents
             VulkanBuffer.uploadValue lighting pipeline.Lighting3dUniform context
             Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.Lighting3dUniform vkSet
 
@@ -7111,7 +7221,7 @@ module PhysicallyBased =
         // set up render
         let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
         let mutable vkViewport = Hl.makeViewport false renderArea
-        Hl.withRenderingInfo colorAttachments (Some depthAttachment) renderArea LoadAttachments $ fun renderingInfo ->
+        Hl.withRenderingInfo colorAttachments (Some depthAttachment) renderArea LoadAttachments true $ fun renderingInfo ->
             let mutable renderingInfo = renderingInfo
             DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
         DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -7130,8 +7240,9 @@ module PhysicallyBased =
         (irradianceMaps : Texture array)
         (environmentFilterMaps : Texture array)
         (shadowTextureArray : Texture)
-        (shadowMaps : Texture array)
+        (shadowMapArray : Texture)
         (shadowCascades : Texture array)
+        (shadowVistas : Texture array)
         (lightMapOrigins : Vector3 array)
         (lightMapMins : Vector3 array)
         (lightMapSizes : Vector3 array)
@@ -7173,15 +7284,23 @@ module PhysicallyBased =
 
             // specify material
             let mutable materialDescriptorSet = Pipeline.specifyDescriptorSet 1 material pipeline.Pipeline $ fun vkSet ->
-                Pipeline.writeDescriptorSampledTexture 0 0 material.AlbedoTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 1 0 material.RoughnessTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 2 0 material.MetallicTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 3 0 material.AmbientOcclusionTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 4 0 material.EmissionTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 5 0 material.NormalTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 12 0 material.UserDefinedImage0Texture vkSet
-                Pipeline.writeDescriptorSampledTexture 13 0 material.UserDefinedImage1Texture vkSet
-                Pipeline.writeDescriptorSampledTexture 14 0 material.UserDefinedImage2Texture vkSet
+                let imageViews = NativePtr.stackalloc<VkImageView> 15
+                NativePtr.set imageViews 0 material.AlbedoTexture.ImageView
+                NativePtr.set imageViews 1 material.RoughnessTexture.ImageView
+                NativePtr.set imageViews 2 material.MetallicTexture.ImageView
+                NativePtr.set imageViews 3 material.AmbientOcclusionTexture.ImageView
+                NativePtr.set imageViews 4 material.EmissionTexture.ImageView
+                NativePtr.set imageViews 5 material.NormalTexture.ImageView
+                NativePtr.set imageViews 6 material.SubdermalTexture.ImageView
+                NativePtr.set imageViews 7 material.FinenessTexture.ImageView
+                NativePtr.set imageViews 8 material.ScatterTexture.ImageView
+                NativePtr.set imageViews 9 material.SharedImage0Texture.ImageView
+                NativePtr.set imageViews 10 material.SharedImage1Texture.ImageView
+                NativePtr.set imageViews 11 material.SharedImage2Texture.ImageView
+                NativePtr.set imageViews 12 material.UserDefinedImage0Texture.ImageView
+                NativePtr.set imageViews 13 material.UserDefinedImage1Texture.ImageView
+                NativePtr.set imageViews 14 material.UserDefinedImage2Texture.ImageView
+                Pipeline.writeDescriptorSampledImageViewBindings 0 15 imageViews vkSet
 
             // specify dynamic
             // NOTE: we do more work on bones specification even when there aren't bones to specify than in the other
@@ -7244,7 +7363,7 @@ module PhysicallyBased =
 
                 // specify shadow matrices
                 use shadowMatricesPin = new ArrayPin<_> (shadowMatrices)
-                let shadowMatricesCount = min shadowMatrices.Length (Constants.Render.ShadowTexturesMax + Constants.Render.ShadowCascadesMax * Constants.Render.ShadowCascadeLevels)
+                let shadowMatricesCount = min shadowMatrices.Length Constants.Render.ShadowMatricesMax
                 VulkanBuffer.uploadData sizeof<Matrix4x4> shadowMatricesCount shadowMatricesPin.NativeInt pipeline.ShadowMatrixUniform context
                 Pipeline.writeDescriptorUniformBuffer 4 0 pipeline.ShadowMatrixUniform vkSet
 
@@ -7252,14 +7371,15 @@ module PhysicallyBased =
                 Pipeline.writeDescriptorSampledTextures 5 0 (Array.tryTake Constants.Render.LightMapsMaxForward irradianceMaps) vkSet
                 Pipeline.writeDescriptorSampledTextures 6 0 (Array.tryTake Constants.Render.LightMapsMaxForward environmentFilterMaps) vkSet
                 Pipeline.writeDescriptorSampledTexture 7 0 shadowTextureArray vkSet
-                Pipeline.writeDescriptorSampledTextures 8 0 (Array.tryTake Constants.Render.ShadowMapsMax shadowMaps) vkSet
+                Pipeline.writeDescriptorSampledTexture 8 0 shadowMapArray vkSet
                 Pipeline.writeDescriptorSampledTextures 9 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowCascades) vkSet
+                Pipeline.writeDescriptorSampledTextures 10 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
 
             // set up pipeline
             DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
             DeviceApi.vkCmdSetDepthTestEnable (context.RenderCommandBuffer, not material.DepthTest.IsAlwaysPassTest)
             DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, material.DepthWrite)
-            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, Pipeline.depthTestToVkCompareOp material.DepthTest)
+            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, Pipeline.depthTestToVkCompareOpReversed material.DepthTest)
 
             // bind vertex and index buffers
             let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
@@ -7299,9 +7419,6 @@ module PhysicallyBased =
 
         // report draw scope
         Hl.reportDrawScope ()
-
-        // advance rendering command buffer
-        VulkanContext.advanceRenderCommandBuffer context
 
     let createPhysicallyBasedPipelines lightMapsMax lightsMax attachments context =
 
@@ -7364,13 +7481,13 @@ module PhysicallyBased =
         let filterGammaCorrectionPipeline = createFilterGammaCorrectionPipeline attachments.GammaCorrectionAttachment.ImageFormat context
 
         // create shadow static point pipeline
-        let (shadowMapColorAttachment, shadowMapZAttachment) = attachments.ShadowMapAttachmentsArray[0] // assume all like first
+        let (shadowMapArrayColorAttachment, shadowMapArrayZAttachment) = attachments.ShadowMapArrayAttachments
         let shadowStaticPointPipeline =
             createPhysicallyBasedShadowPipeline
                 Constants.Paths.PhysicallyBasedShadowStaticPointShaderFilePath
                 StaticVertices
-                [|shadowMapColorAttachment.ImageFormat|]
-                shadowMapZAttachment.ImageFormat
+                [|shadowMapArrayColorAttachment.ImageFormat|]
+                shadowMapArrayZAttachment.ImageFormat
                 context
 
         // create shadow static spot pipeline
@@ -7397,8 +7514,8 @@ module PhysicallyBased =
             createPhysicallyBasedShadowPipeline
                 Constants.Paths.PhysicallyBasedShadowAnimatedPointShaderFilePath
                 AnimatedVertices
-                [|shadowMapColorAttachment.ImageFormat|]
-                shadowMapZAttachment.ImageFormat
+                [|shadowMapArrayColorAttachment.ImageFormat|]
+                shadowMapArrayZAttachment.ImageFormat
                 context
 
         // create shadow animated spot pipeline
@@ -7423,7 +7540,7 @@ module PhysicallyBased =
         let shadowTerrainPointPipeline =
             createPhysicallyBasedTerrainPipeline
                 Constants.Paths.PhysicallyBasedShadowTerrainPointShaderFilePath
-                [|shadowMapColorAttachment.ImageFormat|]
+                [|shadowMapArrayColorAttachment.ImageFormat|]
                 shadowTextureArrayZAttachment.ImageFormat
                 context
 
@@ -7439,6 +7556,60 @@ module PhysicallyBased =
         let shadowTerrainDirectionalPipeline =
             createPhysicallyBasedTerrainPipeline
                 Constants.Paths.PhysicallyBasedShadowTerrainDirectionalShaderFilePath
+                [|shadowTextureArrayColorAttachment.ImageFormat|]
+                shadowTextureArrayZAttachment.ImageFormat
+                context
+
+        // create shadow foliage point pipeline
+        let shadowFoliagePointPipeline =
+            createPhysicallyBasedShadowFoliagePipeline
+                Constants.Paths.PhysicallyBasedShadowFoliagePointShaderFilePath
+                StaticVertices
+                [|shadowMapArrayColorAttachment.ImageFormat|]
+                shadowMapArrayZAttachment.ImageFormat
+                context
+
+        // create shadow foliage spot pipeline
+        let shadowFoliageSpotPipeline =
+            createPhysicallyBasedShadowFoliagePipeline
+                Constants.Paths.PhysicallyBasedShadowFoliageSpotShaderFilePath
+                StaticVertices
+                [|shadowTextureArrayColorAttachment.ImageFormat|]
+                shadowTextureArrayZAttachment.ImageFormat
+                context
+
+        // create shadow foliage directional pipeline
+        let shadowFoliageDirectionalPipeline =
+            createPhysicallyBasedShadowFoliagePipeline
+                Constants.Paths.PhysicallyBasedShadowFoliageDirectionalShaderFilePath
+                StaticVertices
+                [|shadowTextureArrayColorAttachment.ImageFormat|]
+                shadowTextureArrayZAttachment.ImageFormat
+                context
+
+        // create shadow foliage impostor point pipeline
+        let shadowFoliageImpostorPointPipeline =
+            createPhysicallyBasedShadowFoliagePipeline
+                Constants.Paths.PhysicallyBasedShadowFoliageImpostorPointShaderFilePath
+                StaticVertices
+                [|shadowMapArrayColorAttachment.ImageFormat|]
+                shadowMapArrayZAttachment.ImageFormat
+                context
+
+        // create shadow foliage impostor spot pipeline
+        let shadowFoliageImpostorSpotPipeline =
+            createPhysicallyBasedShadowFoliagePipeline
+                Constants.Paths.PhysicallyBasedShadowFoliageImpostorSpotShaderFilePath
+                StaticVertices
+                [|shadowTextureArrayColorAttachment.ImageFormat|]
+                shadowTextureArrayZAttachment.ImageFormat
+                context
+
+        // create shadow foliage impostor directional pipeline
+        let shadowFoliageImpostorDirectionalPipeline =
+            createPhysicallyBasedShadowFoliagePipeline
+                Constants.Paths.PhysicallyBasedShadowFoliageImpostorDirectionalShaderFilePath
+                StaticVertices
                 [|shadowTextureArrayColorAttachment.ImageFormat|]
                 shadowTextureArrayZAttachment.ImageFormat
                 context
@@ -7499,12 +7670,12 @@ module PhysicallyBased =
                 depthBuffer.ImageFormat
                 context
 
-        // create deferred foliage clipped pipeline
-        let deferredFoliageClippedPipeline =
+        // create deferred foliage impostor pipeline
+        let deferredFoliageImpostorPipeline =
             createPhysicallyBasedPipeline
                 lightMapsMax
                 lightsMax
-                Constants.Paths.PhysicallyBasedDeferredFoliageClippedShaderFilePath
+                Constants.Paths.PhysicallyBasedDeferredFoliageImpostorShaderFilePath
                 [|VulkanUnblended|]
                 [|CullNone; CullBack; CullFront|]
                 StaticVertices
@@ -7560,6 +7731,19 @@ module PhysicallyBased =
                 [|depth.ImageFormat; composition.ImageFormat|]
                 depthBuffer.ImageFormat
                 context
+
+        // create forward water pipeline
+        let forwardWaterPipeline =
+            createPhysicallyBasedPipeline
+                Constants.Render.LightMapsMaxForward
+                Constants.Render.LightsMaxForward
+                Constants.Paths.PhysicallyBasedForwardWaterShaderFilePath
+                [|VulkanUnblended; VulkanTransparent; VulkanAdditive; VulkanSummation; VulkanOverwrite|]
+                [|CullNone; CullBack; CullFront|]
+                StaticVertices
+                [|depth.ImageFormat; composition.ImageFormat|]
+                depthBuffer.ImageFormat
+                context
         
         // create PhysicallyBasedPipelines
         let physicallyBasedPipelines =
@@ -7591,11 +7775,17 @@ module PhysicallyBased =
               ShadowTerrainPointPipeline = shadowTerrainPointPipeline
               ShadowTerrainSpotPipeline = shadowTerrainSpotPipeline
               ShadowTerrainDirectionalPipeline = shadowTerrainDirectionalPipeline
+              ShadowFoliagePointPipeline = shadowFoliagePointPipeline
+              ShadowFoliageSpotPipeline = shadowFoliageSpotPipeline
+              ShadowFoliageDirectionalPipeline = shadowFoliageDirectionalPipeline
+              ShadowFoliageImpostorPointPipeline = shadowFoliageImpostorPointPipeline
+              ShadowFoliageImpostorSpotPipeline = shadowFoliageImpostorSpotPipeline
+              ShadowFoliageImpostorDirectionalPipeline = shadowFoliageImpostorDirectionalPipeline
               DeferredStaticPipeline = deferredStaticPipeline
               DeferredStaticClippedPipeline = deferredStaticClippedPipeline
               DeferredAnimatedPipeline = deferredAnimatedPipeline
               DeferredFoliagePipeline = deferredFoliagePipeline
-              DeferredFoliageClippedPipeline = deferredFoliageClippedPipeline
+              DeferredFoliageImpostorPipeline = deferredFoliageImpostorPipeline
               DeferredTerrainPipeline = deferredTerrainPipeline
               DeferredLighting3dPipeline = deferredLightingPipeline
               DeferredFogging3dPipeline = deferredFoggingPipeline
@@ -7611,14 +7801,15 @@ module PhysicallyBased =
               DeferredAtmospherePipeline = deferredAtmospherePipeline
               ForwardStaticPipeline = forwardStaticPipeline
               ForwardAnimatedPipeline = forwardAnimatedPipeline
+              ForwardWaterPipeline = forwardWaterPipeline
               UserDefinedDeferredStaticPipelines = dictPlus StringComparer.Ordinal []
               UserDefinedDeferredStaticClippedPipelines = dictPlus StringComparer.Ordinal []
               UserDefinedDeferredAnimatedPipelines = dictPlus StringComparer.Ordinal []
               UserDefinedFoliagePipelines = dictPlus StringComparer.Ordinal []
-              UserDefinedFoliageClippedPipelines = dictPlus StringComparer.Ordinal []
               UserDefinedForwardStaticPipelines = dictPlus StringComparer.Ordinal []
               UserDefinedForwardAnimatedPipelines = dictPlus StringComparer.Ordinal []
-              UserDefinedTerrainPipelines = dictPlus StringComparer.Ordinal [] }
+              UserDefinedTerrainPipelines = dictPlus StringComparer.Ordinal []
+              UserDefinedWaterPipelines = dictPlus StringComparer.Ordinal [] }
 
         // fin
         physicallyBasedPipelines
@@ -7652,11 +7843,17 @@ module PhysicallyBased =
         Pipeline.beginFrame physicallyBasedPipelines.ShadowTerrainPointPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.ShadowTerrainSpotPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.ShadowTerrainDirectionalPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ShadowFoliagePointPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ShadowFoliageSpotPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ShadowFoliageDirectionalPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ShadowFoliageImpostorPointPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ShadowFoliageImpostorSpotPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ShadowFoliageImpostorDirectionalPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredStaticPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredStaticClippedPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredAnimatedPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredFoliagePipeline.Pipeline
-        Pipeline.beginFrame physicallyBasedPipelines.DeferredFoliageClippedPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.DeferredFoliageImpostorPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredTerrainPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredLighting3dPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredFogging3dPipeline.Pipeline
@@ -7672,14 +7869,15 @@ module PhysicallyBased =
         Pipeline.beginFrame physicallyBasedPipelines.DeferredAtmospherePipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.ForwardStaticPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.ForwardAnimatedPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.ForwardWaterPipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredStaticPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredStaticClippedPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredAnimatedPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedFoliagePipelines.Values do Pipeline.beginFrame pipeline.Pipeline
-        for pipeline in physicallyBasedPipelines.UserDefinedFoliageClippedPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedForwardStaticPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedForwardAnimatedPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
         for pipeline in physicallyBasedPipelines.UserDefinedTerrainPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
+        for pipeline in physicallyBasedPipelines.UserDefinedWaterPipelines.Values do Pipeline.beginFrame pipeline.Pipeline
 
     let destroyPhysicallyBasedPipelines physicallyBasedPipelines context =
         destroyFilterBoxPipeline physicallyBasedPipelines.FilterBox1dPipeline context
@@ -7710,11 +7908,17 @@ module PhysicallyBased =
         destroyPhysicallyBasedDeferredTerrainPipeline physicallyBasedPipelines.ShadowTerrainPointPipeline context
         destroyPhysicallyBasedDeferredTerrainPipeline physicallyBasedPipelines.ShadowTerrainSpotPipeline context
         destroyPhysicallyBasedDeferredTerrainPipeline physicallyBasedPipelines.ShadowTerrainDirectionalPipeline context
+        destroyPhysicallyBasedShadowPipeline physicallyBasedPipelines.ShadowFoliagePointPipeline context
+        destroyPhysicallyBasedShadowPipeline physicallyBasedPipelines.ShadowFoliageSpotPipeline context
+        destroyPhysicallyBasedShadowPipeline physicallyBasedPipelines.ShadowFoliageDirectionalPipeline context
+        destroyPhysicallyBasedShadowPipeline physicallyBasedPipelines.ShadowFoliageImpostorPointPipeline context
+        destroyPhysicallyBasedShadowPipeline physicallyBasedPipelines.ShadowFoliageImpostorSpotPipeline context
+        destroyPhysicallyBasedShadowPipeline physicallyBasedPipelines.ShadowFoliageImpostorDirectionalPipeline context
         destroyPhysicallyBasedPipeline physicallyBasedPipelines.DeferredStaticPipeline context
         destroyPhysicallyBasedPipeline physicallyBasedPipelines.DeferredStaticClippedPipeline context
         destroyPhysicallyBasedPipeline physicallyBasedPipelines.DeferredAnimatedPipeline context
         destroyPhysicallyBasedPipeline physicallyBasedPipelines.DeferredFoliagePipeline context
-        destroyPhysicallyBasedPipeline physicallyBasedPipelines.DeferredFoliageClippedPipeline context
+        destroyPhysicallyBasedPipeline physicallyBasedPipelines.DeferredFoliageImpostorPipeline context
         destroyPhysicallyBasedDeferredTerrainPipeline physicallyBasedPipelines.DeferredTerrainPipeline context
         destroyPhysicallyBasedDeferredLighting3dPipeline physicallyBasedPipelines.DeferredLighting3dPipeline context
         destroyPhysicallyBasedDeferredFogging3dPipeline physicallyBasedPipelines.DeferredFogging3dPipeline context
@@ -7730,14 +7934,15 @@ module PhysicallyBased =
         destroyPhysicallyBasedDeferredAtmospherePipeline physicallyBasedPipelines.DeferredAtmospherePipeline context
         destroyPhysicallyBasedPipeline physicallyBasedPipelines.ForwardStaticPipeline context
         destroyPhysicallyBasedPipeline physicallyBasedPipelines.ForwardAnimatedPipeline context
+        destroyPhysicallyBasedPipeline physicallyBasedPipelines.ForwardWaterPipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredStaticPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredStaticClippedPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredAnimatedPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedFoliagePipelines.Values do destroyPhysicallyBasedPipeline pipeline context
-        for pipeline in physicallyBasedPipelines.UserDefinedFoliageClippedPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedForwardStaticPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedForwardAnimatedPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedTerrainPipelines.Values do destroyPhysicallyBasedDeferredTerrainPipeline pipeline context
+        for pipeline in physicallyBasedPipelines.UserDefinedWaterPipelines.Values do destroyPhysicallyBasedPipeline pipeline context
 
     let reloadPhysicallyBasedShaders physicallyBasedPipelines context =
         Pipeline.reloadShaders physicallyBasedPipelines.FilterBox1dPipeline.Pipeline context
@@ -7768,11 +7973,17 @@ module PhysicallyBased =
         Pipeline.reloadShaders physicallyBasedPipelines.ShadowTerrainPointPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.ShadowTerrainSpotPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.ShadowTerrainDirectionalPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ShadowFoliagePointPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ShadowFoliageSpotPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ShadowFoliageDirectionalPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ShadowFoliageImpostorPointPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ShadowFoliageImpostorSpotPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ShadowFoliageImpostorDirectionalPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredStaticPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredStaticClippedPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredAnimatedPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredFoliagePipeline.Pipeline context
-        Pipeline.reloadShaders physicallyBasedPipelines.DeferredFoliageClippedPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.DeferredFoliageImpostorPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredTerrainPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredLighting3dPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredFogging3dPipeline.Pipeline context
@@ -7788,14 +7999,15 @@ module PhysicallyBased =
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredAtmospherePipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.ForwardStaticPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.ForwardAnimatedPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.ForwardWaterPipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredStaticPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredStaticClippedPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedDeferredAnimatedPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedFoliagePipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
-        for pipeline in physicallyBasedPipelines.UserDefinedFoliageClippedPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedForwardStaticPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedForwardAnimatedPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
         for pipeline in physicallyBasedPipelines.UserDefinedTerrainPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
+        for pipeline in physicallyBasedPipelines.UserDefinedWaterPipelines.Values do Pipeline.reloadShaders pipeline.Pipeline context
 
 /// Memoizes physically-based scene loads.
 type PhysicallyBasedSceneClient () =

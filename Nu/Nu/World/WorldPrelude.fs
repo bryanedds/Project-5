@@ -222,11 +222,45 @@ type [<SymbolicExpansion>] NavBuilderResultData =
           NavInteriorEdges = interiorEdges
           NavExteriorEdges = exteriorEdges }
 
+/// Tracks the static shadow passes of point and spot lights whose casters the 3d renderer keeps, so that their casters
+/// are sent only when the passes are first sent. The renderer forgets the kept casters of a pass that isn't sent in a
+/// frame, and this likewise forgets a pass that isn't sent in a frame.
+type internal StaticShadowPasses () =
+
+    let mutable sent = HashSet<RenderPass> HashIdentity.Structural
+    let mutable sending = HashSet<RenderPass> HashIdentity.Structural
+    let mutable resendFrames = 0
+
+    /// Send the casters of every static shadow pass anew for the given number of frames.
+    member this.Resend frames =
+        resendFrames <- max frames resendFrames
+
+    /// Note that a static shadow pass is sent this frame, returning whether the renderer keeps its casters.
+    member this.Send renderPass =
+        sending.Add renderPass |> ignore<bool>
+        resendFrames = 0 && sent.Contains renderPass
+
+    /// Finish the current frame's sending of static shadow passes.
+    member this.Finish () =
+        let sentOld = sent
+        sent <- sending
+        sending <- sentOld
+        sending.Clear ()
+        if resendFrames > 0 then resendFrames <- dec resendFrames
+
 /// A cell of generated foliage instances.
 type [<ReferenceEquality>] FoliageCell =
     { Bounds : Box3
-      Items : StaticModelSurfacePreBatchItem array
-      PreBatchIds : Guid array } // by surface index
+      Footprint : Box3 // grid square over its terrain's heights, the same for all foliage of the terrain and cell size
+      Items : StaticModelSurfacePreBatchItem array array // by layer
+      PreBatchIds : Guid array array array } // by layer, then level of detail, then surface index
+
+/// An octahedral impostor baked from the coarsest level of detail of a foliage model.
+type [<ReferenceEquality>] FoliageImpostor =
+    { StaticModel : StaticModel AssetTag // user-defined card whose material holds the atlases
+      Images : Image AssetTag array // user-defined atlases - albedo, normal with depth as alpha, roughness, scatter
+      Center : Vector3 // in object space, of the sphere bounding the coarsest level that the frames look at
+      Radius : single }
 
 /// The generated state of a foliage layer, covering its entire terrain.
 type [<ReferenceEquality>] FoliageField =
@@ -237,18 +271,21 @@ type [<ReferenceEquality>] FoliageField =
       Variation : Vector4 array // tileable variation texture - RG = lean, B = density, A = height
       ControlOpt : (Vector2i * Vector4 array) option // control map - RG = lean, B = density, A = height
       ModelBounds : Box3
-      SurfaceCount : int
+      Lods : struct (StaticModel AssetTag * int) array // model and surface count by level of detail, finest first
+      ImpostorOpt : FoliageImpostor option // drawn as the last level of detail when present
       Cells : FoliageCell array }
 
-/// Describes a state of weather as it looks across an environment, from its clouds, wind, and precipitation to its fog,
-/// surfaces, lightning, and sky box. Every value but the fog type is continuous, so states blend by interpolation, with
-/// rain and snow blending into sleet and the fog type switching to the target's halfway through.
+/// Describes a state of weather as it looks across an environment, from its clouds, wind, waves, and precipitation to
+/// its fog, surfaces, lightning, and sky box. Every value but the fog type is continuous, so states blend by
+/// interpolation, with rain and snow blending into sleet and the fog type switching to the target's halfway through.
 type [<SymbolicExpansion>] WeatherState =
     { CloudCoverage : single // from 0 to 1
       CloudDiffusion : single // light diffusing through thick cloud, which overcast skies want more of
       CloudEvolution : single // how quickly clouds change shape
       WindVelocity : Vector2 // horizontally along x and z
       WindStrength : single // how far gusts bend foliage
+      WaveHeight : single // from trough to crest of the largest waves on water
+      WaveChoppiness : single // from 0 to 1, how steep and sharp-crested waves on water become
       Rain : single // from 0 to 1
       Snow : single // from 0 to 1
       FogType : FogType // how distance fog thickens with distance
@@ -277,6 +314,8 @@ type [<SymbolicExpansion>] WeatherState =
           CloudEvolution = lerp a.CloudEvolution b.CloudEvolution
           WindVelocity = Vector2.Lerp (a.WindVelocity, b.WindVelocity, progress)
           WindStrength = lerp a.WindStrength b.WindStrength
+          WaveHeight = lerp a.WaveHeight b.WaveHeight
+          WaveChoppiness = lerp a.WaveChoppiness b.WaveChoppiness
           Rain = lerp a.Rain b.Rain
           Snow = lerp a.Snow b.Snow
           FogType = if progress < 0.5f then a.FogType else b.FogType
@@ -299,6 +338,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Clear skies with a light breeze.
     static member val clear =
         { CloudCoverage = 0.15f; CloudDiffusion = 0.0f; CloudEvolution = 0.3f; WindVelocity = v2 2.0f 1.0f; WindStrength = 0.1f
+          WaveHeight = 0.15f; WaveChoppiness = 0.2f
           Rain = 0.0f; Snow = 0.0f
           FogType = ExponentialSquaredFog; FogStart = 128.0f; FogFinish = 4096.0f; FogDensity = 0.0002f; FogColor = Color (0.6f, 0.62f, 0.66f, 0.0f)
           FogVariance = 0.2f; FogVarianceScale = 48.0f; FogThickness = 200.0f; SsvfIntensity = 0.1f
@@ -307,7 +347,8 @@ type [<SymbolicExpansion>] WeatherState =
 
     /// Scattered clouds with a moderate breeze.
     static member val cloudy =
-        { CloudCoverage = 0.3f; CloudDiffusion = 0.1f; CloudEvolution = 0.5f; WindVelocity = v2 5.0f 2.0f; WindStrength = 0.25f
+        { CloudCoverage = 0.25f; CloudDiffusion = 0.1f; CloudEvolution = 0.5f; WindVelocity = v2 5.0f 2.0f; WindStrength = 0.25f
+          WaveHeight = 0.4f; WaveChoppiness = 0.35f
           Rain = 0.0f; Snow = 0.0f
           FogType = ExponentialSquaredFog; FogStart = 96.0f; FogFinish = 2048.0f; FogDensity = 0.0005f; FogColor = Color (0.6f, 0.62f, 0.66f, 0.1f)
           FogVariance = 0.2f; FogVarianceScale = 48.0f; FogThickness = 200.0f; SsvfIntensity = 0.2f
@@ -317,6 +358,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// A sky mostly covered by cloud.
     static member val overcast =
         { CloudCoverage = 0.5f; CloudDiffusion = 0.6f; CloudEvolution = 0.4f; WindVelocity = v2 6.0f 3.0f; WindStrength = 0.3f
+          WaveHeight = 0.6f; WaveChoppiness = 0.45f
           Rain = 0.0f; Snow = 0.0f
           FogType = ExponentialSquaredFog; FogStart = 64.0f; FogFinish = 1024.0f; FogDensity = 0.001f; FogColor = Color (0.6f, 0.62f, 0.66f, 0.25f)
           FogVariance = 0.4f; FogVarianceScale = 48.0f; FogThickness = 300.0f; SsvfIntensity = 0.3f
@@ -326,6 +368,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// A light sprinkle from scattered cloud with barely a breeze, leaving surfaces damp.
     static member val sprinkle =
         { CloudCoverage = 0.35f; CloudDiffusion = 0.3f; CloudEvolution = 0.4f; WindVelocity = v2 1.5f 0.75f; WindStrength = 0.1f
+          WaveHeight = 0.12f; WaveChoppiness = 0.2f
           Rain = 0.15f; Snow = 0.0f
           FogType = ExponentialSquaredFog; FogStart = 64.0f; FogFinish = 1536.0f; FogDensity = 0.0008f; FogColor = Color (0.6f, 0.62f, 0.66f, 0.15f)
           FogVariance = 0.3f; FogVarianceScale = 48.0f; FogThickness = 200.0f; SsvfIntensity = 0.25f
@@ -335,6 +378,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Steady rain under heavy cloud.
     static member val rain =
         { CloudCoverage = 0.5f; CloudDiffusion = 0.8f; CloudEvolution = 0.5f; WindVelocity = v2 2.0f 1.0f; WindStrength = 0.4f
+          WaveHeight = 0.3f; WaveChoppiness = 0.35f
           Rain = 0.5f; Snow = 0.0f
           FogType = ExponentialSquaredFog; FogStart = 24.0f; FogFinish = 512.0f; FogDensity = 0.004f; FogColor = Color (0.6f, 0.62f, 0.66f, 0.5f)
           FogVariance = 0.7f; FogVarianceScale = 48.0f; FogThickness = 250.0f; SsvfIntensity = 0.6f
@@ -344,6 +388,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Downpour, high winds, and lightning.
     static member val storm =
         { CloudCoverage = 0.7f; CloudDiffusion = 1.0f; CloudEvolution = 1.0f; WindVelocity = v2 16.0f 8.0f; WindStrength = 0.8f
+          WaveHeight = 2.5f; WaveChoppiness = 0.85f
           Rain = 1.0f; Snow = 0.0f
           FogType = ExponentialSquaredFog; FogStart = 12.0f; FogFinish = 256.0f; FogDensity = 0.008f; FogColor = Color (0.55f, 0.57f, 0.62f, 0.7f)
           FogVariance = 1.0f; FogVarianceScale = 48.0f; FogThickness = 300.0f; SsvfIntensity = 0.7f
@@ -353,6 +398,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Steady snowfall under heavy cloud.
     static member val snow =
         { CloudCoverage = 0.5f; CloudDiffusion = 0.6f; CloudEvolution = 0.3f; WindVelocity = v2 4.0f 2.0f; WindStrength = 0.2f
+          WaveHeight = 0.35f; WaveChoppiness = 0.3f
           Rain = 0.0f; Snow = 0.5f
           FogType = ExponentialSquaredFog; FogStart = 16.0f; FogFinish = 384.0f; FogDensity = 0.005f; FogColor = Color (0.8f, 0.82f, 0.86f, 0.5f)
           FogVariance = 0.5f; FogVarianceScale = 48.0f; FogThickness = 250.0f; SsvfIntensity = 0.6f
@@ -362,6 +408,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Heavy snowfall driven by high winds.
     static member val blizzard =
         { CloudCoverage = 0.7f; CloudDiffusion = 1.0f; CloudEvolution = 0.8f; WindVelocity = v2 18.0f 9.0f; WindStrength = 0.9f
+          WaveHeight = 2.5f; WaveChoppiness = 0.8f
           Rain = 0.0f; Snow = 1.0f
           FogType = ExponentialSquaredFog; FogStart = 2.0f; FogFinish = 48.0f; FogDensity = 0.04f; FogColor = Color (0.8f, 0.82f, 0.86f, 0.9f)
           FogVariance = 1.0f; FogVarianceScale = 48.0f; FogThickness = 400.0f; SsvfIntensity = 0.8f
@@ -371,6 +418,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Steady rain and snow together as sleet under heavy cloud, leaving surfaces soaked under thin patches of slush.
     static member val sleet =
         { CloudCoverage = 0.5f; CloudDiffusion = 0.7f; CloudEvolution = 0.4f; WindVelocity = v2 3.0f 1.5f; WindStrength = 0.3f
+          WaveHeight = 0.3f; WaveChoppiness = 0.35f
           Rain = 0.5f; Snow = 0.5f
           FogType = ExponentialSquaredFog; FogStart = 20.0f; FogFinish = 448.0f; FogDensity = 0.0045f; FogColor = Color (0.7f, 0.72f, 0.76f, 0.5f)
           FogVariance = 0.5f; FogVarianceScale = 48.0f; FogThickness = 250.0f; SsvfIntensity = 0.7f
@@ -380,6 +428,7 @@ type [<SymbolicExpansion>] WeatherState =
     /// Heavy rain and snow together as sleet, driven by high winds, leaving surfaces soaked under patchy slush.
     static member val sleetStorm =
         { CloudCoverage = 0.7f; CloudDiffusion = 1.0f; CloudEvolution = 0.9f; WindVelocity = v2 14.0f 7.0f; WindStrength = 0.8f
+          WaveHeight = 2.0f; WaveChoppiness = 0.8f
           Rain = 1.0f; Snow = 1.0f
           FogType = ExponentialSquaredFog; FogStart = 6.0f; FogFinish = 128.0f; FogDensity = 0.016f; FogColor = Color (0.68f, 0.7f, 0.74f, 0.8f)
           FogVariance = 1.0f; FogVarianceScale = 48.0f; FogThickness = 300.0f; SsvfIntensity = 0.9f
@@ -614,12 +663,11 @@ type Timers =
       mutable MainThreadTime : TimeSpan
       ImGuiTimer : Stopwatch
       mutable ImGuiTime : TimeSpan
-      mutable GcTotalTime : TimeSpan
-      mutable GcFrameTime : TimeSpan }
+      GcStallMaxes : single array
+      mutable GcStallFrameCount : int64 }
 
     /// Make timers.
     static member make () =
-        let gcTime = GC.GetTotalPauseDuration ()
         { InputTimer = Stopwatch ()
           PhysicsTimer = Stopwatch ()
           PreUpdateTimer = Stopwatch ()
@@ -653,8 +701,151 @@ type Timers =
           MainThreadTime = TimeSpan.Zero
           ImGuiTimer = Stopwatch ()
           ImGuiTime = TimeSpan.Zero
-          GcTotalTime = gcTime
-          GcFrameTime = gcTime }
+          GcStallMaxes = Array.zeroCreate Constants.Runtime.GcStallHistoryLength
+          GcStallFrameCount = 0L }
+
+/// Measures the main thread's GC stalls - the runtime's stop-the-world execution engine suspensions for garbage
+/// collection - as each frame's longest stall in milliseconds, into Timers.GcStallMaxes indexed by frame count modulo
+/// its length. Frames are contiguous, each starting where the last ended, and a stall counts the whole of its busy
+/// time (all but that spent frame pacing), attributed to the frame it overlaps the most even when it spans several.
+/// Suspensions are reported by the runtime's events on another thread, a few milliseconds or more late, so a recent
+/// frame's stall can grow as they arrive.
+/// Their timestamps are of the runtime's event clock, which is offset from Stopwatch by its session's coarse start
+/// time, so that offset is calibrated by timing forced collections.
+[<RequireQualifiedAccess>]
+module GcStallProfiler =
+
+    let private HistoryLength = Constants.Runtime.GcStallHistoryLength
+    let private UncalibratedMax = 4096
+    let private Suspensions = System.Collections.Concurrent.ConcurrentQueue<struct (double * double * bool)> ()
+    let private SuspensionsUncalibrated = List<struct (double * double)> () // event clock ms
+    let private SuspensionsUnattributed = List<struct (double * double)> () // stopwatch ms
+    let private Calibrations = List<struct (double * double)> () // stopwatch ms before and after each forced collection
+    let private CalibrationSuspensions = List<struct (double * double)> () // event clock ms
+    let private FrameStarts = Array.zeroCreate<double> HistoryLength
+    let private FrameIdleStarts = Array.zeroCreate<double> HistoryLength
+    let private FrameIdleEnds = Array.zeroCreate<double> HistoryLength
+    let private FrameEnds = Array.zeroCreate<double> HistoryLength
+    let mutable private OffsetOpt = ValueNone // event clock ms less stopwatch ms
+    let mutable private IdleStartOpt = ValueNone
+    let mutable private IdleEndOpt = ValueNone
+
+    let private getStopwatchMs () =
+        double (Stopwatch.GetTimestamp ()) * 1000.0 / double Stopwatch.Frequency
+
+    let private getOverlap start end' start2 end2 =
+        max 0.0 (min end' end2 - max start start2)
+
+    /// Add a suspension reported by the runtime by its event clock's start and end ticks. Thread-safe.
+    let addSuspension (startTicks : int64) (endTicks : int64) induced =
+        Suspensions.Enqueue struct (double startTicks / 10000.0, double endTicks / 10000.0, induced)
+
+    /// Calibrate the event clock's offset from Stopwatch by timing forced gen 0 collections, whose suspensions arrive
+    /// flagged as induced. Call once, on the main thread, after the runtime's suspension events are listened to.
+    let calibrate () =
+        for _ in 0 .. dec Constants.Runtime.GcStallCalibrations do
+            let before = getStopwatchMs ()
+            GC.Collect (0, GCCollectionMode.Forced, true)
+            let after = getStopwatchMs ()
+            Calibrations.Add struct (before, after)
+
+    /// Mark the start of the main thread idling, as when it paces a frame.
+    let beginIdle () =
+        IdleStartOpt <- ValueSome (getStopwatchMs ())
+
+    /// Mark the end of the main thread idling.
+    let endIdle () =
+        IdleEndOpt <- ValueSome (getStopwatchMs ())
+
+    let private tryCalibrate () =
+
+        // a suspension of a timed collection started and ended inside its timing, bounding the clocks' offset
+        if OffsetOpt.IsNone && Calibrations.Count > 0 && CalibrationSuspensions.Count = Calibrations.Count then
+            let mutable offsetMin = Double.NegativeInfinity
+            let mutable offsetMax = Double.PositiveInfinity
+            for i in 0 .. dec Calibrations.Count do
+                let struct (before, after) = Calibrations[i]
+                let struct (start, end') = CalibrationSuspensions[i]
+                offsetMin <- max offsetMin (end' - after)
+                offsetMax <- min offsetMax (start - before)
+            if offsetMin > offsetMax then
+                Log.warn "GC stall clock calibration was inconsistent; GC stalls may be misattributed to frames."
+            OffsetOpt <- ValueSome ((offsetMin + offsetMax) * 0.5)
+
+    let private attributeSuspensions (timers : Timers) =
+
+        // attribute each suspension to the frame it overlaps most once the latest frame has ended after it
+        let frameCount = timers.GcStallFrameCount
+        let frameIndexOldest = max 0L (frameCount - int64 HistoryLength)
+        let frameEndLatest = FrameEnds[int ((frameCount - 1L) % int64 HistoryLength)]
+        let mutable i = 0
+        while i < SuspensionsUnattributed.Count do
+            let struct (start, end') = SuspensionsUnattributed[i]
+            if end' <= frameEndLatest then
+
+                // total the suspension's busy time across the frames it overlaps, finding the one it overlaps most
+                let mutable frameIndex = dec frameCount
+                let mutable overlapTotal = 0.0
+                let mutable overlapMost = 0.0
+                let mutable slotMost = -1
+                while frameIndex >= frameIndexOldest && FrameEnds[int (frameIndex % int64 HistoryLength)] > start do
+                    let slot = int (frameIndex % int64 HistoryLength)
+                    let overlap =
+                        getOverlap start end' FrameStarts[slot] FrameIdleStarts[slot] +
+                        getOverlap start end' FrameIdleEnds[slot] FrameEnds[slot]
+                    overlapTotal <- overlapTotal + overlap
+                    if overlap > overlapMost then
+                        overlapMost <- overlap
+                        slotMost <- slot
+                    frameIndex <- dec frameIndex
+
+                // attribute the suspension's whole busy time to that frame
+                if slotMost >= 0 then
+                    timers.GcStallMaxes[slotMost] <- max timers.GcStallMaxes[slotMost] (single overlapTotal)
+
+                // be done with the suspension
+                SuspensionsUnattributed[i] <- SuspensionsUnattributed[dec SuspensionsUnattributed.Count]
+                SuspensionsUnattributed.RemoveAt (dec SuspensionsUnattributed.Count)
+            else i <- inc i
+
+    /// Mark the end of a frame, just after its frame timer has stopped, attributing to the frames in history the
+    /// suspensions reported so far.
+    let endFrame (timers : Timers) =
+
+        // record frame, starting it where the last frame ended so that no time between frames goes unattributed
+        let frameEnd = getStopwatchMs ()
+        let slot = int (timers.GcStallFrameCount % int64 HistoryLength)
+        FrameStarts[slot] <-
+            if timers.GcStallFrameCount > 0L
+            then FrameEnds[int ((timers.GcStallFrameCount - 1L) % int64 HistoryLength)]
+            else frameEnd - timers.FrameTimer.Elapsed.TotalMilliseconds
+        FrameIdleStarts[slot] <- match IdleStartOpt with ValueSome idleStart -> idleStart | ValueNone -> frameEnd
+        FrameIdleEnds[slot] <- match IdleEndOpt with ValueSome idleEnd -> idleEnd | ValueNone -> frameEnd
+        FrameEnds[slot] <- frameEnd
+        timers.GcStallMaxes[slot] <- 0.0f
+        timers.GcStallFrameCount <- inc timers.GcStallFrameCount
+        IdleStartOpt <- ValueNone
+        IdleEndOpt <- ValueNone
+
+        // collect reported suspensions, using those of the timed collections to calibrate
+        let mutable suspension = Unchecked.defaultof<_>
+        while Suspensions.TryDequeue &suspension do
+            let struct (start, end', induced) = suspension
+            if induced && CalibrationSuspensions.Count < Calibrations.Count
+            then CalibrationSuspensions.Add struct (start, end')
+            else SuspensionsUncalibrated.Add struct (start, end')
+        tryCalibrate ()
+
+        // attribute calibrated suspensions, bounding those waiting on calibration in case it never completes
+        match OffsetOpt with
+        | ValueSome offset ->
+            for struct (start, end') in SuspensionsUncalibrated do
+                SuspensionsUnattributed.Add struct (start - offset, end' - offset)
+            SuspensionsUncalibrated.Clear ()
+            attributeSuspensions timers
+        | ValueNone ->
+            if SuspensionsUncalibrated.Count > UncalibratedMax then
+                SuspensionsUncalibrated.RemoveRange (0, SuspensionsUncalibrated.Count - UncalibratedMax)
 
 [<AutoOpen>]
 module internal AmbientState =
@@ -697,6 +888,7 @@ module internal AmbientState =
               Overlayer : Overlayer
               Timers : Timers
               LightMapRenderRequested : bool
+              VistaShadowRenderRequested : bool
               ObstructionRenderRequestOpt : (single * single) option }
 
         member this.Imperative = this.Flags &&& ImperativeMask <> 0u
@@ -1013,6 +1205,15 @@ module internal AmbientState =
     let internal requestLightMapRender state =
         { state with LightMapRenderRequested = true }
 
+    let internal acknowledgeVistaShadowRenderRequest state =
+        { state with VistaShadowRenderRequested = false }
+
+    let internal getVistaShadowRenderRequested state =
+        state.VistaShadowRenderRequested
+
+    let internal requestVistaShadowRender state =
+        { state with VistaShadowRenderRequested = true }
+
     let internal acknowledgeObstructionRenderRequest state =
         { state with ObstructionRenderRequestOpt = None }
 
@@ -1058,6 +1259,7 @@ module internal AmbientState =
           Overlayer = overlayer
           Timers = timers
           LightMapRenderRequested = false
+          VistaShadowRenderRequested = false
           ObstructionRenderRequestOpt = None }
 
 type internal 'w AmbientState = 'w AmbientState.AmbientState

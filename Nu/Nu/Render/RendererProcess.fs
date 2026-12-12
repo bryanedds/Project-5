@@ -69,7 +69,11 @@ type RendererProcess =
         abstract Renderer3dConfig : Renderer3dConfig
 
         /// The adapted scene luminance that 3d auto-exposure last metered, before exposure, when it's adapting.
-        abstract AutoExposureLuminanceOpt : single option
+        abstract Luminance3dAdaptedOpt : single option
+
+        /// The scene luminance that 3d auto-exposure last metered, before adapting to it and before exposure, when it's
+        /// adapting.
+        abstract Luminance3dOpt : single option
 
         /// Start the rendering process.
         abstract Start : ImFontAtlasPtr -> SDL_Window nativeptr option -> Viewport -> Viewport -> unit
@@ -105,7 +109,7 @@ type RendererProcess =
         abstract EnqueueMessageImGui : RenderMessageImGui -> unit
 
         /// Submit enqueued render messages for processing.
-        abstract SubmitMessages : DateTimeOffset -> Frustum -> Frustum -> Frustum -> Vector3 -> Quaternion -> single -> Vector2 -> Vector2 -> Viewport -> Viewport -> WindowProperties -> ImDrawDataPtr -> unit
+        abstract SubmitMessages : DateTimeOffset -> Frustum -> Frustum -> Vector3 -> Quaternion -> single -> Vector2 -> Vector2 -> Viewport -> Viewport -> WindowProperties -> ImDrawDataPtr -> unit
 
         /// Request to swap the underlying render buffer.
         abstract RequestSwap : unit -> unit
@@ -123,7 +127,8 @@ type RendererStub () =
 
     interface RendererProcess with
         member rendererProcess.Renderer3dConfig = Renderer3dConfig.defaultConfig
-        member rendererProcess.AutoExposureLuminanceOpt = None
+        member rendererProcess.Luminance3dAdaptedOpt = None
+        member rendererProcess.Luminance3dOpt = None
         member rendererProcess.Start _ _ _ _ = ()
         member rendererProcess.TryGetImGuiTextureId _ = ValueNone
         member rendererProcess.EnqueueMessage3d _ = ()
@@ -135,7 +140,7 @@ type RendererStub () =
         member rendererProcess.EnqueueMessage2d _ = ()
         member rendererProcess.RenderLayeredSpriteFast (_, _, _, _, _, _, _, _, _, _, _, _, _, _) = ()
         member rendererProcess.EnqueueMessageImGui _ = ()
-        member rendererProcess.SubmitMessages _ _ _ _ _ _ _ _ _ _ _ _ _ = ()
+        member rendererProcess.SubmitMessages _ _ _ _ _ _ _ _ _ _ _ _ = ()
         member rendererProcess.RequestSwap () = ()
         member rendererProcess.TryCreateVkSurface _ _ = None
         member rendererProcess.Terminate () = ()
@@ -163,9 +168,14 @@ type RendererInline (windowProperties) =
             | Some (renderer3d, _, _, _) -> renderer3d.RendererConfig
             | None -> Renderer3dConfig.defaultConfig
 
-        member ri.AutoExposureLuminanceOpt =
+        member ri.Luminance3dAdaptedOpt =
             match dependenciesOpt with
-            | Some (renderer3d, _, _, _) -> renderer3d.AutoExposureLuminanceOpt
+            | Some (renderer3d, _, _, _) -> renderer3d.LuminanceAdaptedOpt
+            | None -> None
+
+        member ri.Luminance3dOpt =
+            match dependenciesOpt with
+            | Some (renderer3d, _, _, _) -> renderer3d.LuminanceOpt
             | None -> None
 
         member ri.Start fonts windowOpt_ geometryViewport windowViewport =
@@ -287,7 +297,7 @@ type RendererInline (windowProperties) =
             | Some _ -> messagesImGui.Add message 
             | None -> raise (InvalidOperationException "Renderers are not yet or are no longer valid.")
 
-        member ri.SubmitMessages dateTime frustumInterior frustumExterior frustumImposter eye3dCenter eye3dRotation eye3dFieldOfView eye2dCenter eye2dSize geometryViewport windowViewport windowProperties drawData =
+        member ri.SubmitMessages dateTime frustumInterior frustumExterior eye3dCenter eye3dRotation eye3dFieldOfView eye2dCenter eye2dSize geometryViewport windowViewport windowProperties drawData =
 
             // update cached window properties
             Hl.setWindowProperties windowProperties
@@ -295,6 +305,9 @@ type RendererInline (windowProperties) =
             // attempt to render with dependencies
             match dependenciesOpt with
             | Some (renderer3d, renderer2d, rendererImGui, context) ->
+
+                // await the frame in flight that last used this one's resources
+                VulkanContext.awaitFrame context
 
                 // attempt to size resolve texture
                 let mutable width = Hl.WindowProperties.WidthPixels
@@ -305,7 +318,7 @@ type RendererInline (windowProperties) =
 
                 // pre-render 3d. OPTIMIZATION: don't render geometry when no 3D messages are encountered.
                 let renderGeometry = messages3d.Count > 0
-                renderer3d.PreRender frustumInterior frustumExterior frustumImposter eye3dCenter eye3dRotation messages3d
+                renderer3d.PreRender frustumInterior frustumExterior eye3dCenter eye3dRotation messages3d
                 messages3d.Clear ()
 
                 // pre-render 2d
@@ -320,7 +333,7 @@ type RendererInline (windowProperties) =
                 VulkanContext.beginFrame resolveTexture.Image context
 
                 // render 3d
-                renderer3d.Render dateTime frustumInterior frustumExterior frustumImposter eye3dCenter eye3dRotation eye3dFieldOfView geometryViewport windowViewport resolveTexture renderGeometry
+                renderer3d.Render dateTime frustumInterior frustumExterior eye3dCenter eye3dRotation eye3dFieldOfView geometryViewport windowViewport resolveTexture renderGeometry
 
                 // render 2d
                 renderer2d.Render eye2dCenter eye2dSize windowViewport resolveTexture
@@ -361,12 +374,13 @@ type RendererThread (windowProperties) =
     let [<VolatileField>] mutable threadOpt = None
     let [<VolatileField>] mutable started = false
     let [<VolatileField>] mutable terminated = false
-    let [<VolatileField>] mutable submissionOpt = Option<DateTimeOffset * Frustum * Frustum * Frustum * RenderMessage3d List * RenderMessage2d List * RenderMessageImGui List * Vector3 * Quaternion * single * Vector2 * Vector2 * Viewport * Viewport * WindowProperties * ImDrawDataPtr>.None
+    let [<VolatileField>] mutable submissionOpt = Option<DateTimeOffset * Frustum * Frustum * RenderMessage3d List * RenderMessage2d List * RenderMessageImGui List * Vector3 * Quaternion * single * Vector2 * Vector2 * Viewport * Viewport * WindowProperties * ImDrawDataPtr>.None
     let [<VolatileField>] mutable swapRequested = false
     let [<VolatileField>] mutable swapRequestAcknowledged = false
     let [<VolatileField>] mutable tryCreateVkSurfaceRequest = TryCreateVkSurfaceRequestUninitiated
     let [<VolatileField>] mutable renderer3dConfig = Renderer3dConfig.defaultConfig
-    let [<VolatileField>] mutable autoExposureLuminanceOpt = Option<single>.None
+    let [<VolatileField>] mutable luminance3dAdaptedOpt = Option<single>.None
+    let [<VolatileField>] mutable luminance3dOpt = Option<single>.None
     let [<VolatileField>] mutable messageBufferIndex = 0
     let messageBuffers3d = [|List (); List ()|]
     let messageBuffers2d = [|List (); List ()|]
@@ -608,7 +622,7 @@ type RendererThread (windowProperties) =
 
             // wait until submission is provided
             while Option.isNone submissionOpt && not terminated do Thread.Yield () |> ignore<bool>
-            let (dateTime, frustumInterior, frustumExterior, frustumImposter, messages3d, messages2d, messagesImGui, eye3dCenter, eye3dRotation, eye3dFieldOfView, eye2dCenter, eye2dSize, geometryViewport, windowViewport, windowProperties, drawData) = Option.get submissionOpt
+            let (dateTime, frustumInterior, frustumExterior, messages3d, messages2d, messagesImGui, eye3dCenter, eye3dRotation, eye3dFieldOfView, eye2dCenter, eye2dSize, geometryViewport, windowViewport, windowProperties, drawData) = Option.get submissionOpt
             submissionOpt <- None
 
             // update cached window properties
@@ -616,6 +630,9 @@ type RendererThread (windowProperties) =
 
             // guard against early termination
             if not terminated then
+
+                // await the frame in flight that last used this one's resources
+                VulkanContext.awaitFrame context
 
                 // attempt to size resolve texture
                 let mutable width = Hl.WindowProperties.WidthPixels
@@ -626,7 +643,7 @@ type RendererThread (windowProperties) =
 
                 // pre-render 3d. OPTIMIZATION: don't render geometry when no 3D messages are encountered.
                 let renderGeometry = messages3d.Count > 0
-                renderer3d.PreRender frustumInterior frustumExterior frustumImposter eye3dCenter eye3dRotation messages3d
+                renderer3d.PreRender frustumInterior frustumExterior eye3dCenter eye3dRotation messages3d
                 renderer3dConfig <- renderer3d.RendererConfig
 
                 // pre-render 2d
@@ -639,8 +656,9 @@ type RendererThread (windowProperties) =
                 VulkanContext.beginFrame resolveTexture.Image context
 
                 // render 3d, freeing allocated messaages after use
-                renderer3d.Render dateTime frustumInterior frustumExterior frustumImposter eye3dCenter eye3dRotation eye3dFieldOfView geometryViewport windowViewport resolveTexture renderGeometry
-                autoExposureLuminanceOpt <- renderer3d.AutoExposureLuminanceOpt
+                renderer3d.Render dateTime frustumInterior frustumExterior eye3dCenter eye3dRotation eye3dFieldOfView geometryViewport windowViewport resolveTexture renderGeometry
+                luminance3dAdaptedOpt <- renderer3d.LuminanceAdaptedOpt
+                luminance3dOpt <- renderer3d.LuminanceOpt
                 freeBillboardMessages messages3d
                 freeStaticModelMessages messages3d
                 freeStaticModelSurfaceMessages messages3d
@@ -687,8 +705,11 @@ type RendererThread (windowProperties) =
         member rt.Renderer3dConfig =
             renderer3dConfig
 
-        member rt.AutoExposureLuminanceOpt =
-            autoExposureLuminanceOpt
+        member rt.Luminance3dAdaptedOpt =
+            luminance3dAdaptedOpt
+
+        member rt.Luminance3dOpt =
+            luminance3dOpt
 
         member rt.Start fonts windowOpt geometryViewport windowViewport =
 
@@ -989,7 +1010,7 @@ type RendererThread (windowProperties) =
             if Option.isNone threadOpt then raise (InvalidOperationException "Renderer process not yet started or already terminated.")
             messageBuffersImGui[messageBufferIndex].Add message
 
-        member rt.SubmitMessages dateTime frustumInterior frustumExterior frustumImposter eye3dCenter eye3dRotation eye3dFieldOfView eye2dCenter eye2dSize geometryViewport windowViewport windowProperties drawData =
+        member rt.SubmitMessages dateTime frustumInterior frustumExterior eye3dCenter eye3dRotation eye3dFieldOfView eye2dCenter eye2dSize geometryViewport windowViewport windowProperties drawData =
             if Option.isNone threadOpt then raise (InvalidOperationException "Renderer process not yet started or already terminated.")
             let messages3d = messageBuffers3d[messageBufferIndex]
             let messages2d = messageBuffers2d[messageBufferIndex]
@@ -998,7 +1019,7 @@ type RendererThread (windowProperties) =
             messageBuffers3d[messageBufferIndex].Clear ()
             messageBuffers2d[messageBufferIndex].Clear ()
             messageBuffersImGui[messageBufferIndex].Clear ()
-            submissionOpt <- Some (dateTime, frustumInterior, frustumExterior, frustumImposter, messages3d, messages2d, messagesImGui, eye3dCenter, eye3dRotation, eye3dFieldOfView, eye2dCenter, eye2dSize, geometryViewport, windowViewport, windowProperties, drawData)
+            submissionOpt <- Some (dateTime, frustumInterior, frustumExterior, messages3d, messages2d, messagesImGui, eye3dCenter, eye3dRotation, eye3dFieldOfView, eye2dCenter, eye2dSize, geometryViewport, windowViewport, windowProperties, drawData)
 
         member rt.RequestSwap () =
             if Option.isNone threadOpt then raise (InvalidOperationException "Renderer process not yet started or already terminated.")

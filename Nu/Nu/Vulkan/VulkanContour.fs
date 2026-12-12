@@ -207,7 +207,7 @@ module Contour =
 
                     // only draw if scissor is valid
                     if Hl.validateRect scissor then
-                        Hl.withRenderingInfo [|resolveTexture.ImageView|] None renderArea LoadAttachments $ fun renderingInfo ->
+                        Hl.withRenderingInfo [|resolveTexture.ImageView|] None renderArea LoadAttachments true $ fun renderingInfo ->
                             let mutable renderingInfo = renderingInfo
                             DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
                         DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -236,9 +236,6 @@ module Contour =
 
                         // advance pipeline
                         Pipeline.advance pipeline
-
-                        // advance rendering command buffer
-                        VulkanContext.advanceRenderCommandBuffer context
 
                 // abort
                 | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")

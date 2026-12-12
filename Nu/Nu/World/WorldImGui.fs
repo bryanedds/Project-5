@@ -863,9 +863,9 @@ module WorldImGui =
                                         let mutable value = field
                                         let mutable valueStr = scstring value
                                         let valueEdited = ImGui.InputText (imageNames[index], &valueStr, 4096u)
+                                        if ImGui.IsItemFocused () then context.FocusProperty ()
+                                        ImGui.PopID ()
                                         try let value = scvalue<Image AssetTag> valueStr
-                                            if ImGui.IsItemFocused () then context.FocusProperty ()
-                                            ImGui.PopID ()
                                             Some (valueEdited, value :> obj)
                                         with _ -> Some (false, field)
                                     else Some (false, field)
@@ -1097,12 +1097,60 @@ module WorldImGui =
                 (false, edited, material :> obj)
 
             | :? Material as material ->
-                let tryReplaceUserDefinedImageOpt (fieldInfo : PropertyInfo) (field : obj) =
+                let editImageOpt (imageName : string) (imageDefault : Image AssetTag) (field : obj) =
+                    let mutable valueOpt = field :?> Image AssetTag voption
+                    let mutable isSome = valueOpt.IsSome
+                    let isSomeEdited = ImGui.Checkbox ("##" + imageName, &isSome)
+                    if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if isSomeEdited then
+                        if isSome
+                        then valueOpt <- ValueSome imageDefault
+                        else valueOpt <- ValueNone
+                    match valueOpt with
+                    | ValueSome value ->
+                        ImGui.SameLine ()
+                        ImGui.PushID name
+                        let mutable value = value
+                        let mutable valueStr = scstring value
+                        let valueEdited = ImGui.InputText (imageName, &valueStr, 4096u)
+                        if ImGui.IsItemFocused () then context.FocusProperty ()
+                        ImGui.PopID ()
+                        try let value = scvalue<Image AssetTag> valueStr
+                            (isSomeEdited || valueEdited, ValueSome value :> obj)
+                        with _ -> (false, field)
+                    | ValueNone ->
+                        ImGui.SameLine ()
+                        ImGui.Text imageName
+                        (isSomeEdited, valueOpt :> obj)
+                let tryReplaceImageOpt (fieldInfo : PropertyInfo) (field : obj) =
                     match Seq.tryExactlyOne context.SelectedEntities with
                     | Some selectedEntity ->
+                        let sharedImageSubstring = "SharedImage"
                         let userDefinedImageSubstring = "UserDefinedImage"
                         let optSubstring = "Opt"
-                        if fieldInfo.Name.StartsWith userDefinedImageSubstring && fieldInfo.Name.EndsWith optSubstring then
+                        if fieldInfo.Name.StartsWith sharedImageSubstring && fieldInfo.Name.EndsWith optSubstring then
+                            let indexStr = fieldInfo.Name.Substring (sharedImageSubstring.Length, fieldInfo.Name.Length - sharedImageSubstring.Length - optSubstring.Length)
+                            let indexOpt =
+                                match Int32.TryParse indexStr with
+                                | (true, number) -> Some number
+                                | (false, _) -> None
+                            match indexOpt with
+                            | Some index ->
+                                let imageNames =
+                                    selectedEntity.GetFacets world
+                                    |> Array.tryPick (fun facet -> Map.tryFind (getTypeName facet) Constants.Render.FacetSharedImageNames)
+                                    |> Option.defaultValue [||]
+                                if index < imageNames.Length then
+                                    let imageDefault =
+                                        match index with
+                                        | 0 -> Assets.Default.SharedImage0
+                                        | 1 -> Assets.Default.SharedImage1
+                                        | 2 -> Assets.Default.SharedImage2
+                                        | _ -> failwithumf ()
+                                    Some (editImageOpt imageNames[index] imageDefault field)
+                                else Some (false, field)
+                            | None -> Some (false, field)
+                        elif fieldInfo.Name.StartsWith userDefinedImageSubstring && fieldInfo.Name.EndsWith optSubstring then
                             let indexStr = fieldInfo.Name.Substring (userDefinedImageSubstring.Length, fieldInfo.Name.Length - userDefinedImageSubstring.Length - optSubstring.Length)
                             let indexOpt =
                                 match Int32.TryParse indexStr with
@@ -1143,30 +1191,7 @@ module WorldImGui =
                                             | 1 -> Assets.Default.UserDefinedImage1
                                             | 2 -> Assets.Default.UserDefinedImage2
                                             | _ -> failwithumf ()
-                                        let mutable valueOpt = field :?> Image AssetTag voption
-                                        let mutable isSome = valueOpt.IsSome
-                                        let isSomeEdited = ImGui.Checkbox ("##" + imageNames[index], &isSome)
-                                        if ImGui.IsItemFocused () then context.FocusProperty ()
-                                        if isSomeEdited then
-                                            if isSome
-                                            then valueOpt <- ValueSome (asset index)
-                                            else valueOpt <- ValueNone
-                                        match valueOpt with
-                                        | ValueSome value ->
-                                            ImGui.SameLine ()
-                                            ImGui.PushID name
-                                            let mutable value = value
-                                            let mutable valueStr = scstring value
-                                            let valueEdited = ImGui.InputText (imageNames[index], &valueStr, 4096u)
-                                            try let value = scvalue<Image AssetTag> valueStr
-                                                if ImGui.IsItemFocused () then context.FocusProperty ()
-                                                ImGui.PopID ()
-                                                Some (isSomeEdited || valueEdited, ValueSome value :> obj)
-                                            with _ -> Some (false, field)
-                                        | ValueNone ->
-                                            ImGui.SameLine ()
-                                            ImGui.Text imageNames[index]
-                                            Some (isSomeEdited, valueOpt :> obj)
+                                        Some (editImageOpt imageNames[index] (asset index) field)
                                     else Some (false, field)
                                 | (false, _) -> Some (false, field)
                             | None -> Some (false, field)
@@ -1202,14 +1227,53 @@ module WorldImGui =
                                 Some (isSomeEdited, pipelineNameOpt :> obj)
                         else None
                     | None -> None
-                World.imGuiEditPropertyRecordPlus tryReplaceUserDefinedImageOpt false name (typeof<Material>) material context world
+                World.imGuiEditPropertyRecordPlus tryReplaceImageOpt false name (typeof<Material>) material context world
             | :? MaterialProperties as properties ->
-                let tryReplaceUserDefinedSettingOpt (fieldInfo : PropertyInfo) (field : obj) =
+                let editSettingOpt (settingName : string) (field : obj) =
+                    let mutable valueOpt = field :?> single voption
+                    let mutable isSome = valueOpt.IsSome
+                    let isSomeEdited = ImGui.Checkbox ("##" + settingName, &isSome)
+                    if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if isSomeEdited then
+                        if isSome
+                        then valueOpt <- ValueSome 0.0f
+                        else valueOpt <- ValueNone
+                    match valueOpt with
+                    | ValueSome value ->
+                        ImGui.SameLine ()
+                        ImGui.PushID name
+                        let mutable value = value
+                        let valueEdited = ImGui.DragFloat (settingName, &value, context.SnapDrag)
+                        if ImGui.IsItemFocused () then context.FocusProperty ()
+                        ImGui.PopID ()
+                        (isSomeEdited || valueEdited, ValueSome value :> obj)
+                    | ValueNone ->
+                        ImGui.SameLine ()
+                        ImGui.Text settingName
+                        (isSomeEdited, valueOpt :> obj)
+                let tryReplaceSettingOpt (fieldInfo : PropertyInfo) (field : obj) =
                     match Seq.tryExactlyOne context.SelectedEntities with
                     | Some selectedEntity ->
+                        let sharedSettingSubstring = "SharedSetting"
                         let userDefinedSettingSubstring = "UserDefinedSetting"
                         let optSubstring = "Opt"
-                        if fieldInfo.Name.StartsWith userDefinedSettingSubstring && fieldInfo.Name.EndsWith optSubstring then
+                        if fieldInfo.Name.StartsWith sharedSettingSubstring && fieldInfo.Name.EndsWith optSubstring then
+                            let indexStr = fieldInfo.Name.Substring (sharedSettingSubstring.Length, fieldInfo.Name.Length - sharedSettingSubstring.Length - optSubstring.Length)
+                            let indexOpt =
+                                match Int32.TryParse indexStr with
+                                | (true, number) -> Some number
+                                | (false, _) -> None
+                            match indexOpt with
+                            | Some index ->
+                                let settingNames =
+                                    selectedEntity.GetFacets world
+                                    |> Array.tryPick (fun facet -> Map.tryFind (getTypeName facet) Constants.Render.FacetSharedSettingNames)
+                                    |> Option.defaultValue [||]
+                                if index < settingNames.Length
+                                then Some (editSettingOpt settingNames[index] field)
+                                else Some (false, field)
+                            | None -> Some (false, field)
+                        elif fieldInfo.Name.StartsWith userDefinedSettingSubstring && fieldInfo.Name.EndsWith optSubstring then
                             let indexStr = fieldInfo.Name.Substring (userDefinedSettingSubstring.Length, fieldInfo.Name.Length - userDefinedSettingSubstring.Length - optSubstring.Length)
                             let indexOpt =
                                 match Int32.TryParse indexStr with
@@ -1248,33 +1312,13 @@ module WorldImGui =
                                 | (true, pipelineDescriptor) ->
                                     let settingNames = pipelineDescriptor.UserDefinedSettingNames
                                     if index < settingNames.Length then
-                                        let mutable valueOpt = field :?> single voption
-                                        let mutable isSome = valueOpt.IsSome
-                                        let isSomeEdited = ImGui.Checkbox ("##" + settingNames[index], &isSome)
-                                        if ImGui.IsItemFocused () then context.FocusProperty ()
-                                        if isSomeEdited then
-                                            if isSome
-                                            then valueOpt <- ValueSome 0.0f
-                                            else valueOpt <- ValueNone
-                                        match valueOpt with
-                                        | ValueSome value ->
-                                            ImGui.SameLine ()
-                                            ImGui.PushID name
-                                            let mutable value = value
-                                            let valueEdited = ImGui.DragFloat (settingNames[index], &value, context.SnapDrag)
-                                            if ImGui.IsItemFocused () then context.FocusProperty ()
-                                            ImGui.PopID ()
-                                            Some (isSomeEdited || valueEdited, ValueSome value :> obj)
-                                        | ValueNone ->
-                                            ImGui.SameLine ()
-                                            ImGui.Text settingNames[index]
-                                            Some (isSomeEdited, valueOpt :> obj)
+                                        Some (editSettingOpt settingNames[index] field)
                                     else Some (false, field)
                                 | (false, _) -> Some (false, field)
                             | None -> Some (false, field)
                         else None
                     | None -> None
-                World.imGuiEditPropertyRecordPlus tryReplaceUserDefinedSettingOpt false name (typeof<MaterialProperties>) properties context world
+                World.imGuiEditPropertyRecordPlus tryReplaceSettingOpt false name (typeof<MaterialProperties>) properties context world
             | :? AtmosphereProperties as atmosphereProperties ->
                 let mutable atmosphereEdited = false
                 let mutable aerialPerspectiveScalar = atmosphereProperties.AerialPerspectiveScalar
@@ -1381,6 +1425,8 @@ module WorldImGui =
                 let mutable snow = weatherState.Snow
                 let mutable snowCover = weatherState.SnowCover
                 let mutable ssvfIntensity = weatherState.SsvfIntensity
+                let mutable waveChoppiness = weatherState.WaveChoppiness
+                let mutable waveHeight = weatherState.WaveHeight
                 let mutable wetness = weatherState.Wetness
                 let mutable windStrength = weatherState.WindStrength
                 let mutable windVelocity = weatherState.WindVelocity
@@ -1408,6 +1454,8 @@ module WorldImGui =
                     weatherEdited <- ImGui.SliderFloat ("Snow", &snow, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat ("Snow Cover", &snowCover, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat ("Ssvf Intensity", &ssvfIntensity, 0.0f, 5.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Wave Choppiness", &waveChoppiness, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat ("Wave Height", &waveHeight, 0.0f, 8.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat ("Wetness", &wetness, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat ("Wind Strength", &windStrength, 0.0f, 2.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat2 ("Wind Velocity", &windVelocity, -32.0f, 32.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -1434,6 +1482,8 @@ module WorldImGui =
                           Snow = snow
                           SnowCover = snowCover
                           SsvfIntensity = ssvfIntensity
+                          WaveChoppiness = waveChoppiness
+                          WaveHeight = max waveHeight 0.0f
                           Wetness = wetness
                           WindStrength = windStrength
                           WindVelocity = windVelocity }
@@ -1547,7 +1597,8 @@ module WorldImGui =
                 let mutable lightShadowSamples = lighting3dConfig.LightShadowSamples
                 let mutable lightShadowBias = lighting3dConfig.LightShadowBias
                 let mutable lightShadowSampleScalar = lighting3dConfig.LightShadowSampleScalar
-                let mutable lightShadowExponent = lighting3dConfig.LightShadowExponent
+                let mutable lightShadowExponents = lighting3dConfig.LightShadowExponents
+                let mutable lightShadowVistaEnabled = lighting3dConfig.LightShadowVistaEnabled
                 let mutable lightShadowRadius = lighting3dConfig.LightShadowRadius
                 let mutable lightShadowDensity = lighting3dConfig.LightShadowDensity
                 let mutable lightMapSingletonBlendMargin = lighting3dConfig.LightMapSingletonBlendMargin
@@ -1640,7 +1691,8 @@ module WorldImGui =
                 lighting3dEdited <- ImGui.SliderInt ("Light Shadow Samples", &lightShadowSamples, 0, 5) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Light Shadow Bias", &lightShadowBias, 0.0f, 0.05f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Light Shadow Sample Scalar", &lightShadowSampleScalar, 0.0f, 0.05f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                lighting3dEdited <- ImGui.SliderFloat ("Light Shadow Exponent", &lightShadowExponent, 0.0f, 90.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.SliderFloat4 ("Light Shadow Exponents", &lightShadowExponents, 0.0f, 88.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                lighting3dEdited <- ImGui.Checkbox ("Light Shadow Vista Enabled", &lightShadowVistaEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Light Shadow Radius", &lightShadowRadius, 0.0f, 5.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Light Shadow Density", &lightShadowDensity, 0.0f, 32.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 lighting3dEdited <- ImGui.SliderFloat ("Light Map Singleton Blend Margin", &lightMapSingletonBlendMargin, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -1651,10 +1703,10 @@ module WorldImGui =
                 lighting3dEdited <- ImGui.SliderFloat ("##autoExposureReference", &autoExposureReference, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 ImGui.SameLine ()
                 ImGui.PushID "##captureAutoExposureReference"
-                let autoExposureLuminanceOpt = World.getAutoExposureLuminanceOpt world // NOTE: some only when adapting.
-                ImGui.BeginDisabled autoExposureLuminanceOpt.IsNone
+                let luminance3dAdaptedOpt = World.getLuminance3dAdaptedOpt world // NOTE: some only when adapting.
+                ImGui.BeginDisabled luminance3dAdaptedOpt.IsNone
                 if ImGui.Button ("@", v2Dup 19.0f) then
-                    autoExposureReference <- autoExposureLuminanceOpt.Value // keeps the current look here
+                    autoExposureReference <- luminance3dAdaptedOpt.Value // keeps the current look here
                     lighting3dEdited <- true
                 if ImGui.IsItemFocused () then context.FocusProperty ()
                 ImGui.EndDisabled ()
@@ -1770,7 +1822,8 @@ module WorldImGui =
                           LightShadowSamples = lightShadowSamples
                           LightShadowBias = lightShadowBias
                           LightShadowSampleScalar = lightShadowSampleScalar
-                          LightShadowExponent = lightShadowExponent
+                          LightShadowExponents = lightShadowExponents
+                          LightShadowVistaEnabled = lightShadowVistaEnabled
                           LightShadowRadius = lightShadowRadius
                           LightShadowDensity = lightShadowDensity
                           LightMapSingletonBlendMargin = lightMapSingletonBlendMargin

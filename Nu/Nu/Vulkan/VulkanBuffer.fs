@@ -17,6 +17,7 @@ type BufferType =
     | Staging
     | Readback
     | Vertex of UploadEnabled : bool
+    | VertexStorage // a vertex buffer that shaders can also read as a storage buffer
     | Index of UploadEnabled : bool
     | Instance
     | Uniform
@@ -91,6 +92,7 @@ type [<Struct>] BufferWrapper =
             | Readback -> struct (false, true, VmaMemoryUsage.AutoPreferHost)
             | Vertex true -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
             | Vertex false -> struct (false, false, VmaMemoryUsage.AutoPreferDevice)
+            | VertexStorage -> struct (false, false, VmaMemoryUsage.AutoPreferDevice)
             | Index true -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
             | Index false -> struct (false, false, VmaMemoryUsage.AutoPreferDevice)
             | Instance -> struct (true, false, VmaMemoryUsage.AutoPreferDevice)
@@ -111,6 +113,9 @@ type [<Struct>] BufferWrapper =
                     if uploadEnabled
                     then VkBufferUsageFlags.VertexBuffer ||| VkBufferUsageFlags.TransferSrc ||| VkBufferUsageFlags.TransferDst
                     else VkBufferUsageFlags.VertexBuffer ||| VkBufferUsageFlags.TransferDst
+                BufferWrapper.makeCreateInfo usage bufferSize
+            | VertexStorage ->
+                let usage = VkBufferUsageFlags.VertexBuffer ||| VkBufferUsageFlags.StorageBuffer ||| VkBufferUsageFlags.TransferDst
                 BufferWrapper.makeCreateInfo usage bufferSize
             | Index uploadEnabled ->
                 let usage =
@@ -196,19 +201,27 @@ type [<Struct>] BufferWrapper =
 /// buffer with advance. Automatically resizes when usage exceeds its capacity and creates additional buffers when
 /// the cursor moves beyond current capacity. This type is intended for transient or frequently updated GPU data
 /// such as storage data, uniform data, and streaming data.
+/// Once begun, a buffer keeps a set of underlying buffers for each frame in flight so that a frame never writes those
+/// of another frame the device may still be reading, a buffer not begun in a frame being begun on its first write.
 /// NOTE: this type's name is prefixed with "Vulkan" in order to reliably disambiguate it from System.Buffer.
 type VulkanBuffer =
     private
         { mutable BufferWrappersCursor_ : int
           mutable BufferWrappers_ : BufferWrapper array
+          FrameBufferWrappers_ : BufferWrapper array array // the underlying buffers of each frame in flight
+          mutable FrameIndex_ : int // the frame in flight whose underlying buffers are current
+          mutable Framed_ : bool // whether the buffer has been begun, keeping underlying buffers per frame in flight
           BufferType_ : BufferType
-          BufferSize_ : int }
+          BufferSize_ : int
+          VulkanContext_ : VulkanContext }
 
     /// Get the vulkan buffer currently at the cursor.
     member this.VkBuffer =
         this.BufferWrappers_[this.BufferWrappersCursor_].VkBuffer
 
     static member private ensureHeight (buffer : VulkanBuffer) context =
+        // begin a buffer not begun this frame upon its first write
+        if buffer.Framed_ && buffer.FrameIndex_ <> Hl.FrameIndex then VulkanBuffer.beginFrame buffer
         while buffer.BufferWrappersCursor_ >= buffer.BufferWrappers_.Length do
             let bufferWrappers = Array.init buffer.BufferWrappers_.Length (fun _ -> BufferWrapper.create buffer.BufferType_ buffer.BufferSize_ true context)
             buffer.BufferWrappers_ <- Array.append buffer.BufferWrappers_ bufferWrappers
@@ -273,6 +286,12 @@ type VulkanBuffer =
     /// Begin use of this buffer for the current frame, marking the contents of its underlying buffers as stale since
     /// each frame writes what it uses.
     static member beginFrame buffer =
+        buffer.Framed_ <- true
+        buffer.FrameBufferWrappers_[buffer.FrameIndex_] <- buffer.BufferWrappers_
+        buffer.FrameIndex_ <- Hl.FrameIndex
+        match buffer.FrameBufferWrappers_[buffer.FrameIndex_] with
+        | null -> buffer.BufferWrappers_ <- [|BufferWrapper.create buffer.BufferType_ buffer.BufferSize_ true buffer.VulkanContext_|]
+        | bufferWrappers -> buffer.BufferWrappers_ <- bufferWrappers
         buffer.BufferWrappersCursor_ <- 0
         for i in 0 .. dec buffer.BufferWrappers_.Length do
             buffer.BufferWrappers_[i].Stale_ <- true
@@ -284,10 +303,17 @@ type VulkanBuffer =
     /// Create a new buffer.
     /// NOTE: its initial underlying buffer isn't known to be stale since data may be copied in rather than written.
     static member create (bufferType : BufferType) bufferSize context =
+        let bufferWrappers = [|BufferWrapper.create bufferType bufferSize false context|]
+        let frameBufferWrappers = Array.zeroCreate Constants.Vulkan.FramesInFlight
+        frameBufferWrappers[0] <- bufferWrappers
         { BufferWrappersCursor_ = 0
-          BufferWrappers_ = [|BufferWrapper.create bufferType bufferSize false context|]
+          BufferWrappers_ = bufferWrappers
+          FrameBufferWrappers_ = frameBufferWrappers
+          FrameIndex_ = 0
+          Framed_ = false
           BufferType_ = bufferType
-          BufferSize_ = bufferSize }
+          BufferSize_ = bufferSize
+          VulkanContext_ = context }
 
     /// Write subdata to buffer. Caller is reponsible for ensuring buffer width and height.
     static member writeSubdata offset alignment size count data (buffer : VulkanBuffer) context =
@@ -337,13 +363,21 @@ type VulkanBuffer =
         VulkanBuffer.uploadData size 1 data buffer context
         buffer
 
-    /// Create a vertex buffer with data uploaded via staging buffer.
-    static member createVertexStaged size data context =
+    /// Create a vertex buffer of the given type with data uploaded via staging buffer.
+    static member private createVertexStagedPlus bufferType size data context =
         let stagingBuffer = VulkanBuffer.stageData size data context
-        let vertexBuffer = VulkanBuffer.create (Vertex false) size context
+        let vertexBuffer = VulkanBuffer.create bufferType size context
         VulkanBuffer.copyData size stagingBuffer.VkBuffer vertexBuffer.VkBuffer context
         VulkanBuffer.destroy stagingBuffer context
         vertexBuffer
+
+    /// Create a vertex buffer with data uploaded via staging buffer.
+    static member createVertexStaged size data context =
+        VulkanBuffer.createVertexStagedPlus (Vertex false) size data context
+
+    /// Create a vertex buffer that shaders can also read as a storage buffer with data uploaded via staging buffer.
+    static member createVertexStorageStaged size data context =
+        VulkanBuffer.createVertexStagedPlus VertexStorage size data context
 
     /// Create an index buffer with data uploaded via staging buffer.
     static member createIndexStaged size data context =
@@ -371,6 +405,13 @@ type VulkanBuffer =
         use arrayPin = new ArrayPin<_> (memory)
         VulkanBuffer.createVertexStaged size arrayPin.NativeInt context
 
+    /// Create a vertex buffer that shaders can also read as a storage buffer with data uploaded via staging buffer
+    /// from memory.
+    static member createVertexStorageStagedFromMemory (memory : 'a Memory) context =
+        let size = memory.Length * sizeof<'a>
+        use arrayPin = new ArrayPin<_> (memory)
+        VulkanBuffer.createVertexStorageStaged size arrayPin.NativeInt context
+
     /// Create an index buffer with data uploaded via staging buffer from memory.
     static member createIndexStagedFromMemory (memory : 'a Memory) context =
         let size = memory.Length * sizeof<'a>
@@ -379,6 +420,9 @@ type VulkanBuffer =
 
     /// Destroy buffer.
     static member destroy (buffer : VulkanBuffer) context =
-        for i in 0 .. dec buffer.BufferWrappers_.Length do
-            let mutable bufferWrapper = &buffer.BufferWrappers_[i]
-            BufferWrapper.destroy (&bufferWrapper, context)
+        buffer.FrameBufferWrappers_[buffer.FrameIndex_] <- buffer.BufferWrappers_
+        for bufferWrappers in buffer.FrameBufferWrappers_ do
+            if notNull bufferWrappers then
+                for i in 0 .. dec bufferWrappers.Length do
+                    let mutable bufferWrapper = &bufferWrappers[i]
+                    BufferWrapper.destroy (&bufferWrapper, context)
