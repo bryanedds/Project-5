@@ -264,7 +264,7 @@ type [<AbstractClass>] CharacterDispatcher () =
             let leftness = linearVelocity.Dot -rotation.Right
             let turnRightness = if angularVelocity.Y < 0.0f then -angularVelocity.Y * 0.5f else 0.0f
             let turnLeftness = if angularVelocity.Y > 0.0f then angularVelocity.Y * 0.5f else 0.0f
-            let rate = characterType.AnimationRate
+            let rate = 1.0f // shouldn't change with different models
             let startTime =
                 match entity.GetMovementState world with
                 | Standing startTime -> startTime
