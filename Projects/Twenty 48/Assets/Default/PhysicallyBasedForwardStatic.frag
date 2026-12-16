@@ -11,7 +11,7 @@ const float SSRR_STEP_COUNT_MAX = 256;
 const bool SSRR_HIDDEN_FALLBACK = false; // whether refraction shows geometry that hides what a ray reaches
 const int LIGHT_MAPS_MAX = 2;
 const int LIGHTS_MAX = 9;
-const int SHADOW_TEXTURES_MAX = 12;
+const int SHADOW_TEXTURES_MAX = 24;
 const float SHADOW_DIRECTIONAL_SEAM_INSET = 0.05; // TODO: see if this should be proportionate to shadow texel size.
 const float SHADOW_DIRECTIONAL_CUTOFF = 0.75;
 const int SHADOW_CASCADES_MAX = 1;
@@ -150,16 +150,16 @@ layout(set = 1, binding = 12) uniform texture2D userDefinedImage0Texture;
 layout(set = 1, binding = 13) uniform texture2D userDefinedImage1Texture;
 layout(set = 1, binding = 14) uniform texture2D userDefinedImage2Texture;
 
-layout(set = 2, binding = 1) uniform LightMapsUniform { LightMapStruct lightMaps[LIGHT_MAPS_MAX]; };
-layout(set = 2, binding = 2) uniform Lighting3d3Uniform { Lighting3d3Struct lighting3; };
-layout(set = 2, binding = 3) uniform Light3dsUniform { Light3dStruct lights[LIGHTS_MAX]; };
-layout(set = 2, binding = 4) uniform ShadowMatricesUniform { mat4 shadowMatrices[SHADOW_MATRICES_MAX]; };
-layout(set = 2, binding = 5) uniform texture2D irradianceMaps[LIGHT_MAPS_MAX];
-layout(set = 2, binding = 6) uniform textureCube environmentFilterMaps[LIGHT_MAPS_MAX];
-layout(set = 2, binding = 7) uniform texture2DArray shadowTextures;
-layout(set = 2, binding = 8) uniform textureCubeArray shadowMaps;
-layout(set = 2, binding = 9) uniform texture2DArray shadowCascades[SHADOW_CASCADES_MAX];
-layout(set = 2, binding = 10) uniform texture2D shadowVistas[SHADOW_CASCADES_MAX];
+layout(set = 2, binding = 3) uniform LightMapsUniform { LightMapStruct lightMaps[LIGHT_MAPS_MAX]; };
+layout(set = 2, binding = 4) uniform Lighting3d3Uniform { Lighting3d3Struct lighting3; };
+layout(set = 2, binding = 5) uniform Light3dsUniform { Light3dStruct lights[LIGHTS_MAX]; };
+layout(set = 2, binding = 6) uniform ShadowMatricesUniform { mat4 shadowMatrices[SHADOW_MATRICES_MAX]; };
+layout(set = 2, binding = 7) uniform texture2D irradianceMaps[LIGHT_MAPS_MAX];
+layout(set = 2, binding = 8) uniform textureCube environmentFilterMaps[LIGHT_MAPS_MAX];
+layout(set = 2, binding = 9) uniform texture2DArray shadowTextures;
+layout(set = 2, binding = 10) uniform textureCubeArray shadowMaps;
+layout(set = 2, binding = 11) uniform texture2DArray shadowCascades[SHADOW_CASCADES_MAX];
+layout(set = 2, binding = 12) uniform texture2D shadowVistas[SHADOW_CASCADES_MAX];
 
 layout(set = 3, binding = 0) uniform sampler unfilteredSampler;
 layout(set = 3, binding = 1) uniform sampler filteredSampler;
@@ -1204,12 +1204,8 @@ void main()
     // determine light map indices, including their validity
     int lm1 = lighting3.lightMapsCount > 0 && !ignoreLightMaps ? 0 : -1;
     int lm2 = lighting3.lightMapsCount > 1 && !ignoreLightMaps ? 1 : -1;
-    LightMapStruct lightMap1 = lightMaps[lm1];
-    LightMapStruct lightMap2 = lightMaps[lm2];
-    if (lm2 != -1 && !inBounds(position.xyz, lightMap2.min, lightMap2.size)) lm2 = -1;
-    if (lm1 != -1 && !inBounds(position.xyz, lightMap1.min, lightMap1.size)) lm1 = lm2;
-    lightMap1 = lightMaps[lm1];
-    lightMap2 = lightMaps[lm2];
+    if (lm2 != -1 && !inBounds(position.xyz, lightMaps[lm2].min, lightMaps[lm2].size)) lm2 = -1;
+    if (lm1 != -1 && !inBounds(position.xyz, lightMaps[lm1].min, lightMaps[lm1].size)) lm1 = lm2;
 
     // compute light mapping terms
     vec3 ambientColor = vec3(0.0);
@@ -1233,6 +1229,7 @@ void main()
     else if (lm2 == -1)
     {
         // compute blending
+        LightMapStruct lightMap1 = lightMaps[lm1];
         vec3 min1 = lightMap1.min;
         vec3 size1 = lightMap1.size;
         float distance = distanceToOutside(position.xyz, min1, size1);
@@ -1271,6 +1268,8 @@ void main()
     else
     {
         // compute blending
+        LightMapStruct lightMap1 = lightMaps[lm1];
+        LightMapStruct lightMap2 = lightMaps[lm2];
         float ratio = computeDepthRatio(lightMap1.min, lightMap1.size, lightMap2.min, lightMap2.size, position.xyz, n);
 
         // compute blended ambient values

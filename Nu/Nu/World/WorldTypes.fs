@@ -285,7 +285,7 @@ and [<ReferenceEquality; NoComparison>] Nav3d =
       Nav3dBodiesOldOpt : Map<NavId, Box3 * Matrix4x4 * Nav3dBody * NavShape> option
       Nav3dConfig : Nav3dConfig
       Nav3dConfigOldOpt : Nav3dConfig option
-      Nav3dMeshOpt : (string option * NavBuilderResultData * DtNavMesh * DtNavMeshQuery) option }
+      Nav3dMeshOpt : (string option * NavDataCached * DtNavMesh * DtNavMeshQuery) option }
 
     // Make an empty 3d navigation service.
     static member makeEmpty () =
@@ -396,6 +396,7 @@ and SnapshotType =
     | CloseGroup
     | ChangeProperty of int64 option * string
     | Evaluate of string
+    | McpCall of string
     | RestorePoint
     | NormalizeAttenuation
     | RencenterInProbeBounds
@@ -443,6 +444,7 @@ and SnapshotType =
         | CloseGroup -> (scstringMemo this).Spaced
         | ChangeProperty (_, propertyName) -> "Change Property " + propertyName
         | Evaluate _ -> "Evaluate F# Expression"
+        | McpCall toolName -> "MCP Call " + toolName
         | RestorePoint -> (scstringMemo this).Spaced
         | NormalizeAttenuation -> (scstringMemo this).Spaced
         | RencenterInProbeBounds -> (scstringMemo this).Spaced
@@ -2255,6 +2257,39 @@ and [<NoEquality; NoComparison>] World =
         // NOTE: too big to print in the debugger, so printing nothing.
         ""
 
+/// The access an MCP tool needs, from least to most trusted.
+and McpAccess =
+    | McpRead // changes nothing
+    | McpWrite // changes the world or the project's files
+    | McpExecute // runs or reloads code
+
+/// The result of an MCP tool call.
+and McpResult =
+    | McpText of string
+    | McpImage of Png : byte array * Text : string
+    | McpError of string
+    | McpContinuation of (World -> McpResult) // called again each frame until it gives another kind of result
+
+/// A tool that the editor serves to agents over MCP. Its arguments are a record whose fields are the tool's
+/// parameters, an option field being an optional parameter and a field's System.ComponentModel.Description its
+/// description, or unit for a tool without parameters.
+and McpTool =
+    { McpToolName : string
+      McpToolDescription : string
+      McpToolAccess : McpAccess
+      McpToolArgumentsType : Type
+      McpToolRun : obj -> World -> McpResult }
+
+    /// Make an MCP tool whose arguments are the record 'a, or unit.
+    static member make<'a> toolName toolDescription toolAccess (toolRun : 'a -> World -> McpResult) =
+        if typeof<'a> <> typeof<unit> && not (Reflection.FSharpType.IsRecord (typeof<'a>, BindingFlags.Public ||| BindingFlags.NonPublic)) then
+            raise (ArgumentException ("The arguments of MCP tool '" + toolName + "' must be a record or unit."))
+        { McpToolName = toolName
+          McpToolDescription = toolDescription
+          McpToolAccess = toolAccess
+          McpToolArgumentsType = typeof<'a>
+          McpToolRun = fun arguments world -> toolRun (arguments :?> 'a) world }
+
 /// Provides a way to make user-defined dispatchers, facets, and various other sorts of game-
 /// specific values and configurations.
 and [<AbstractClass>] NuPlugin () =
@@ -2262,6 +2297,10 @@ and [<AbstractClass>] NuPlugin () =
     /// Whether or not code reloading is permitted by current plugin
     abstract AllowCodeReload : bool
     default this.AllowCodeReload = true
+
+    /// Whether or not the editor's chat is permitted by current plugin
+    abstract AllowChat : bool
+    default this.AllowChat = true
 
     /// Provides a list of modes for setting game state via the editor.
     abstract EditModes : Map<string, World -> unit>
@@ -2295,6 +2334,10 @@ and [<AbstractClass>] NuPlugin () =
     /// Attempt to make a block process function of the given name.
     abstract ProcessFns : Map<string, Vector3i * BlockMap.ProcessFn<Entity, World>>
     default this.ProcessFns = Map.empty
+
+    /// The tools the editor serves to agents over MCP in addition to its own.
+    abstract McpTools : McpTool list
+    default this.McpTools = []
 
     /// Make the 2D physics engine for the engine to use.
     abstract MakePhysicsEngine2d : unit -> PhysicsEngine

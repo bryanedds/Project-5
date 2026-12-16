@@ -434,6 +434,37 @@ type TextureData =
         let mipmaps = texture3d.Texture3dMips |> Array.tail |> Array.map (fun (resolution, bytes) -> (resolution.V2i, bytes))
         TextureDataMipmap (metadata, false, bytes, mipmaps)
 
+    static member private tryCreateFromBitmap (bitmap : Drawing.Bitmap) (source : IDisposable) =
+        let data = bitmap.LockBits (Drawing.Rectangle (0, 0, bitmap.Width, bitmap.Height), Drawing.Imaging.ImageLockMode.ReadOnly, Drawing.Imaging.PixelFormat.Format32bppArgb)
+        let metadata = TextureMetadata.make bitmap.Width bitmap.Height
+        let scan0 = data.Scan0
+        Some (TextureDataNative (metadata, scan0, { new IDisposable with member this.Dispose () = bitmap.UnlockBits data; bitmap.Dispose (); source.Dispose () })) // NOTE: calling UnlockBits explicitly since I can't figure out if Dispose does.
+
+    static member private tryCreateFromSurface (unconvertedPtr : SDL_Surface nativeptr) =
+        let format = SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888 // seems to be the right format on Ubuntu...
+        if NativePtr.notNullPtr unconvertedPtr then
+            let unconverted = NativePtr.toByRef unconvertedPtr
+            let metadata = TextureMetadata.make unconverted.w unconverted.h
+            if unconverted.format <> format then
+                let convertedPtr = SDL3.SDL_ConvertSurface (unconvertedPtr, format)
+                let converted = NativePtr.toByRef convertedPtr
+                SDL3.SDL_DestroySurface unconvertedPtr // no longer need this
+                Some (TextureDataNative (metadata, converted.pixels, { new IDisposable with member this.Dispose () = SDL3.SDL_DestroySurface convertedPtr }))
+            else Some (TextureDataNative (metadata, unconverted.pixels, { new IDisposable with member this.Dispose () = SDL3.SDL_DestroySurface unconvertedPtr }))
+        else None
+
+    /// Attempt to create uploadable texture data from the bytes of an image file, such as one embedded in a model.
+    static member tryCreateFromBytes (bytes : byte array) =
+        let platform = Environment.OSVersion.Platform
+        if platform = PlatformID.Win32NT || platform = PlatformID.Win32Windows then
+            try let stream = new MemoryStream (bytes) // NOTE: a bitmap reads from its stream for its lifetime.
+                TextureData.tryCreateFromBitmap (new Drawing.Bitmap (stream)) stream
+            with _ -> None
+        else
+            use bytesPin = new ArrayPin<_> (bytes)
+            let stream = SDL3.SDL_IOFromConstMem (bytesPin.NativeInt, unativeint bytes.Length)
+            TextureData.tryCreateFromSurface (SDL3_image.IMG_Load_IO (stream, true))
+
     /// Attempt to create uploadable texture data from the given file path.
     static member tryCreate minimal (filePath : string) =
         if File.Exists filePath then
@@ -512,32 +543,14 @@ type TextureData =
 
             // attempt to load data as any format supported by Drawing.Bitmap on Windows
             elif platform = PlatformID.Win32NT || platform = PlatformID.Win32Windows then
-                let extension = PathF.GetExtensionLower filePath
-                match extension with
+                match PathF.GetExtensionLower filePath with
                 | ImageExtension _ ->
-                    try let bitmap = new Drawing.Bitmap (filePath)
-                        let data = bitmap.LockBits (Drawing.Rectangle (0, 0, bitmap.Width, bitmap.Height), Drawing.Imaging.ImageLockMode.ReadOnly, Drawing.Imaging.PixelFormat.Format32bppArgb)
-                        let metadata = TextureMetadata.make bitmap.Width bitmap.Height
-                        let scan0 = data.Scan0
-                        Some (TextureDataNative (metadata, scan0, { new IDisposable with member this.Dispose () = bitmap.UnlockBits data; bitmap.Dispose () })) // NOTE: calling UnlockBits explicitly since I can't figure out if Dispose does.
+                    try TextureData.tryCreateFromBitmap (new Drawing.Bitmap (filePath)) { new IDisposable with member this.Dispose () = () }
                     with _ -> None
                 | _ -> None
 
             // attempt to load data as any format supported by SDL_image on any device
-            else
-                let format = SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888 // seems to be the right format on Ubuntu...
-                let filePathSdl = PathF.GetFullPath filePath
-                let unconvertedPtr = SDL3_image.IMG_Load filePathSdl
-                if NativePtr.notNullPtr unconvertedPtr then
-                    let unconverted = NativePtr.toByRef unconvertedPtr
-                    let metadata = TextureMetadata.make unconverted.w unconverted.h
-                    if unconverted.format <> format then
-                        let convertedPtr = SDL3.SDL_ConvertSurface (unconvertedPtr, format)
-                        let converted = NativePtr.toByRef convertedPtr
-                        SDL3.SDL_DestroySurface unconvertedPtr // no longer need this
-                        Some (TextureDataNative (metadata, converted.pixels, { new IDisposable with member this.Dispose () = SDL3.SDL_DestroySurface convertedPtr }))
-                    else Some (TextureDataNative (metadata, unconverted.pixels, { new IDisposable with member this.Dispose () = SDL3.SDL_DestroySurface unconvertedPtr }))
-                else None
+            else TextureData.tryCreateFromSurface (SDL3_image.IMG_Load (PathF.GetFullPath filePath))
 
         else None
     
@@ -547,6 +560,30 @@ type TextureData =
         | TextureDataDotNet (_, _) -> ()
         | TextureDataMipmap (_, _, _, _) -> ()
         | TextureDataNative (_, _, disposer) -> disposer.Dispose ()
+
+    /// Attempt to read the pixels of the image file at the given path as colors in [0, 1], its first row first,
+    /// decompressing it when it's a block-compressed dds.
+    /// TODO: see if we can find a more appropriate place to put this function.
+    static member tryGetPixels (filePath : string) =
+        let toPixels (resolution : Vector2i) (bytes : byte array) = // from bgra bytes
+            let scalar = 1.0f / single Byte.MaxValue
+            let pixels = Array.init (resolution.X * resolution.Y) (fun i ->
+                v4 (single bytes[i * 4 + 2] * scalar) (single bytes[i * 4 + 1] * scalar) (single bytes[i * 4] * scalar) (single bytes[i * 4 + 3] * scalar))
+            (resolution, pixels)
+        match TextureData.tryCreate false filePath with
+        | Some textureData ->
+            let metadata = textureData.Metadata
+            let (compressed, bytes) = textureData.Bytes
+            TextureData.destroy textureData
+            if not compressed then Some (toPixels (v2i metadata.TextureWidth metadata.TextureHeight) bytes)
+            elif PathF.GetExtensionLower filePath = ".dds" then
+                try use fileStream = File.OpenRead filePath
+                    use dds = Dds.Create (fileStream, PfimConfig (decompress = true))
+                    Hl.tryFormatUncompressedPfimageTexture dds.Format dds.Height dds.Stride dds.Data
+                    |> Option.map (toPixels (v2i dds.Width dds.Height))
+                with exn -> Log.infoOnce ("Could not decompress image '" + filePath + "' due to: " + scstring exn); None
+            else Log.infoOnce ("Image '" + filePath + "' must be uncompressed or dds."); None
+        | None -> None
 
 /// Wraps a vulkan texture in the various ways that vulkan provides.
 type TextureWrapper =
@@ -1089,6 +1126,27 @@ type TextureClient (lazyTextureQueuesOpt : ConcurrentDictionary<_, _> option) =
     /// Attempt to create an unfiltered memoized texture from a file.
     member this.TryCreateTextureUnfiltered desireLazy filePath thread context =
         this.TryCreateTexture desireLazy false Uncompressed filePath thread context
+
+    /// Attempt to create a filtered memoized texture embedded in the model of the given file path, where the texture
+    /// file path is the model's reference to it, as *0 for its first one.
+    member this.TryCreateTextureEmbedded (modelFilePath : string) (textureFilePath : string) (tryCreateTextureData : unit -> TextureData option) thread context =
+        let key = modelFilePath + textureFilePath
+        match textures.TryGetValue key with
+        | (false, _) ->
+            match tryCreateTextureData () with
+            | Some textureData ->
+                let texture = EagerTexture (TextureInternal.createFromData true Uncompressed textureData thread context)
+                textures.Add (key, texture)
+                Right texture
+            | None -> Left ("Unloadable texture '" + textureFilePath + "' embedded in '" + modelFilePath + "'.")
+        | (true, texture) -> Right texture
+
+    /// Remove the memoized textures embedded in the model of the given file path, giving them for destruction.
+    member this.RemoveTexturesEmbedded (modelFilePath : string) =
+        let keys = textures.Keys |> Seq.filter (fun key -> key.StartsWith (modelFilePath + "*")) |> Array.ofSeq
+        [|for key in keys do
+            textures[key]
+            textures.Remove key |> ignore<bool>|]
 
 /// Populate the vulkan textures and handles of lazy textures in a threaded manner.
 /// TODO: abstract this to interface that can represent either inline or threaded implementation.

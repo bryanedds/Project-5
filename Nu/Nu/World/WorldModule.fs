@@ -1293,6 +1293,10 @@ module WorldModule =
         static member getAllowCodeReload (world : World) =
             world.WorldExtension.Plugin.AllowCodeReload
 
+        /// Whether the current plugin allows the editor's chat.
+        static member getAllowChat (world : World) =
+            world.WorldExtension.Plugin.AllowChat
+
         /// Get the user-defined edit modes.
         static member getEditModes (world : World) =
             world.WorldExtension.Plugin.EditModes
@@ -1316,6 +1320,10 @@ module WorldModule =
             match world.WorldExtension.Plugin.MakeEmitters.TryGetValue emitterStyle with
             | (true, makeEmitter) -> Some (makeEmitter time lifeTimeOpt particleLifeTimeMaxOpt particleRate particleMax)
             | (false, _)-> None
+
+        /// Get the user-defined tools the editor serves to agents over MCP.
+        static member getMcpTools (world : World) =
+            world.WorldExtension.Plugin.McpTools
 
         static member internal makePhysicsEngine2dRenderContext segments circles (world : World) =
             world.WorldExtension.Plugin.MakePhysicsEngine2dRenderContext segments circles world.Eye2dBounds

@@ -1004,7 +1004,7 @@ type EnvironmentDispatcher () =
         | AppendProperties append ->
 
             // apply a preset as the target
-            if ImGui.BeginCombo ("Apply Weather Preset", "Select...", ImGuiComboFlags.HeightRegular) then
+            if ImGui.BeginCombo (ImGui.LabelLeft "Apply Weather Preset", "Select...", ImGuiComboFlags.HeightRegular) then
                 for (presetName, preset) in WeatherState.presets do
                     if ImGui.Selectable presetName then
                         append.EditContext.Snapshot (ChangeProperty (None, nameof Entity.WeatherTarget)) world
@@ -1054,6 +1054,17 @@ type StaticBillboardDispatcher () =
     static member Facets =
         [typeof<StaticBillboardFacet>]
 
+/// Gives an entity the base behavior of a decal.
+type DecalDispatcher () =
+    inherit Entity3dDispatcher (false, false, false)
+
+    static member Properties =
+        [define Entity.CastShadow false
+         define Entity.ShadowObstructs false]
+
+    static member Facets =
+        [typeof<DecalFacet>]
+
 /// Gives an entity the base behavior of an animated billboard.
 type AnimatedBillboardDispatcher () =
     inherit Entity3dDispatcher (false, false, false)
@@ -1068,12 +1079,43 @@ type AnimatedBillboardDispatcher () =
 type StaticModelDispatcher () =
     inherit Entity3dDispatcher (false, false, false)
 
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber : Entity
+        let staticModelPrevious = evt.Data.Previous :?> StaticModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata -> (staticModelMetadata.Bounds.Size, staticModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
     static member Facets =
         [typeof<StaticModelFacet>]
+
+    override this.Register (entity, world) =
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
 
 /// Gives an entity the base behavior of an animated model.
 type AnimatedModelDispatcher () =
     inherit Entity3dDispatcher (false, false, false)
+
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber : Entity
+        let animatedModelPrevious = evt.Data.Previous :?> AnimatedModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetAnimatedModelMetadata animatedModelPrevious with
+            | ValueSome animatedModelMetadata -> (animatedModelMetadata.Bounds.Size, animatedModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
 
     static member Properties =
         [define Entity.ShadowObstructs false]
@@ -1081,12 +1123,28 @@ type AnimatedModelDispatcher () =
     static member Facets =
         [typeof<AnimatedModelFacet>]
 
+    override this.Register (entity, world) =
+        World.monitor (nameof updateBounds) entity.AnimatedModel.ChangeEvent entity world
+
 /// Gives an entity the base behavior of physics-driven sensor model.
 type SensorModelDispatcher () =
     inherit Entity3dDispatcher (true, false, false)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let staticModelPrevious = evt.Data.Previous :?> StaticModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata -> (staticModelMetadata.Bounds.Size, staticModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         match bodyShape with
@@ -1099,6 +1157,9 @@ type SensorModelDispatcher () =
                       PropertiesOpt = staticModelShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static member Facets =
@@ -1112,6 +1173,11 @@ type SensorModelDispatcher () =
          define Entity.NavShape EmptyNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelShape staticModelShape when staticModelShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.BodyShape.ChangeEvent entity world
 
@@ -1119,8 +1185,21 @@ type SensorModelDispatcher () =
 type RigidModelDispatcher () =
     inherit Entity3dDispatcher (true, false, false)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let staticModelPrevious = evt.Data.Previous :?> StaticModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata -> (staticModelMetadata.Bounds.Size, staticModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         match bodyShape with
@@ -1133,6 +1212,9 @@ type RigidModelDispatcher () =
                       PropertiesOpt = staticModelShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static let updateNavShape (evt : Event<ChangeData, Entity>) (world : World) =
@@ -1152,6 +1234,11 @@ type RigidModelDispatcher () =
          define Entity.NavShape ContourNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelShape staticModelShape when staticModelShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.BodyShape.ChangeEvent entity world
         World.monitor (nameof updateNavShape) entity.BodyType.ChangeEvent entity world
@@ -1160,15 +1247,56 @@ type RigidModelDispatcher () =
 type StaticModelSurfaceDispatcher () =
     inherit Entity3dDispatcher (false, false, false)
 
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber : Entity
+        let (staticModelPrevious, surfaceIndexPrevious) =
+            if evt.Data.Name = nameof Entity.StaticModel
+            then (evt.Data.Previous :?> StaticModel AssetTag, entity.GetSurfaceIndex world)
+            else (entity.GetStaticModel world, evt.Data.Previous :?> int)
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata when surfaceIndexPrevious > -1 && surfaceIndexPrevious < staticModelMetadata.Surfaces.Length ->
+                let bounds = staticModelMetadata.Surfaces[surfaceIndexPrevious].SurfaceBounds
+                (bounds.Size, bounds.Center)
+            | ValueSome _ | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
     static member Facets =
         [typeof<StaticModelSurfaceFacet>]
+
+    override this.Register (entity, world) =
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+        World.monitor (nameof updateBounds) entity.SurfaceIndex.ChangeEvent entity world
 
 /// Gives an entity the base behavior of an indexed, physics-driven sensor model.
 type SensorModelSurfaceDispatcher () =
     inherit Entity3dDispatcher (true, false, false)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let (staticModelPrevious, surfaceIndexPrevious) =
+            if evt.Data.Name = nameof Entity.StaticModel
+            then (evt.Data.Previous :?> StaticModel AssetTag, entity.GetSurfaceIndex world)
+            else (entity.GetStaticModel world, evt.Data.Previous :?> int)
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata when surfaceIndexPrevious > -1 && surfaceIndexPrevious < staticModelMetadata.Surfaces.Length ->
+                let bounds = staticModelMetadata.Surfaces[surfaceIndexPrevious].SurfaceBounds
+                (bounds.Size, bounds.Center)
+            | ValueSome _ | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         let surfaceIndex = entity.GetSurfaceIndex world
@@ -1183,6 +1311,9 @@ type SensorModelSurfaceDispatcher () =
                       PropertiesOpt = staticModelSurfaceShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelSurfaceShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static member Facets =
@@ -1196,6 +1327,12 @@ type SensorModelSurfaceDispatcher () =
          define Entity.NavShape EmptyNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelSurfaceShape staticModelSurfaceShape when staticModelSurfaceShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+        World.monitor (nameof updateBounds) entity.SurfaceIndex.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.SurfaceIndex.ChangeEvent entity world
 
@@ -1203,8 +1340,26 @@ type SensorModelSurfaceDispatcher () =
 type RigidModelSurfaceDispatcher () =
     inherit Entity3dDispatcher (true, false, false)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let (staticModelPrevious, surfaceIndexPrevious) =
+            if evt.Data.Name = nameof Entity.StaticModel
+            then (evt.Data.Previous :?> StaticModel AssetTag, entity.GetSurfaceIndex world)
+            else (entity.GetStaticModel world, evt.Data.Previous :?> int)
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata when surfaceIndexPrevious > -1 && surfaceIndexPrevious < staticModelMetadata.Surfaces.Length ->
+                let bounds = staticModelMetadata.Surfaces[surfaceIndexPrevious].SurfaceBounds
+                (bounds.Size, bounds.Center)
+            | ValueSome _ | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         let surfaceIndex = entity.GetSurfaceIndex world
@@ -1219,6 +1374,9 @@ type RigidModelSurfaceDispatcher () =
                       PropertiesOpt = staticModelSurfaceShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelSurfaceShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static member Facets =
@@ -1231,6 +1389,12 @@ type RigidModelSurfaceDispatcher () =
          define Entity.NavShape ContourNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelSurfaceShape staticModelSurfaceShape when staticModelSurfaceShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+        World.monitor (nameof updateBounds) entity.SurfaceIndex.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.SurfaceIndex.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.BodyShape.ChangeEvent entity world
@@ -1331,21 +1495,16 @@ type Character3dDispatcher () =
         let leftness = linearVelocity.Dot -rotation.Right
         let turnRightness = if angularVelocity.Y < 0.0f then -angularVelocity.Y * 0.5f else 0.0f
         let turnLeftness = if angularVelocity.Y > 0.0f then angularVelocity.Y * 0.5f else 0.0f
-        let animations =
-            [Animation.make GameTime.zero None "Idle" Loop 1.0f 1.0f None]
-        let animations =
-            if forwardness >= 0.01f then Animation.make GameTime.zero None "WalkForward" Loop 1.0f (max 0.025f forwardness) None :: animations
-            elif backness >= 0.01f then Animation.make GameTime.zero None "WalkBack" Loop 1.0f (max 0.025f backness) None :: animations
-            else animations
-        let animations =
-            if rightness >= 0.01f then Animation.make GameTime.zero None "WalkRight" Loop 1.0f (max 0.025f rightness) None :: animations
-            elif leftness >= 0.01f then Animation.make GameTime.zero None "WalkLeft" Loop 1.0f (max 0.025f leftness) None :: animations
-            else animations
-        let animations =
-            if turnRightness >= 0.01f then Animation.make GameTime.zero None "TurnRight" Loop 1.0f (max 0.025f turnRightness) None :: animations
-            elif turnLeftness >= 0.01f then Animation.make GameTime.zero None "TurnLeft" Loop 1.0f (max 0.025f turnLeftness) None :: animations
-            else animations
-        entity.SetAnimations (List.toArray animations) world
+        let animation =
+            Animation.makeMix
+                [|(1.0f, Animation.loop GameTime.zero None "Idle")
+                  if forwardness >= 0.01f then (max 0.025f forwardness, Animation.loop GameTime.zero None "WalkForward")
+                  elif backness >= 0.01f then (max 0.025f backness, Animation.loop GameTime.zero None "WalkBack")
+                  if rightness >= 0.01f then (max 0.025f rightness, Animation.loop GameTime.zero None "WalkRight")
+                  elif leftness >= 0.01f then (max 0.025f leftness, Animation.loop GameTime.zero None "WalkLeft")
+                  if turnRightness >= 0.01f then (max 0.025f turnRightness, Animation.loop GameTime.zero None "TurnRight")
+                  elif turnLeftness >= 0.01f then (max 0.025f turnLeftness, Animation.loop GameTime.zero None "TurnLeft")|]
+        entity.SetAnimation animation world
 
 /// Gives an entity the base behavior of a physics-driven 3d joint.
 type BodyJoint3dDispatcher () =
@@ -1421,25 +1580,8 @@ type Nav3dConfigDispatcher () =
         | ViewportOverlay _ ->
             let nav3d = World.getScreenNav3d entity.Screen world
             match nav3d.Nav3dMeshOpt with
-            | Some (_, nbrData, _, _) ->
-
-                // edge color compute lambda
-                let computeEdgeColor (edge : Segment3) =
-                    let middleY = (edge.A.Y + edge.B.Y) * 0.5f
-                    let height = Math.Lerp (0.0f, 1.0f, (middleY - nbrData.NavEdgesMinY) / (nbrData.NavEdgesMaxY - nbrData.NavEdgesMinY))
-                    Color (1.0f, 1.0f - height, height, 1.0f)
-
-                // draw edges and points
-                World.imGuiSegments3dPlus nbrData.NavInteriorEdges 1.0f computeEdgeColor world
-                World.imGuiSegments3dPlus nbrData.NavExteriorEdges 1.0f computeEdgeColor world
-
+            | Some (_, navDataCached, _, _) ->
+                World.renderTriangles3d navDataCached.NavTriangles world
+                World.renderSegments3d navDataCached.NavBorders world
             | None -> ()
         | _ -> ()
-
-/// Enables common operations on 3D entities that intersect this entity's bounds.
-/// TODO: P1: implement EditAreaDispatcher for 2D entities.
-type EditVolumeDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
-
-    static member Facets =
-        [typeof<EditVolumeFacet>]

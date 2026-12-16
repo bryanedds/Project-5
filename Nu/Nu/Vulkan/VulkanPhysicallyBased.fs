@@ -115,6 +115,18 @@ type ShadowFragStruct =
     [<FieldOffset(12)>] val mutable lightShadowExponent : single
     [<FieldOffset(16)>] val mutable ditherOrigin : Vector2 // shadow map pixel of the world origin, anchoring dither
 
+/// The morph target counts of an animated surface, laid out as the head of the animated shaders' MorphTargetsUniform.
+[<Struct; StructLayout (LayoutKind.Explicit, Size = 16)>]
+type MorphTargetsStruct =
+    [<FieldOffset(0)>] val mutable morphTargetCount : int
+    [<FieldOffset(4)>] val mutable morphTargetActiveCount : int
+
+/// An active morph target of an animated surface, laid out as the animated shaders' MorphTargetStruct.
+[<Struct; StructLayout (LayoutKind.Explicit, Size = 16)>]
+type MorphTargetStruct =
+    [<FieldOffset(0)>] val mutable target : int
+    [<FieldOffset(4)>] val mutable weight : single
+
 [<Struct; StructLayout (LayoutKind.Explicit)>]
 type TerrainStruct =
     [<FieldOffset(0)>] val mutable layersCount : int
@@ -124,16 +136,14 @@ type TerrainStruct =
     [<FieldOffset(16)>] val mutable lightShadowExponent : single
     [<FieldOffset(20)>] val mutable lightShadowDensity : single
 
-/// How a terrain patch's vertices morph onto coarser grids, each choosing its grid by its distance from the origin and
-/// its facing.
+/// How a terrain's quadtree patches morph their vertices onto the next coarser level's by their distance from the
+/// origin, as in CDLOD (Strugar, 2009).
 [<Struct; StructLayout (LayoutKind.Explicit)>]
 type TerrainMorphStruct =
     [<FieldOffset(0)>] val mutable origin : Vector3 // where distances are measured from, the top-level eye's center
-    [<FieldOffset(12)>] val mutable pixelsPerMeter : single // pixels a meter spans one meter in front of the origin
-    [<FieldOffset(16)>] val mutable patchOffset : Vector2i // grid offset of the patch in the terrain
-    [<FieldOffset(24)>] val mutable patchResolutionX : int // vertices along each row of the patch
-    [<FieldOffset(28)>] val mutable levelsMax : int // coarsest grid, each level doubling the grid's spacing
-    [<FieldOffset(32)>] val mutable cellPixels : single // fewest pixels a grid cell spans before it coarsens
+    [<FieldOffset(12)>] val mutable cellSize : single // edge length of the cells of the terrain's finest level
+    [<FieldOffset(16)>] val mutable resolution : Vector2i // vertices along each side of the full-resolution grid
+    [<FieldOffset(24)>] val mutable levelMax : int // coarsest level, each level doubling the last's cell size
 
 [<Struct; StructLayout (LayoutKind.Explicit)>]
 type Lighting3dStruct =
@@ -210,12 +220,7 @@ type Lighting3d2Struct =
     [<FieldOffset(28)>] val mutable lightsCount : int
     [<FieldOffset(32)>] val mutable shadowNear : single
     [<FieldOffset(36)>] val mutable shadowCascadeSplitLambda : single
-    [<FieldOffset(40)>] val mutable cloudShadowCenterX : single
-    [<FieldOffset(44)>] val mutable cloudShadowCenterZ : single
-    [<FieldOffset(48)>] val mutable cloudShadowSpan : single
-    [<FieldOffset(52)>] val mutable cloudShadowEnabled : int
-    [<FieldOffset(56)>] val mutable cloudShadowGroundHeight : single
-    [<FieldOffset(64)>] val mutable lightShadowExponents : Vector4
+    [<FieldOffset(48)>] val mutable lightShadowExponents : Vector4
 
 [<Struct; StructLayout (LayoutKind.Explicit, Size = 64)>]
 type LightMapStruct =
@@ -256,6 +261,32 @@ type SsaoStruct =
     [<FieldOffset(16)>] val mutable radius : single
     [<FieldOffset(20)>] val mutable distanceMax : single
     [<FieldOffset(24)>] val mutable sampleCount : int
+
+/// The ssgi pass's uniform values, laid out as the deferred ssgi shader's SsgiStruct.
+[<Struct; StructLayout (LayoutKind.Explicit)>]
+type SsgiStruct =
+    [<FieldOffset(0)>] val mutable intensity : single
+    [<FieldOffset(4)>] val mutable distanceMax : single
+    [<FieldOffset(8)>] val mutable rayThickness : single
+    [<FieldOffset(12)>] val mutable luminanceMax : single
+    [<FieldOffset(16)>] val mutable sampleCount : int
+    [<FieldOffset(20)>] val mutable stepCount : int
+    [<FieldOffset(24)>] val mutable frameIndex : int
+
+/// The ssgi filter pass's uniform values, laid out as the deferred ssgi filter shader's SsgiFilterStruct.
+[<Struct; StructLayout (LayoutKind.Explicit)>]
+type SsgiFilterStruct =
+    [<FieldOffset(0)>] val mutable scale : Vector2
+
+/// The ssgi temporal pass's uniform values, laid out as the deferred ssgi temporal shader's SsgiTemporalStruct.
+[<Struct; StructLayout (LayoutKind.Explicit)>]
+type SsgiTemporalStruct =
+    [<FieldOffset(0)>] val mutable viewProjectionPrevious : Matrix4x4
+    [<FieldOffset(64)>] val mutable eyeCenterPrevious : Vector3
+    [<FieldOffset(76)>] val mutable blend : single
+    [<FieldOffset(80)>] val mutable clipGamma : single
+    [<FieldOffset(84)>] val mutable historyValid : int
+    [<FieldOffset(88)>] val mutable depthTolerance : single
 
 /// The ssrl pass's uniform values, laid out as the deferred ssrl shader's SsrlStruct.
 [<Struct; StructLayout (LayoutKind.Explicit)>]
@@ -354,6 +385,9 @@ type PhysicallyBasedAttachments3d =
       EnvironmentFilterAttachment : Texture
       SsaoUnfilteredAttachment : Texture
       SsaoFilteredAttachment : Texture
+      SsgiUnfilteredAttachment : Texture
+      SsgiFilteredAttachment : Texture
+      SsgiTemporalAttachments : (Texture * Texture) array
       SsrlAttachments : Texture * Texture
       SsrlTemporalAttachments : (Texture * Texture) array
       ColoringAttachments : Texture * Texture
@@ -534,6 +568,12 @@ type PhysicallyBasedMaterialProperties =
           UserDefinedSetting6 = 0.0f
           UserDefinedSetting7 = 0.0f }
 
+/// Describes the morph targets of some physically-based animated geometry that are loaded into VRAM, as each vertex's
+/// offsets of position, normal and tangent toward each target.
+type PhysicallyBasedMorphTargets =
+    { TargetCount : int // zero for geometry of a mesh that doesn't share the morph targets of its model's first mesh
+      OffsetBuffer : VulkanBuffer }
+
 /// Describes some physically-based geometry that's loaded into VRAM.
 type PhysicallyBasedGeometry =
     { Bounds : Box3
@@ -544,7 +584,8 @@ type PhysicallyBasedGeometry =
       mutable TrianglesCached : Vector3 array option
       VertexBuffer : VulkanBuffer
       InstanceBuffer : VulkanBuffer
-      IndexBuffer : VulkanBuffer }
+      IndexBuffer : VulkanBuffer
+      MorphTargetsOpt : PhysicallyBasedMorphTargets voption } // present on animated geometry, even without targets
 
     /// Lazily access triangles, building them from Vertices and Indices if needed.
     member this.Triangles =
@@ -832,6 +873,7 @@ type PhysicallyBasedModel =
 /// Describes a physically-based depth pipeline that's loaded into GPU.
 type PhysicallyBasedShadowPipeline =
     { ShadowVertUniform : VulkanBuffer
+      MorphTargetUniform : VulkanBuffer
       BoneUniform : VulkanBuffer
       ShadowFragUniform : VulkanBuffer
       Pipeline : Pipeline }
@@ -840,6 +882,7 @@ type PhysicallyBasedShadowPipeline =
 type PhysicallyBasedPipeline =
     { Eye3dUniform : VulkanBuffer
       Lighting3dUniform : VulkanBuffer
+      MorphTargetUniform : VulkanBuffer
       BoneUniform : VulkanBuffer
       LightMapUniform : VulkanBuffer
       Lighting3d3Uniform : VulkanBuffer
@@ -899,6 +942,23 @@ type PhysicallyBasedDeferredEnvironmentFilterPipeline =
 type PhysicallyBasedDeferredSsaoPipeline =
     { Eye3dUniform : VulkanBuffer
       SsaoUniform : VulkanBuffer
+      Pipeline : Pipeline }
+
+/// Describes the ssgi pass of a deferred physically-based pipeline that's loaded into GPU.
+type PhysicallyBasedDeferredSsgiPipeline =
+    { Eye3dUniform : VulkanBuffer
+      SsgiUniform : VulkanBuffer
+      Pipeline : Pipeline }
+
+/// Describes the ssgi filter pass of a deferred physically-based pipeline that's loaded into GPU.
+type PhysicallyBasedDeferredSsgiFilterPipeline =
+    { SsgiFilterUniform : VulkanBuffer
+      Pipeline : Pipeline }
+
+/// Describes the ssgi temporal pass of a deferred physically-based pipeline that's loaded into GPU.
+type PhysicallyBasedDeferredSsgiTemporalPipeline =
+    { Eye3dUniform : VulkanBuffer
+      SsgiTemporalUniform : VulkanBuffer
       Pipeline : Pipeline }
 
 /// Describes the ssrl pass of a deferred physically-based pipeline that's loaded into GPU.
@@ -1074,6 +1134,9 @@ type PhysicallyBasedPipelines =
       DeferredIrradiancePipeline : PhysicallyBasedDeferredIrradiancePipeline
       DeferredEnvironmentFilterPipeline : PhysicallyBasedDeferredEnvironmentFilterPipeline
       DeferredSsaoPipeline : PhysicallyBasedDeferredSsaoPipeline
+      DeferredSsgiPipeline : PhysicallyBasedDeferredSsgiPipeline
+      DeferredSsgiFilterPipeline : PhysicallyBasedDeferredSsgiFilterPipeline
+      DeferredSsgiTemporalPipeline : PhysicallyBasedDeferredSsgiTemporalPipeline
       DeferredSsrlPipeline : PhysicallyBasedDeferredSsrlPipeline
       DeferredSsrlTemporalPipeline : PhysicallyBasedDeferredSsrlTemporalPipeline
       DeferredColoringPipeline : PhysicallyBasedDeferredColoringPipeline
@@ -1151,17 +1214,11 @@ module PhysicallyBased =
               Pipeline.attribute 21 Single4 (48 * sizeof<single>)
               Pipeline.attribute 22 Single4 (52 * sizeof<single>)|]|]
 
-    // terrain vertex definition
+    // terrain vertex definition, the vertices being read from storage by the vertex shader at the points of its
+    // quadtree patches' grids, which it finds from their indices
     let TerrainVertexFieldCount = 19
     let TerrainVertices =
-        [|Pipeline.vertex 0 (TerrainVertexFieldCount * sizeof<single>) VkVertexInputRate.Vertex
-            [|Pipeline.attribute 0 Single3 0
-              Pipeline.attribute 1 Single2 12
-              Pipeline.attribute 2 Single3 20
-              Pipeline.attribute 3 Single3 32
-              Pipeline.attribute 4 Single4 44
-              Pipeline.attribute 5 Single4 60|]
-          Pipeline.vertex 1 (Constants.Render.InstanceFieldCount * sizeof<single>) VkVertexInputRate.Instance
+        [|Pipeline.vertex 1 (Constants.Render.InstanceFieldCount * sizeof<single>) VkVertexInputRate.Instance
             [|Pipeline.attribute 6 Single4 0
               Pipeline.attribute 7 Single4 (4 * sizeof<single>)
               Pipeline.attribute 8 Single4 (8 * sizeof<single>)
@@ -1268,6 +1325,15 @@ module PhysicallyBased =
         let ssaoUnfilteredAttachment = Attachment.createColorAttachment Texture2d ssaoUsageFlags R16f Red ssaoResolution.X ssaoResolution.Y context
         let ssaoFilteredAttachment = Attachment.createColorAttachment Texture2d ssaoUsageFlags R16f Red ssaoResolution.X ssaoResolution.Y context
 
+        // create ssgi attachments, its temporal ones each a history and the eye distances it was found at
+        let ssgiResolution = geometryViewport.SsgiResolution
+        let ssgiUnfilteredAttachment = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba ssgiResolution.X ssgiResolution.Y context
+        let ssgiFilteredAttachment = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba ssgiResolution.X ssgiResolution.Y context
+        let ssgiTemporalAttachments =
+            Array.init 2 (fun _ ->
+                (Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba ssgiResolution.X ssgiResolution.Y context,
+                 Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled R32f Red ssgiResolution.X ssgiResolution.Y context))
+
         // create ssrl attachments
         let ssrlAttachments = Attachment.createSsrlAttachments geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y context
         let ssrlTemporalAttachments = Attachment.createSsrlTemporalAttachments geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y context
@@ -1310,6 +1376,9 @@ module PhysicallyBased =
           EnvironmentFilterAttachment = environmentfilterAttachment
           SsaoUnfilteredAttachment = ssaoUnfilteredAttachment
           SsaoFilteredAttachment = ssaoFilteredAttachment
+          SsgiUnfilteredAttachment = ssgiUnfilteredAttachment
+          SsgiFilteredAttachment = ssgiFilteredAttachment
+          SsgiTemporalAttachments = ssgiTemporalAttachments
           SsrlAttachments = ssrlAttachments
           SsrlTemporalAttachments = ssrlTemporalAttachments
           ColoringAttachments = coloringAttachments
@@ -1349,6 +1418,11 @@ module PhysicallyBased =
         Attachment.updateEnvironmentFilterAttachmentSize geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y attachments.EnvironmentFilterAttachment context
         Attachment.updateColorAttachmentSize geometryViewport.SsaoResolution.X geometryViewport.SsaoResolution.Y attachments.SsaoUnfilteredAttachment context
         Attachment.updateColorAttachmentSize geometryViewport.SsaoResolution.X geometryViewport.SsaoResolution.Y attachments.SsaoFilteredAttachment context
+        Attachment.updateColorAttachmentSize geometryViewport.SsgiResolution.X geometryViewport.SsgiResolution.Y attachments.SsgiUnfilteredAttachment context
+        Attachment.updateColorAttachmentSize geometryViewport.SsgiResolution.X geometryViewport.SsgiResolution.Y attachments.SsgiFilteredAttachment context
+        for (historyTexture, historyDistanceTexture) in attachments.SsgiTemporalAttachments do
+            Attachment.updateColorAttachmentSize geometryViewport.SsgiResolution.X geometryViewport.SsgiResolution.Y historyTexture context
+            Attachment.updateColorAttachmentSize geometryViewport.SsgiResolution.X geometryViewport.SsgiResolution.Y historyDistanceTexture context
         Attachment.updateSsrlAttachmentsSize geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y attachments.SsrlAttachments context
         Attachment.updateSsrlTemporalAttachmentsSize geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y attachments.SsrlTemporalAttachments context
         Attachment.updateColoringAttachmentsSize geometryViewport.Bounds.Size.X geometryViewport.Bounds.Size.Y attachments.ColoringAttachments context
@@ -1391,10 +1465,37 @@ module PhysicallyBased =
         Attachment.destroyEnvironmentFilterAttachment attachments.EnvironmentFilterAttachment context
         Attachment.destroyColorAttachment attachments.SsaoUnfilteredAttachment context
         Attachment.destroyColorAttachment attachments.SsaoFilteredAttachment context
+        Attachment.destroyColorAttachment attachments.SsgiUnfilteredAttachment context
+        Attachment.destroyColorAttachment attachments.SsgiFilteredAttachment context
+        for (historyTexture, historyDistanceTexture) in attachments.SsgiTemporalAttachments do
+            Attachment.destroyColorAttachment historyTexture context
+            Attachment.destroyColorAttachment historyDistanceTexture context
         Attachment.destroySsrlAttachments attachments.SsrlAttachments context
         Attachment.destroySsrlTemporalAttachments attachments.SsrlTemporalAttachments context
         Attachment.destroyColoringAttachments attachments.ColoringAttachments context
         Attachment.destroyCompositionAttachment attachments.CompositionAttachment context
+
+    /// Create a mesh for physically-based full screen rendering, a single triangle overhanging the screen, which spares the
+    /// duplicate shading that two triangles' shared diagonal causes.
+    let createPhysicallyBasedFullScreenMesh () =
+
+        // make vertex data, the triangle overhanging the screen so that its texture coordinates span 0 to 1 across it
+        let vertexData =
+            [|
+                (*   positions   *)         (* tex coords *)    (* tex coords 2 *)  (* tex coords 3 *)  (*    normals    *)     (*    tangents   *)     (*   colors   *)
+                -1.0f; -1.0f; +0.0f;        0.0f; 0.0f;         0.0f; 0.0f;         0.0f; 0.0f;         0.0f;  0.0f;  1.0f;     1.0f;  0.0f;  0.0f;     0.0f; 0.0f; 0.0f; 0.0f // bottom-left
+                +3.0f; -1.0f; +0.0f;        2.0f; 0.0f;         0.0f; 0.0f;         0.0f; 0.0f;         0.0f;  0.0f;  1.0f;     1.0f;  0.0f;  0.0f;     0.0f; 0.0f; 0.0f; 0.0f // past bottom-right
+                -1.0f; +3.0f; +0.0f;        0.0f; 2.0f;         0.0f; 0.0f;         0.0f; 0.0f;         0.0f;  0.0f;  1.0f;     1.0f;  0.0f;  0.0f;     0.0f; 0.0f; 0.0f; 0.0f // past top-left
+            |]
+
+        // make index data trivially
+        let indexData = Array.init 3 id
+
+        // make bounds trivially
+        let bounds = box3 (v3 -1.0f -1.0f 0.0f) (v3 4.0f 4.0f 0.0f)
+
+        // fin
+        (vertexData, indexData, bounds)
 
     /// Create a mesh for a physically-based quad.
     let createPhysicallyBasedQuadMesh () =
@@ -1468,14 +1569,40 @@ module PhysicallyBased =
         // fin
         (vertexData, indexData, bounds)
 
+    /// Attempt to create texture data from a texture embedded in an assimp scene, as its *0 file path refers to its first.
+    let tryCreateTextureDataEmbedded (scene : Assimp.Scene) (textureFilePath : string) =
+        match Int32.TryParse (textureFilePath.Substring 1) with
+        | (true, textureIndex) when textureIndex >= 0 && textureIndex < scene.TextureCount ->
+            let texture = scene.Textures[textureIndex]
+            if texture.IsCompressed then
+                TextureData.tryCreateFromBytes texture.CompressedData
+            elif texture.HasNonCompressedData then
+                let bytes = Array.zeroCreate<byte> (texture.Width * texture.Height * 4)
+                for i in 0 .. dec texture.NonCompressedData.Length do
+                    let texel = texture.NonCompressedData[i]
+                    bytes[i * 4] <- texel.B
+                    bytes[i * 4 + 1] <- texel.G
+                    bytes[i * 4 + 2] <- texel.R
+                    bytes[i * 4 + 3] <- texel.A
+                Some (TextureDataDotNet (TextureMetadata.make texture.Width texture.Height, bytes))
+            else None
+        | (_, _) -> None
+
     /// Create physically-based material from an assimp mesh, falling back on defaults in case of missing textures.
     /// Uses file name-based inferences to look for texture files in case the ones that were hard-coded in the model
-    /// files can't be located.
+    /// files can't be located. Textures embedded in the model, as in a glb file, are referred to as *0, *1 and so on.
     /// Thread-safe if contextOpt = None.
-    let createPhysicallyBasedMaterial dirPath defaultMaterial (textureClient : TextureClient) (material : Assimp.Material) contextOpt =
+    let createPhysicallyBasedMaterial (modelFilePath : string) defaultMaterial (textureClient : TextureClient) (scene : Assimp.Scene) (material : Assimp.Material) contextOpt =
 
         // compute the directory string to prefix to a local asset file path
+        let dirPath = PathF.GetDirectoryName modelFilePath
         let dirPrefix = if dirPath <> "" then dirPath + "/" else ""
+
+        // create a texture from its file or else from the model when embedded there
+        let tryCreateTexture (textureFilePath : string) context =
+            if textureFilePath.StartsWith "*"
+            then textureClient.TryCreateTextureEmbedded modelFilePath textureFilePath (fun () -> tryCreateTextureDataEmbedded scene textureFilePath) RenderThread context
+            else textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression textureFilePath) (dirPrefix + textureFilePath) RenderThread context
 
         // attempt to load albedo info
         let albedo =
@@ -1489,7 +1616,7 @@ module PhysicallyBased =
                 if isNull albedoTextureSlotB.FilePath then ""
                 else albedoTextureSlotB.FilePath
             else albedoTextureSlotA.FilePath
-        if albedoTextureSlotFilePath <> "" then
+        if albedoTextureSlotFilePath <> "" && not (albedoTextureSlotFilePath.StartsWith "*") then // NOTE: embedded textures aren't files.
             albedoTextureSlotFilePath <- PathF.Normalize albedoTextureSlotFilePath
             let individualPaths = albedoTextureSlotFilePath.Split "/"
             let possibleFilePaths =
@@ -1511,7 +1638,7 @@ module PhysicallyBased =
         let albedoTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression albedoTextureSlotFilePath) (dirPrefix + albedoTextureSlotFilePath) RenderThread context with
+                match tryCreateTexture albedoTextureSlotFilePath context with
                 | Right texture -> texture
                 | Left _ -> defaultMaterial.AlbedoTexture
             | None -> defaultMaterial.AlbedoTexture
@@ -1571,28 +1698,28 @@ module PhysicallyBased =
         let roughnessTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression roughnessTextureSlot.FilePath) (dirPrefix + roughnessTextureSlot.FilePath) RenderThread context with
+                match tryCreateTexture roughnessTextureSlot.FilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression gTextureFilePath) (dirPrefix + gTextureFilePath) RenderThread context with
+                    match tryCreateTexture gTextureFilePath context with
                     | Right texture -> texture
                     | Left _ ->
-                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression sTextureFilePath) (dirPrefix + sTextureFilePath) RenderThread context with
+                        match tryCreateTexture sTextureFilePath context with
                         | Right texture -> texture
                         | Left _ ->
-                            match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression g_mTextureFilePath) (dirPrefix + g_mTextureFilePath) RenderThread context with
+                            match tryCreateTexture g_mTextureFilePath context with
                             | Right texture -> texture
                             | Left _ ->
-                                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression g_m_aoTextureFilePath) (dirPrefix + g_m_aoTextureFilePath) RenderThread context with
+                                match tryCreateTexture g_m_aoTextureFilePath context with
                                 | Right texture -> texture
                                 | Left _ ->
-                                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression roughnessTextureFilePath) (dirPrefix + roughnessTextureFilePath) RenderThread context with
+                                    match tryCreateTexture roughnessTextureFilePath context with
                                     | Right texture -> texture
                                     | Left _ ->
-                                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression rmTextureFilePath) (dirPrefix + rmTextureFilePath) RenderThread context with
+                                        match tryCreateTexture rmTextureFilePath context with
                                         | Right texture -> texture
                                         | Left _ ->
-                                            match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression rmaTextureFilePath) (dirPrefix + rmaTextureFilePath) RenderThread context with
+                                            match tryCreateTexture rmaTextureFilePath context with
                                             | Right texture -> texture
                                             | Left _ -> defaultMaterial.RoughnessTexture
             | None -> defaultMaterial.RoughnessTexture
@@ -1606,28 +1733,28 @@ module PhysicallyBased =
         let metallicTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression metallicTextureSlot.FilePath) (dirPrefix + metallicTextureSlot.FilePath) RenderThread context with
+                match tryCreateTexture metallicTextureSlot.FilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression mTextureFilePath) (dirPrefix + mTextureFilePath) RenderThread context with
+                    match tryCreateTexture mTextureFilePath context with
                     | Right texture -> texture
                     | Left _ ->
-                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression g_mTextureFilePath) (dirPrefix + g_mTextureFilePath) RenderThread context with
+                        match tryCreateTexture g_mTextureFilePath context with
                         | Right texture -> texture
                         | Left _ ->
-                            match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression g_m_aoTextureFilePath) (dirPrefix + g_m_aoTextureFilePath) RenderThread context with
+                            match tryCreateTexture g_m_aoTextureFilePath context with
                             | Right texture -> texture
                             | Left _ ->
-                                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression metallicTextureFilePath) (dirPrefix + metallicTextureFilePath) RenderThread context with
+                                match tryCreateTexture metallicTextureFilePath context with
                                 | Right texture -> texture
                                 | Left _ ->
-                                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression metalnessTextureFilePath) (dirPrefix + metalnessTextureFilePath) RenderThread context with
+                                    match tryCreateTexture metalnessTextureFilePath context with
                                     | Right texture -> texture
                                     | Left _ ->
-                                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression rmTextureFilePath) (dirPrefix + rmTextureFilePath) RenderThread context with
+                                        match tryCreateTexture rmTextureFilePath context with
                                         | Right texture -> texture
                                         | Left _ ->
-                                            match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression rmaTextureFilePath) (dirPrefix + rmaTextureFilePath) RenderThread context with
+                                            match tryCreateTexture rmaTextureFilePath context with
                                             | Right texture -> texture
                                             | Left _ -> defaultMaterial.MetallicTexture
             | None -> defaultMaterial.MetallicTexture
@@ -1644,25 +1771,25 @@ module PhysicallyBased =
         let ambientOcclusionTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression ambientOcclusionTextureSlotFilePath) (dirPrefix + ambientOcclusionTextureSlotFilePath) RenderThread context with
+                match tryCreateTexture ambientOcclusionTextureSlotFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression aoTextureFilePath) (dirPrefix + aoTextureFilePath) RenderThread context with
+                    match tryCreateTexture aoTextureFilePath context with
                     | Right texture -> texture
                     | Left _ ->
-                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression g_m_aoTextureFilePath) (dirPrefix + g_m_aoTextureFilePath) RenderThread context with
+                        match tryCreateTexture g_m_aoTextureFilePath context with
                         | Right texture -> texture
                         | Left _ ->
-                            match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression ambientOcclusionTextureFilePath) (dirPrefix + ambientOcclusionTextureFilePath) RenderThread context with
+                            match tryCreateTexture ambientOcclusionTextureFilePath context with
                             | Right texture -> texture
                             | Left _ ->
-                                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression occlusionTextureFilePath) (dirPrefix + occlusionTextureFilePath) RenderThread context with
+                                match tryCreateTexture occlusionTextureFilePath context with
                                 | Right texture -> texture
                                 | Left _ ->
-                                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression aoTextureFilePath') (dirPrefix + aoTextureFilePath') RenderThread context with
+                                    match tryCreateTexture aoTextureFilePath' context with
                                     | Right texture -> texture
                                     | Left _ ->
-                                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression rmaTextureFilePath) (dirPrefix + rmaTextureFilePath) RenderThread context with
+                                        match tryCreateTexture rmaTextureFilePath context with
                                         | Right texture -> texture
                                         | Left _ -> defaultMaterial.AmbientOcclusionTexture
             | None -> defaultMaterial.AmbientOcclusionTexture
@@ -1676,16 +1803,16 @@ module PhysicallyBased =
         let emissionTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression emissionTextureSlot.FilePath) (dirPrefix + emissionTextureSlot.FilePath) RenderThread context with
+                match tryCreateTexture emissionTextureSlot.FilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression eTextureFilePath) (dirPrefix + eTextureFilePath) RenderThread context with
+                    match tryCreateTexture eTextureFilePath context with
                     | Right texture -> texture
                     | Left _ ->
-                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression emissiveTextureFilePath) (dirPrefix + emissiveTextureFilePath) RenderThread context with
+                        match tryCreateTexture emissiveTextureFilePath context with
                         | Right texture -> texture
                         | Left _ ->
-                            match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression emissionTextureFilePath) (dirPrefix + emissionTextureFilePath) RenderThread context with
+                            match tryCreateTexture emissionTextureFilePath context with
                             | Right texture -> texture
                             | Left _ -> defaultMaterial.EmissionTexture
             | None -> defaultMaterial.EmissionTexture
@@ -1698,13 +1825,13 @@ module PhysicallyBased =
         let normalTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression normalTextureSlot.FilePath) (dirPrefix + normalTextureSlot.FilePath) RenderThread context with
+                match tryCreateTexture normalTextureSlot.FilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression nTextureFilePath) (dirPrefix + nTextureFilePath) RenderThread context with
+                    match tryCreateTexture nTextureFilePath context with
                     | Right texture -> texture
                     | Left _ ->
-                        match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression normalTextureFilePath) (dirPrefix + normalTextureFilePath) RenderThread context with
+                        match tryCreateTexture normalTextureFilePath context with
                         | Right texture -> texture
                         | Left _ -> defaultMaterial.NormalTexture
             | None -> defaultMaterial.NormalTexture
@@ -1731,10 +1858,10 @@ module PhysicallyBased =
         let subdermalTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression subdermalTextureFilePath) (dirPrefix + subdermalTextureFilePath) RenderThread context with
+                match tryCreateTexture subdermalTextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression subdermalTextureFilePath') (dirPrefix + subdermalTextureFilePath') RenderThread context with
+                    match tryCreateTexture subdermalTextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.SubdermalTexture
             | None -> defaultMaterial.SubdermalTexture
@@ -1744,10 +1871,10 @@ module PhysicallyBased =
         let finenessTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression finenessTextureFilePath) (dirPrefix + finenessTextureFilePath) RenderThread context with
+                match tryCreateTexture finenessTextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression finenessTextureFilePath') (dirPrefix + finenessTextureFilePath') RenderThread context with
+                    match tryCreateTexture finenessTextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.FinenessTexture
             | None -> defaultMaterial.FinenessTexture
@@ -1757,10 +1884,10 @@ module PhysicallyBased =
         let scatterTexture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression scatterTextureFilePath) (dirPrefix + scatterTextureFilePath) RenderThread context with
+                match tryCreateTexture scatterTextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression scatterTextureFilePath') (dirPrefix + scatterTextureFilePath') RenderThread context with
+                    match tryCreateTexture scatterTextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.ScatterTexture
             | None -> defaultMaterial.ScatterTexture
@@ -1796,10 +1923,10 @@ module PhysicallyBased =
         let struct (sharedSetting0, sharedImage0Texture) =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression clearCoatTextureFilePath) (dirPrefix + clearCoatTextureFilePath) RenderThread context with
+                match tryCreateTexture clearCoatTextureFilePath context with
                 | Right texture -> struct (1.0f, texture)
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression clearCoatTextureFilePath') (dirPrefix + clearCoatTextureFilePath') RenderThread context with
+                    match tryCreateTexture clearCoatTextureFilePath' context with
                     | Right texture -> struct (1.0f, texture)
                     | Left _ -> struct (0.0f, defaultMaterial.SharedImage0Texture)
             | None -> struct (0.0f, defaultMaterial.SharedImage0Texture)
@@ -1810,10 +1937,10 @@ module PhysicallyBased =
         let struct (sharedSetting1, sharedImage1Texture) =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression clearCoatRoughnessTextureFilePath) (dirPrefix + clearCoatRoughnessTextureFilePath) RenderThread context with
+                match tryCreateTexture clearCoatRoughnessTextureFilePath context with
                 | Right texture -> struct (1.0f, texture)
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression clearCoatRoughnessTextureFilePath') (dirPrefix + clearCoatRoughnessTextureFilePath') RenderThread context with
+                    match tryCreateTexture clearCoatRoughnessTextureFilePath' context with
                     | Right texture -> struct (1.0f, texture)
                     | Left _ -> struct (0.0f, defaultMaterial.SharedImage1Texture)
             | None -> struct (0.0f, defaultMaterial.SharedImage1Texture)
@@ -1824,10 +1951,10 @@ module PhysicallyBased =
         let sharedImage2Texture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression clearCoatNormalTextureFilePath) (dirPrefix + clearCoatNormalTextureFilePath) RenderThread context with
+                match tryCreateTexture clearCoatNormalTextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression clearCoatNormalTextureFilePath') (dirPrefix + clearCoatNormalTextureFilePath') RenderThread context with
+                    match tryCreateTexture clearCoatNormalTextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.SharedImage2Texture
             | None -> defaultMaterial.SharedImage2Texture
@@ -1841,30 +1968,30 @@ module PhysicallyBased =
         let userDefinedImage0Texture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression userDefinedImage0TextureFilePath) (dirPrefix + userDefinedImage0TextureFilePath) RenderThread context with
+                match tryCreateTexture userDefinedImage0TextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression userDefinedImage0TextureFilePath') (dirPrefix + userDefinedImage0TextureFilePath') RenderThread context with
+                    match tryCreateTexture userDefinedImage0TextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.UserDefinedImage0Texture
             | None -> defaultMaterial.UserDefinedImage0Texture
         let userDefinedImage1Texture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression userDefinedImage1TextureFilePath) (dirPrefix + userDefinedImage1TextureFilePath) RenderThread context with
+                match tryCreateTexture userDefinedImage1TextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression userDefinedImage1TextureFilePath') (dirPrefix + userDefinedImage1TextureFilePath') RenderThread context with
+                    match tryCreateTexture userDefinedImage1TextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.UserDefinedImage1Texture
             | None -> defaultMaterial.UserDefinedImage1Texture
         let userDefinedImage2Texture =
             match contextOpt with
             | Some context ->
-                match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression userDefinedImage2TextureFilePath) (dirPrefix + userDefinedImage2TextureFilePath) RenderThread context with
+                match tryCreateTexture userDefinedImage2TextureFilePath context with
                 | Right texture -> texture
                 | Left _ ->
-                    match textureClient.TryCreateTextureFiltered true (Hl.inferTextureCompression userDefinedImage2TextureFilePath') (dirPrefix + userDefinedImage2TextureFilePath') RenderThread context with
+                    match tryCreateTexture userDefinedImage2TextureFilePath' context with
                     | Right texture -> texture
                     | Left _ -> defaultMaterial.UserDefinedImage2Texture
             | None -> defaultMaterial.UserDefinedImage2Texture
@@ -1981,12 +2108,12 @@ module PhysicallyBased =
 
     /// Attempt to create physically-based material from an assimp scene.
     /// Thread-safe if contextOpt = None.
-    let tryCreatePhysicallyBasedMaterials dirPath defaultMaterial textureClient (scene : Assimp.Scene) contextOpt =
+    let tryCreatePhysicallyBasedMaterials modelFilePath defaultMaterial textureClient (scene : Assimp.Scene) contextOpt =
         let mutable errorOpt = None
         let materials = Array.zeroCreate scene.Materials.Count
         for i in 0 .. dec scene.Materials.Count do
             if Option.isNone errorOpt then
-                let (material, properties) = createPhysicallyBasedMaterial dirPath defaultMaterial textureClient scene.Materials[i] contextOpt
+                let (material, properties) = createPhysicallyBasedMaterial modelFilePath defaultMaterial textureClient scene scene.Materials[i] contextOpt
                 materials[i] <- (material, properties)
         match errorOpt with
         | Some error -> Left error
@@ -2037,6 +2164,27 @@ module PhysicallyBased =
 
         // fin
         (vertexData, indexData, bounds)
+
+    /// Create the morph target offsets of an assimp mesh, by vertex and then by morph target, each offset being a
+    /// position, normal and tangent offset padded to four floats apiece.
+    let createPhysicallyBasedMorphTargetOffsets (mesh : Assimp.Mesh) =
+        let morphTargets = mesh.MeshAnimationAttachments
+        let targetCount = morphTargets.Count
+        let offsetData = Array.zeroCreate<single> (max 1 (mesh.VertexCount * targetCount) * 12) // one at least to bind
+        for t in 0 .. dec targetCount do
+            let morphTarget = morphTargets[t]
+            for v in 0 .. dec mesh.VertexCount do
+                let o = (v * targetCount + t) * 12
+                if v < morphTarget.Vertices.Count then
+                    let delta = morphTarget.Vertices[v] - mesh.Vertices[v]
+                    offsetData[o] <- delta.X; offsetData[o+1] <- delta.Y; offsetData[o+2] <- delta.Z
+                if v < morphTarget.Normals.Count && v < mesh.Normals.Count then
+                    let delta = morphTarget.Normals[v] - mesh.Normals[v]
+                    offsetData[o+4] <- delta.X; offsetData[o+5] <- delta.Y; offsetData[o+6] <- delta.Z
+                if v < morphTarget.Tangents.Count && v < mesh.Tangents.Count then
+                    let delta = morphTarget.Tangents[v] - mesh.Tangents[v]
+                    offsetData[o+8] <- delta.X; offsetData[o+9] <- delta.Y; offsetData[o+10] <- delta.Z
+        (targetCount, offsetData)
 
     /// Create physically-based animated mesh from an assimp mesh.
     let createPhysicallyBasedAnimatedMesh indexData (mesh : Assimp.Mesh) =
@@ -2182,10 +2330,16 @@ module PhysicallyBased =
               TrianglesCached = None
               VertexBuffer = vertexBuffer
               InstanceBuffer = instanceBuffer
-              IndexBuffer = indexBuffer }
+              IndexBuffer = indexBuffer
+              MorphTargetsOpt = ValueNone }
 
         // fin
         geometry
+
+    /// Create physically-based full screen geometry.
+    let createPhysicallyBasedFullScreenGeometry contextOpt =
+        let (vertexData, indexData, bounds) = createPhysicallyBasedFullScreenMesh ()
+        createPhysicallyBasedStaticGeometry VkPrimitiveTopology.TriangleList (vertexData.AsMemory ()) (indexData.AsMemory ()) bounds contextOpt
 
     /// Create physically-based quad geometry.
     let createPhysicallyBasedQuadGeometry contextOpt =
@@ -2252,10 +2406,10 @@ module PhysicallyBased =
         | (vertexData, indexData, bounds) -> createPhysicallyBasedStaticGeometry VkPrimitiveTopology.TriangleList (vertexData.AsMemory ()) (indexData.AsMemory ()) bounds contextOpt
 
     /// Create physically-based animated geometry from a mesh.
-    let createPhysicallyBasedAnimatedGeometry primitiveTopology (vertexData : single Memory) (indexData : int Memory) bounds contextOpt =
+    let createPhysicallyBasedAnimatedGeometry primitiveTopology (vertexData : single Memory) (indexData : int Memory) bounds morphTargetCount (morphTargetOffsetData : single array) contextOpt =
 
         // make buffers
-        let (vertices, indices, vertexBuffer, instanceBuffer, indexBuffer) =
+        let (vertices, indices, vertexBuffer, instanceBuffer, indexBuffer, morphTargetsOpt) =
 
             // make renderable
             match contextOpt with
@@ -2270,9 +2424,14 @@ module PhysicallyBased =
                 let instanceData = Array.zeroCreate Constants.Render.InstanceFieldCount
                 m4Identity.ToArray (instanceData, 0)
                 VulkanBuffer.uploadArray instanceData instanceBuffer context
-                
+
+                // create morph target offset buffer, read by shaders as a storage buffer
+                let morphTargetOffsetBuffer = VulkanBuffer.create Storage (morphTargetOffsetData.Length * sizeof<single>) context
+                VulkanBuffer.uploadArray morphTargetOffsetData morphTargetOffsetBuffer context
+                let morphTargets = { TargetCount = morphTargetCount; OffsetBuffer = morphTargetOffsetBuffer }
+
                 // fin
-                ([||], [||], vertexBuffer, instanceBuffer, indexBuffer)
+                ([||], [||], vertexBuffer, instanceBuffer, indexBuffer, ValueSome morphTargets)
 
             // fake buffers
             | None ->
@@ -2289,7 +2448,7 @@ module PhysicallyBased =
                 let indices = indexData.ToArray ()
 
                 // fin
-                (vertices, indices, Unchecked.defaultof<VulkanBuffer>, Unchecked.defaultof<VulkanBuffer>, Unchecked.defaultof<VulkanBuffer>)
+                (vertices, indices, Unchecked.defaultof<VulkanBuffer>, Unchecked.defaultof<VulkanBuffer>, Unchecked.defaultof<VulkanBuffer>, ValueNone)
 
         // make physically-based geometry
         let geometry =
@@ -2301,15 +2460,21 @@ module PhysicallyBased =
               TrianglesCached = None
               VertexBuffer = vertexBuffer
               InstanceBuffer = instanceBuffer
-              IndexBuffer = indexBuffer }
+              IndexBuffer = indexBuffer
+              MorphTargetsOpt = morphTargetsOpt }
 
         // fin
         geometry
 
     /// Create physically-based animated geometry from an assimp mesh.
-    let createPhysicallyBasedAnimatedGeometryFromMesh indexData (mesh : Assimp.Mesh) contextOpt =
-        match createPhysicallyBasedAnimatedMesh indexData mesh with
-        | (vertexData, indexData, bounds) -> createPhysicallyBasedAnimatedGeometry VkPrimitiveTopology.TriangleList (vertexData.AsMemory ()) (indexData.AsMemory ()) bounds contextOpt
+    let createPhysicallyBasedAnimatedGeometryFromMesh indexData sharesMorphTargets (mesh : Assimp.Mesh) contextOpt =
+        let (vertexData, indexData, bounds) = createPhysicallyBasedAnimatedMesh indexData mesh
+        let (morphTargetCount, morphTargetOffsetData) =
+            if sharesMorphTargets // NOTE: only meshes sharing the morph targets of the model's first mesh animate them.
+            then createPhysicallyBasedMorphTargetOffsets mesh
+            else (0, Array.zeroCreate<single> 12) // one offset at least to bind
+        createPhysicallyBasedAnimatedGeometry
+            VkPrimitiveTopology.TriangleList (vertexData.AsMemory ()) (indexData.AsMemory ()) bounds morphTargetCount morphTargetOffsetData contextOpt
 
     /// Create physically-based static geometries from an assimp scene.
     /// OPTIMIZATION: duplicate geometry is detected and deduplicated here, which does have some run-time cost.
@@ -2349,7 +2514,7 @@ module PhysicallyBased =
             let indexDataEntry = scene.Metadata["IndexData" + string i]
             let indexData = indexDataEntry.Data :?> int array
             let mesh = scene.Meshes[i]
-            let geometry = createPhysicallyBasedAnimatedGeometryFromMesh indexData mesh contextOpt
+            let geometry = createPhysicallyBasedAnimatedGeometryFromMesh indexData (scene.SharesMorphTargets i) mesh contextOpt
             geometries.Add geometry
         geometries
 
@@ -2363,7 +2528,7 @@ module PhysicallyBased =
             match contextOpt with
             | Some context ->
 
-                // create buffers, the vertex buffer also read by shaders to morph onto coarser grids
+                // create buffers, the vertex buffer read by shaders as storage at the points of the patches' grids
                 let vertexBuffer = VulkanBuffer.createVertexStorageStagedFromMemory vertexData context
                 let instanceBuffer = VulkanBuffer.create Instance (Constants.Render.InstanceFieldCount * sizeof<single>) context
                 let indexBuffer = VulkanBuffer.createIndexStagedFromMemory indexData context
@@ -2403,7 +2568,8 @@ module PhysicallyBased =
               TrianglesCached = None
               VertexBuffer = vertexBuffer
               InstanceBuffer = instanceBuffer
-              IndexBuffer = indexBuffer }
+              IndexBuffer = indexBuffer
+              MorphTargetsOpt = ValueNone }
 
         // fin
         geometry
@@ -2413,6 +2579,9 @@ module PhysicallyBased =
         VulkanBuffer.destroy geometry.VertexBuffer context
         VulkanBuffer.destroy geometry.InstanceBuffer context
         VulkanBuffer.destroy geometry.IndexBuffer context
+        match geometry.MorphTargetsOpt with
+        | ValueSome morphTargets -> VulkanBuffer.destroy morphTargets.OffsetBuffer context
+        | ValueNone -> ()
 
     /// Destroy physically-based model resources.
     /// NOTE: models are created via a PhysicallyBasedSceneClient instance.
@@ -4426,6 +4595,43 @@ module PhysicallyBased =
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
 
+    /// The size of the uniform that gives an animated surface's vertex shader its active morph targets, its counts
+    /// followed by its active morph targets.
+    let MorphTargetsUniformSize = sizeof<MorphTargetsStruct> + Constants.Render.MorphTargetsActiveMax * sizeof<MorphTargetStruct>
+
+    /// Upload the active morph targets of an animated surface, the most strongly weighted of its geometry's morph
+    /// targets up to Constants.Render.MorphTargetsActiveMax of them, for its vertex shader to apply.
+    let private uploadMorphTargets (morphTargetWeights : single array) (geometry : PhysicallyBasedGeometry) morphTargetUniform context =
+
+        // select the active morph targets by descending weight magnitude, dropping the weakest when full
+        let activeMax = Constants.Render.MorphTargetsActiveMax
+        let actives = NativePtr.stackalloc<MorphTargetStruct> activeMax
+        let targetCount = match geometry.MorphTargetsOpt with ValueSome morphTargets -> morphTargets.TargetCount | ValueNone -> 0
+        let mutable activeCount = 0
+        for target in 0 .. dec (min targetCount morphTargetWeights.Length) do
+            let weight = morphTargetWeights[target]
+            if weight <> 0.0f && (activeCount < activeMax || abs weight > abs (NativePtr.get actives (dec activeMax)).weight) then
+                let mutable i = min activeCount (dec activeMax)
+                while i > 0 && abs (NativePtr.get actives (dec i)).weight < abs weight do
+                    NativePtr.set actives i (NativePtr.get actives (dec i))
+                    i <- dec i
+                let mutable active = MorphTargetStruct ()
+                active.target <- target
+                active.weight <- weight
+                NativePtr.set actives i active
+                if activeCount < activeMax then activeCount <- inc activeCount
+        for i in activeCount .. dec activeMax do
+            NativePtr.set actives i (MorphTargetStruct ())
+
+        // upload the morph target counts followed by the active morph targets
+        let mutable morphTargets = MorphTargetsStruct ()
+        morphTargets.morphTargetCount <- targetCount
+        morphTargets.morphTargetActiveCount <- activeCount
+        use morphTargetsPtr = fixed &morphTargets
+        VulkanBuffer.writeSubdata 0 0 sizeof<MorphTargetsStruct> 1 (NativePtr.toNativeInt morphTargetsPtr) morphTargetUniform context
+        VulkanBuffer.writeSubdata sizeof<MorphTargetsStruct> 0 sizeof<MorphTargetStruct> activeMax (NativePtr.toNativeInt actives) morphTargetUniform context
+        VulkanBuffer.flushSubdata 0 0 MorphTargetsUniformSize 1 morphTargetUniform context
+
     /// Create a physically-based shadow pipeline.
     let createPhysicallyBasedShadowPipeline shaderPath vertexBindings colorAttachmentFormats depthAttachmentFormat context =
 
@@ -4434,6 +4640,7 @@ module PhysicallyBased =
         let shadowFragUniform = VulkanBuffer.create Uniform sizeof<ShadowFragStruct> context
 
         // create set 1 uniform buffers
+        let morphTargetUniform = VulkanBuffer.create Uniform MorphTargetsUniformSize context
         let boneUniform = VulkanBuffer.create Uniform (Constants.Render.BonesMax * sizeof<Matrix4x4>) context
 
         // create pipeline
@@ -4445,13 +4652,16 @@ module PhysicallyBased =
                     [|Pipeline.descriptor 0 UniformBuffer VertexStage 1
                       Pipeline.descriptor 1 UniformBuffer FragmentStage 1|]
                   Pipeline.descriptorSet<int>
-                    [|Pipeline.descriptor 0 UniformBuffer VertexStage 1|]|]
+                    [|Pipeline.descriptor 0 StorageBuffer VertexStage 1 // morphTargetOffsets
+                      Pipeline.descriptor 1 UniformBuffer VertexStage 1 // morphTargets
+                      Pipeline.descriptor 2 UniformBuffer VertexStage 1|]|] // bones
                 [||] colorAttachmentFormats (Some depthAttachmentFormat)
-                [|shadowVertUniform; boneUniform; shadowFragUniform|]
+                [|shadowVertUniform; morphTargetUniform; boneUniform; shadowFragUniform|]
 
         // make PhysicallyBasedDepthPipeline
         let physicallyBasedDepthPipeline =
             { ShadowVertUniform = shadowVertUniform
+              MorphTargetUniform = morphTargetUniform
               BoneUniform = boneUniform
               ShadowFragUniform = shadowFragUniform
               Pipeline = pipeline }
@@ -4467,6 +4677,7 @@ module PhysicallyBased =
         let shadowFragUniform = VulkanBuffer.create Uniform sizeof<ShadowFragStruct> context
 
         // create set 1 uniform buffers
+        let morphTargetUniform = VulkanBuffer.create Uniform MorphTargetsUniformSize context
         let boneUniform = VulkanBuffer.create Uniform (Constants.Render.BonesMax * sizeof<Matrix4x4>) context
 
         // create pipeline
@@ -4485,10 +4696,11 @@ module PhysicallyBased =
                   Pipeline.descriptorSet<Unit>
                     [|Pipeline.descriptor 0 Sampler FragmentStage 1|]|] // materialRepeatSampler
                 [||] colorAttachmentFormats (Some depthAttachmentFormat)
-                [|shadowVertUniform; boneUniform; shadowFragUniform|]
+                [|shadowVertUniform; morphTargetUniform; boneUniform; shadowFragUniform|]
 
         // make PhysicallyBasedShadowPipeline
         { ShadowVertUniform = shadowVertUniform
+          MorphTargetUniform = morphTargetUniform
           BoneUniform = boneUniform
           ShadowFragUniform = shadowFragUniform
           Pipeline = pipeline }
@@ -4553,6 +4765,7 @@ module PhysicallyBased =
     /// Draw a batch of physically-based deferred shadow surfaces.
     let drawPhysicallyBasedShadowSurfaces
         (cubeMapFace : bool)
+        (morphTargetWeights : single array)
         (bones : Matrix4x4 array)
         (surfacesCount : int)
         (instanceFields : single array)
@@ -4581,9 +4794,14 @@ module PhysicallyBased =
                         Pipeline.specifyDescriptorSet 1 0 pipeline.Pipeline ignore
                     else
                         Pipeline.specifyDescriptorSet 1 pipeline.Pipeline.DrawIndex pipeline.Pipeline $ fun vkSet ->
+                            match geometry.MorphTargetsOpt with
+                            | ValueSome morphTargets -> Pipeline.writeDescriptorStorageVkBuffer 0 0 morphTargets.OffsetBuffer.VkBuffer vkSet
+                            | ValueNone -> ()
+                            uploadMorphTargets morphTargetWeights geometry pipeline.MorphTargetUniform context
+                            Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.MorphTargetUniform vkSet
                             use bonesPin = new ArrayPin<_> (bones)
                             VulkanBuffer.uploadData sizeof<Matrix4x4> (min bones.Length Constants.Render.BonesMax) bonesPin.NativeInt pipeline.BoneUniform context
-                            Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.BoneUniform vkSet
+                            Pipeline.writeDescriptorUniformBuffer 2 0 pipeline.BoneUniform vkSet
 
                 // set up pipeline
                 DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
@@ -4705,6 +4923,7 @@ module PhysicallyBased =
         let lightingUniform = VulkanBuffer.create Uniform sizeof<Lighting3dStruct> context
 
         // create set 2 uniform buffers
+        let morphTargetUniform = VulkanBuffer.create Uniform MorphTargetsUniformSize context
         let boneUniform = VulkanBuffer.create Uniform (Constants.Render.BonesMax * sizeof<Matrix4x4>) context
         let lightMapsUniform = VulkanBuffer.create Uniform (lightMapsMax * sizeof<LightMapStruct>) context
         let lighting3Uniform = VulkanBuffer.create Uniform sizeof<Lighting3d3Struct> context
@@ -4747,17 +4966,19 @@ module PhysicallyBased =
 
                   // descriptor set 2: dynamic
                   Pipeline.descriptorSet<int>
-                    [|Pipeline.descriptor 0 UniformBuffer VertexStage 1 // bone
-                      Pipeline.descriptor 1 UniformBuffer FragmentStage 1 // lightMap
-                      Pipeline.descriptor 2 UniformBuffer FragmentStage 1 // lighting3
-                      Pipeline.descriptor 3 UniformBuffer FragmentStage 1 // lights
-                      Pipeline.descriptor 4 UniformBuffer FragmentStage 1 // shadowMatrices
-                      Pipeline.descriptor 5 SampledImage FragmentStage lightMapsMax // irradianceMaps
-                      Pipeline.descriptor 6 SampledImage FragmentStage lightMapsMax // environmentFilterMaps
-                      Pipeline.descriptor 7 SampledImage FragmentStage 1 // shadowTextures
-                      Pipeline.descriptor 8 SampledImage FragmentStage 1 // shadowMaps
-                      Pipeline.descriptor 9 SampledImage FragmentStage Constants.Render.ShadowCascadesMax // shadowCascades
-                      Pipeline.descriptor 10 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
+                    [|Pipeline.descriptor 0 StorageBuffer VertexStage 1 // morphTargetOffsets
+                      Pipeline.descriptor 1 UniformBuffer VertexStage 1 // morphTargets
+                      Pipeline.descriptor 2 UniformBuffer VertexStage 1 // bone
+                      Pipeline.descriptor 3 UniformBuffer FragmentStage 1 // lightMap
+                      Pipeline.descriptor 4 UniformBuffer FragmentStage 1 // lighting3
+                      Pipeline.descriptor 5 UniformBuffer FragmentStage 1 // lights
+                      Pipeline.descriptor 6 UniformBuffer FragmentStage 1 // shadowMatrices
+                      Pipeline.descriptor 7 SampledImage FragmentStage lightMapsMax // irradianceMaps
+                      Pipeline.descriptor 8 SampledImage FragmentStage lightMapsMax // environmentFilterMaps
+                      Pipeline.descriptor 9 SampledImage FragmentStage 1 // shadowTextures
+                      Pipeline.descriptor 10 SampledImage FragmentStage 1 // shadowMaps
+                      Pipeline.descriptor 11 SampledImage FragmentStage Constants.Render.ShadowCascadesMax // shadowCascades
+                      Pipeline.descriptor 12 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
 
                   // descriptor set 3: samplers
                   Pipeline.descriptorSet<Unit>
@@ -4771,6 +4992,7 @@ module PhysicallyBased =
                 [||] colorAttachmentFormats (Some depthAttachmentFormat)
                 [|eyeUniform
                   lightingUniform
+                  morphTargetUniform
                   boneUniform
                   lightMapsUniform
                   lighting3Uniform
@@ -4781,6 +5003,7 @@ module PhysicallyBased =
         let physicallyBasedPipeline =
             { Eye3dUniform = eyeUniform
               Lighting3dUniform = lightingUniform
+              MorphTargetUniform = morphTargetUniform
               BoneUniform = boneUniform
               LightMapUniform = lightMapsUniform
               Lighting3d3Uniform = lighting3Uniform
@@ -4844,6 +5067,7 @@ module PhysicallyBased =
 
     /// Draw a batch of physically-based deferred surfaces.
     let drawPhysicallyBasedDeferredSurfaces
+        (morphTargetWeights : single array)
         (bones : Matrix4x4 array)
         (surfacesCount : int)
         (instanceFields : single array)
@@ -4891,9 +5115,14 @@ module PhysicallyBased =
                         Pipeline.specifyDescriptorSet 2 0 pipeline.Pipeline ignore
                     else
                         Pipeline.specifyDescriptorSet 2 pipeline.Pipeline.DrawIndex pipeline.Pipeline $ fun vkSet ->
+                            match geometry.MorphTargetsOpt with
+                            | ValueSome morphTargets -> Pipeline.writeDescriptorStorageVkBuffer 0 0 morphTargets.OffsetBuffer.VkBuffer vkSet
+                            | ValueNone -> ()
+                            uploadMorphTargets morphTargetWeights geometry pipeline.MorphTargetUniform context
+                            Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.MorphTargetUniform vkSet
                             use bonesPin = new ArrayPin<_> (bones)
                             VulkanBuffer.uploadData sizeof<Matrix4x4> (min bones.Length Constants.Render.BonesMax) bonesPin.NativeInt pipeline.BoneUniform context
-                            Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.BoneUniform vkSet
+                            Pipeline.writeDescriptorUniformBuffer 2 0 pipeline.BoneUniform vkSet
 
                 // set up pipeline
                 DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
@@ -5004,7 +5233,7 @@ module PhysicallyBased =
         DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
         DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
 
-    /// Draw a physically-based terrain patch.
+    /// Draw the selected patches of a physically-based terrain's quadtree, each patch an instance.
     let drawPhysicallyBasedTerrain
         (shadowCubeMapFace : bool)
         (depthReversed : bool)
@@ -5012,6 +5241,7 @@ module PhysicallyBased =
         (view : Matrix4x4)
         (projectionUnflipped : Matrix4x4)
         (terrainMorph : TerrainMorphStruct)
+        (instanceCount : int)
         (instanceFields : single array)
         (lightShadowSamples : int)
         (lightShadowBias : single)
@@ -5085,14 +5315,14 @@ module PhysicallyBased =
                 Pipeline.writeDescriptorSampler 4 0 materialSamplers[4] vkSet
                 Pipeline.writeDescriptorSampler 5 0 materialSamplers[5] vkSet
 
-            // specify vertices, read by the vertex shader to morph onto coarser grids and by the fragment shader to
-            // look up attributes at full resolution
+            // specify vertices, read by the vertex shader at the points of the patches' grids and by the fragment
+            // shader to look up attributes at full resolution
             let mutable verticesDescriptorSet = Pipeline.specifyDescriptorSet 3 geometry.VertexBuffer.VkBuffer pipeline.Pipeline $ fun vkSet ->
                 Pipeline.writeDescriptorStorageVkBuffer 0 0 geometry.VertexBuffer.VkBuffer vkSet
 
             // specify instancing
             use instanceFieldsPin = new ArrayPin<_> (instanceFields)
-            VulkanBuffer.uploadData (Constants.Render.InstanceFieldCount * sizeof<single>) 1 instanceFieldsPin.NativeInt geometry.InstanceBuffer context
+            VulkanBuffer.uploadData (Constants.Render.InstanceFieldCount * sizeof<single>) instanceCount instanceFieldsPin.NativeInt geometry.InstanceBuffer context
 
             // set up pipeline
             DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
@@ -5100,12 +5330,10 @@ module PhysicallyBased =
             DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, true)
             DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, if depthReversed then VkCompareOp.Greater else VkCompareOp.Less)
 
-            // bind vertex and index buffers
-            let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
-            let vertexOffsets = [|0UL; 0UL|]
-            use vertexBuffersPin = new ArrayPin<_> (vertexBuffers)
-            use vertexOffsetsPin = new ArrayPin<_> (vertexOffsets)
-            DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 0u, 2u, vertexBuffersPin.Pointer, vertexOffsetsPin.Pointer)
+            // bind instance and index buffers, the index buffer indexing a patch's grid
+            let mutable instanceVkBuffer = geometry.InstanceBuffer.VkBuffer
+            let mutable instanceOffset = 0UL
+            DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 1u, 1u, &&instanceVkBuffer, &&instanceOffset)
             DeviceApi.vkCmdBindIndexBuffer (context.RenderCommandBuffer, geometry.IndexBuffer.VkBuffer, 0UL, VkIndexType.Uint32)
 
             // bind descriptor sets
@@ -5121,10 +5349,10 @@ module PhysicallyBased =
                  0u, uint sizeof<TerrainMorphStruct>, NativePtr.toVoidPtr &&terrainMorph)
 
             // draw
-            DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, 1u, 0u, 0, 0u)
+            DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, uint instanceCount, 0u, 0, 0u)
 
             // report drawing
-            Hl.reportDrawCall 1 false
+            Hl.reportDrawCall instanceCount false
 
             // advance instancing
             VulkanBuffer.advance geometry.InstanceBuffer
@@ -5174,8 +5402,7 @@ module PhysicallyBased =
                       Pipeline.descriptor 12 SampledImage FragmentStage 1 // shadowTextures
                       Pipeline.descriptor 13 SampledImage FragmentStage 1 // shadowMaps
                       Pipeline.descriptor 14 SampledImage FragmentStage Constants.Render.ShadowCascadesMax // shadowCascades
-                      Pipeline.descriptor 15 SampledImage FragmentStage 1 // cloudShadow
-                      Pipeline.descriptor 16 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
+                      Pipeline.descriptor 15 SampledImage FragmentStage Constants.Render.ShadowCascadesMax|] // shadowVistas
                   Pipeline.descriptorSet<Unit>
                     [|Pipeline.descriptor 0 Sampler FragmentStage 1
                       Pipeline.descriptor 1 Sampler FragmentStage 1|]|]
@@ -5222,7 +5449,6 @@ module PhysicallyBased =
         (shadowMapArray : Texture)
         (shadowCascades : Texture array)
         (shadowVistas : Texture array)
-        (cloudShadowTexture : Texture)
         (lightOrigins : Vector3 array)
         (lightDirections : Vector3 array)
         (lightColors : Color array)
@@ -5240,7 +5466,6 @@ module PhysicallyBased =
         (lightsCount : int)
         (shadowNear : single)
         (shadowMatrices : Matrix4x4 array)
-        (cloudShadowOpt : struct (Vector2 * single * single) voption)
         (unfilteredSampler : Sampler)
         (filteredSampler : Sampler)
         (resolution : Vector2i)
@@ -5280,14 +5505,6 @@ module PhysicallyBased =
                 lighting2.lightsCount <- lightsCount
                 lighting2.shadowNear <- shadowNear
                 lighting2.shadowCascadeSplitLambda <- Constants.Render.ShadowCascadeSplitLambda
-                match cloudShadowOpt with
-                | ValueSome struct (cloudShadowCenter, cloudShadowSpan, cloudShadowGroundHeight) ->
-                    lighting2.cloudShadowCenterX <- cloudShadowCenter.X
-                    lighting2.cloudShadowCenterZ <- cloudShadowCenter.Y
-                    lighting2.cloudShadowSpan <- cloudShadowSpan
-                    lighting2.cloudShadowEnabled <- 1
-                    lighting2.cloudShadowGroundHeight <- cloudShadowGroundHeight
-                | ValueNone -> lighting2.cloudShadowEnabled <- 0
                 lighting2.lightShadowExponents <- lightShadowExponents
                 VulkanBuffer.uploadValue lighting2 pipeline.Lighting2Uniform context
                 Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.Lighting2Uniform vkSet
@@ -5334,8 +5551,7 @@ module PhysicallyBased =
                 Pipeline.writeDescriptorSampledTexture 12 0 shadowTextureArray vkSet
                 Pipeline.writeDescriptorSampledTexture 13 0 shadowMapArray vkSet
                 Pipeline.writeDescriptorSampledTextures 14 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowCascades) vkSet
-                Pipeline.writeDescriptorSampledTexture 15 0 cloudShadowTexture vkSet
-                Pipeline.writeDescriptorSampledTextures 16 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
+                Pipeline.writeDescriptorSampledTextures 15 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
 
             // specify samplers
             let mutable samplersDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
@@ -6298,6 +6514,396 @@ module PhysicallyBased =
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
 
+    /// Create a deferred ssgi pipeline of a physically-based surface.
+    let createPhysicallyBasedDeferredSsgiPipeline colorAttachmentFormat context =
+
+        // create set 0 uniform buffers
+        let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
+        let ssgiUniform = VulkanBuffer.create Uniform sizeof<SsgiStruct> context
+
+        // create pipeline
+        let pipeline =
+            Pipeline.create
+                Constants.Paths.PhysicallyBasedDeferredSsgiShaderFilePath
+                [|VulkanUnblended|] [|CullNone|] StaticVertices
+                [|Pipeline.descriptorSet<int>
+                    [|Pipeline.descriptor 0 UniformBuffer FragmentStage 1 // eye
+                      Pipeline.descriptor 1 UniformBuffer FragmentStage 1 // ssgi
+                      Pipeline.descriptor 2 SampledImage FragmentStage 1 // depthTexture
+                      Pipeline.descriptor 3 SampledImage FragmentStage 1 // albedoPlusTexture
+                      Pipeline.descriptor 4 SampledImage FragmentStage 1 // materialTexture
+                      Pipeline.descriptor 5 SampledImage FragmentStage 1 // normalPlusTexture
+                      Pipeline.descriptor 6 SampledImage FragmentStage 1 // lightAccumTexture
+                      Pipeline.descriptor 7 SampledImage FragmentStage 1 // ambientTexture
+                      Pipeline.descriptor 8 SampledImage FragmentStage 1 // irradianceTexture
+                      Pipeline.descriptor 9 SampledImage FragmentStage 1|] // ssaoTexture
+                  Pipeline.descriptorSet<Unit>
+                    [|Pipeline.descriptor 0 Sampler FragmentStage 1|]|] // unfilteredSampler
+                [||] [|colorAttachmentFormat|] None
+                [|eyeUniform; ssgiUniform|]
+
+        // make pipeline
+        let physicallyBasedDeferredSsgiPipeline =
+            { PhysicallyBasedDeferredSsgiPipeline.Eye3dUniform = eyeUniform
+              SsgiUniform = ssgiUniform
+              Pipeline = pipeline }
+
+        // fin
+        physicallyBasedDeferredSsgiPipeline
+
+    /// Destroy a deferred ssgi pipeline of a physically-based surface.
+    let destroyPhysicallyBasedDeferredSsgiPipeline (ssgiPipeline : PhysicallyBasedDeferredSsgiPipeline) context =
+        Pipeline.destroy ssgiPipeline.Pipeline context
+
+    /// Draw a deferred ssgi pass of a physically-based surface, gathering the light that reaches each surface from what
+    /// its rays hit on screen.
+    let drawPhysicallyBasedDeferredSsgiSurface
+        (eyeCenter : Vector3)
+        (view : Matrix4x4)
+        (projectionUnflipped : Matrix4x4)
+        (intensity : single)
+        (distanceMax : single)
+        (rayThickness : single)
+        (luminanceMax : single)
+        (sampleCount : int)
+        (stepCount : int)
+        (frameIndex : int)
+        (depthTexture : Texture)
+        (albedoPlusTexture : Texture)
+        (materialTexture : Texture)
+        (normalPlusTexture : Texture)
+        (lightAccumTexture : Texture)
+        (ambientTexture : Texture)
+        (irradianceTexture : Texture)
+        (ssaoTexture : Texture)
+        (unfilteredSampler : Sampler)
+        (colorAttachment : Texture)
+        (resolution : Vector2i)
+        (renderPassIndex : int)
+        (geometry : PhysicallyBasedGeometry)
+        (pipeline : PhysicallyBasedDeferredSsgiPipeline)
+        (context : VulkanContext) =
+
+        // compute vulkan-appropriate matrices
+        let viewInverse = view.Inverted
+        let projection = projectionUnflipped.Flipped
+        let projectionInverse = projection.Inverted
+        let viewProjection = view * projection
+
+        // only draw when required vkPipeline exists
+        match Pipeline.tryGetVkPipeline VulkanUnblended CullNone pipeline.Pipeline with
+        | Some vkPipeline ->
+
+            // specify uniforms
+            let mutable uniformsDescriptorSet = Pipeline.specifyDescriptorSet 0 renderPassIndex pipeline.Pipeline $ fun vkSet ->
+
+                // specify eye
+                let eye = Eye3dStruct (center = eyeCenter, view = view, viewInverse = viewInverse, projection = projection, projectionInverse = projectionInverse, viewProjection = viewProjection)
+                VulkanBuffer.uploadValue eye pipeline.Eye3dUniform context
+                Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.Eye3dUniform vkSet
+
+                // specify ssgi
+                let ssgi = SsgiStruct (intensity = intensity, distanceMax = distanceMax, rayThickness = rayThickness, luminanceMax = luminanceMax, sampleCount = sampleCount, stepCount = stepCount, frameIndex = frameIndex)
+                VulkanBuffer.uploadValue ssgi pipeline.SsgiUniform context
+                Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.SsgiUniform vkSet
+
+                // specify textures
+                Pipeline.writeDescriptorSampledTexture 2 0 depthTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 3 0 albedoPlusTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 4 0 materialTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 5 0 normalPlusTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 6 0 lightAccumTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 7 0 ambientTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 8 0 irradianceTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 9 0 ssaoTexture vkSet
+
+            // specify sampler
+            let mutable samplerDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
+                Pipeline.writeDescriptorSampler 0 0 unfilteredSampler vkSet
+
+            // set up render
+            let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
+            let mutable vkViewport = Hl.makeViewport false renderArea
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.SsgiClearColor) true $ fun renderingInfo ->
+                let mutable renderingInfo = renderingInfo
+                DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
+            DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
+            DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
+
+            // set up pipeline
+            DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
+
+            // bind vertex and index buffers
+            let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
+            let vertexOffsets = [|0UL; 0UL|]
+            use vertexBuffersPin = new ArrayPin<_> (vertexBuffers)
+            use vertexOffsetsPin = new ArrayPin<_> (vertexOffsets)
+            DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 0u, 2u, vertexBuffersPin.Pointer, vertexOffsetsPin.Pointer)
+            DeviceApi.vkCmdBindIndexBuffer (context.RenderCommandBuffer, geometry.IndexBuffer.VkBuffer, 0UL, VkIndexType.Uint32)
+
+            // bind descriptor sets
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformsDescriptorSet, 0u, nullPtr)
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 1u, 1u, &&samplerDescriptorSet, 0u, nullPtr)
+
+            // draw
+            DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, 1u, 0u, 0, 0u)
+
+            // tear down render
+            DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
+
+            // report drawing
+            Hl.reportDrawCall 1 true
+
+            // advance pipeline
+            Pipeline.advance pipeline.Pipeline
+
+        // abort
+        | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
+
+    /// Create a deferred ssgi filter pipeline of a physically-based surface.
+    let createPhysicallyBasedDeferredSsgiFilterPipeline colorAttachmentFormat context =
+
+        // create set 0 uniform buffers
+        let ssgiFilterUniform = VulkanBuffer.create Uniform sizeof<SsgiFilterStruct> context
+
+        // create pipeline
+        let pipeline =
+            Pipeline.create
+                Constants.Paths.PhysicallyBasedDeferredSsgiFilterShaderFilePath
+                [|VulkanUnblended|] [|CullNone|] StaticVertices
+                [|Pipeline.descriptorSet<int>
+                    [|Pipeline.descriptor 0 UniformBuffer FragmentStage 1 // ssgiFilter
+                      Pipeline.descriptor 1 SampledImage FragmentStage 1 // depthTexture
+                      Pipeline.descriptor 2 SampledImage FragmentStage 1 // normalPlusTexture
+                      Pipeline.descriptor 3 SampledImage FragmentStage 1|] // ssgiTexture
+                  Pipeline.descriptorSet<Unit>
+                    [|Pipeline.descriptor 0 Sampler FragmentStage 1|]|] // unfilteredSampler
+                [||] [|colorAttachmentFormat|] None
+                [|ssgiFilterUniform|]
+
+        // make pipeline
+        let physicallyBasedDeferredSsgiFilterPipeline =
+            { SsgiFilterUniform = ssgiFilterUniform
+              Pipeline = pipeline }
+
+        // fin
+        physicallyBasedDeferredSsgiFilterPipeline
+
+    /// Destroy a deferred ssgi filter pipeline of a physically-based surface.
+    let destroyPhysicallyBasedDeferredSsgiFilterPipeline (ssgiFilterPipeline : PhysicallyBasedDeferredSsgiFilterPipeline) context =
+        Pipeline.destroy ssgiFilterPipeline.Pipeline context
+
+    /// Draw a deferred ssgi filter pass of a physically-based surface, averaging ssgi over nearby alike surfaces along
+    /// the direction of the given scale.
+    let drawPhysicallyBasedDeferredSsgiFilterSurface
+        (scale : Vector2)
+        (depthTexture : Texture)
+        (normalPlusTexture : Texture)
+        (ssgiTexture : Texture)
+        (unfilteredSampler : Sampler)
+        (colorAttachment : Texture)
+        (resolution : Vector2i)
+        (geometry : PhysicallyBasedGeometry)
+        (pipeline : PhysicallyBasedDeferredSsgiFilterPipeline)
+        (context : VulkanContext) =
+
+        // only draw when required vkPipeline exists
+        match Pipeline.tryGetVkPipeline VulkanUnblended CullNone pipeline.Pipeline with
+        | Some vkPipeline ->
+
+            // specify uniforms and textures, varying by draw since the filter draws once per direction
+            let mutable uniformsDescriptorSet = Pipeline.specifyDescriptorSet 0 pipeline.Pipeline.DrawIndex pipeline.Pipeline $ fun vkSet ->
+                let ssgiFilter = SsgiFilterStruct (scale = scale)
+                VulkanBuffer.uploadValue ssgiFilter pipeline.SsgiFilterUniform context
+                Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.SsgiFilterUniform vkSet
+                Pipeline.writeDescriptorSampledTexture 1 0 depthTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 2 0 normalPlusTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 3 0 ssgiTexture vkSet
+
+            // specify sampler
+            let mutable samplerDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
+                Pipeline.writeDescriptorSampler 0 0 unfilteredSampler vkSet
+
+            // set up render
+            let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
+            let mutable vkViewport = Hl.makeViewport false renderArea
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] None renderArea (ClearAttachments Constants.Render.SsgiClearColor) true $ fun renderingInfo ->
+                let mutable renderingInfo = renderingInfo
+                DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
+            DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
+            DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
+
+            // set up pipeline
+            DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
+
+            // bind vertex and index buffers
+            let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
+            let vertexOffsets = [|0UL; 0UL|]
+            use vertexBuffersPin = new ArrayPin<_> (vertexBuffers)
+            use vertexOffsetsPin = new ArrayPin<_> (vertexOffsets)
+            DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 0u, 2u, vertexBuffersPin.Pointer, vertexOffsetsPin.Pointer)
+            DeviceApi.vkCmdBindIndexBuffer (context.RenderCommandBuffer, geometry.IndexBuffer.VkBuffer, 0UL, VkIndexType.Uint32)
+
+            // bind descriptor sets
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformsDescriptorSet, 0u, nullPtr)
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 1u, 1u, &&samplerDescriptorSet, 0u, nullPtr)
+
+            // draw
+            DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, 1u, 0u, 0, 0u)
+
+            // tear down render
+            DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
+
+            // report drawing
+            Hl.reportDrawCall 1 true
+
+            // advance pipeline
+            Pipeline.advance pipeline.Pipeline
+
+        // abort
+        | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
+
+    /// Create a PhysicallyBasedDeferredSsgiTemporalPipeline.
+    let createPhysicallyBasedDeferredSsgiTemporalPipeline colorAttachmentFormats context =
+
+        // create uniform buffers
+        let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
+        let ssgiTemporalUniform = VulkanBuffer.create Uniform sizeof<SsgiTemporalStruct> context
+
+        // create pipeline
+        let pipeline =
+            Pipeline.create
+                Constants.Paths.PhysicallyBasedDeferredSsgiTemporalShaderFilePath
+                [|VulkanUnblended|] [|CullNone|] StaticVertices
+                [|Pipeline.descriptorSet<int>
+                    [|Pipeline.descriptor 0 UniformBuffer FragmentStage 1 // eye
+                      Pipeline.descriptor 1 UniformBuffer FragmentStage 1 // ssgiTemporal
+                      Pipeline.descriptor 2 SampledImage FragmentStage 1 // depthTexture
+                      Pipeline.descriptor 3 SampledImage FragmentStage 1 // ssgiTexture
+                      Pipeline.descriptor 4 SampledImage FragmentStage 1 // historyTexture
+                      Pipeline.descriptor 5 SampledImage FragmentStage 1|] // historyDistanceTexture
+                  Pipeline.descriptorSet<Unit>
+                    [|Pipeline.descriptor 0 Sampler FragmentStage 1
+                      Pipeline.descriptor 1 Sampler FragmentStage 1|]|]
+                [||] colorAttachmentFormats None
+                [|eyeUniform; ssgiTemporalUniform|]
+
+        // make PhysicallyBasedDeferredSsgiTemporalPipeline
+        let physicallyBasedDeferredSsgiTemporalPipeline =
+            { PhysicallyBasedDeferredSsgiTemporalPipeline.Eye3dUniform = eyeUniform
+              SsgiTemporalUniform = ssgiTemporalUniform
+              Pipeline = pipeline }
+
+        // fin
+        physicallyBasedDeferredSsgiTemporalPipeline
+
+    /// Destroy PhysicallyBasedDeferredSsgiTemporalPipeline.
+    let destroyPhysicallyBasedDeferredSsgiTemporalPipeline (pipeline : PhysicallyBasedDeferredSsgiTemporalPipeline) context =
+        Pipeline.destroy pipeline.Pipeline context
+
+    /// Draw the deferred ssgi temporal pass of a physically-based surface, accumulating the current ssgi into history.
+    let drawPhysicallyBasedDeferredSsgiTemporalSurface
+        (eyeCenter : Vector3)
+        (view : Matrix4x4)
+        (projectionUnflipped : Matrix4x4)
+        (viewProjectionPrevious : Matrix4x4)
+        (eyeCenterPrevious : Vector3)
+        (blend : single)
+        (clipGamma : single)
+        (historyValid : int)
+        (depthTolerance : single)
+        (depthTexture : Texture)
+        (ssgiTexture : Texture)
+        (historyTexture : Texture)
+        (historyDistanceTexture : Texture)
+        (unfilteredSampler : Sampler)
+        (filteredSampler : Sampler)
+        (colorAttachments : VkImageView array)
+        (resolution : Vector2i)
+        (renderPassIndex : int)
+        (geometry : PhysicallyBasedGeometry)
+        (pipeline : PhysicallyBasedDeferredSsgiTemporalPipeline)
+        (context : VulkanContext) =
+
+        // compute vulkan-appropriate matrices
+        let viewInverse = view.Inverted
+        let projection = projectionUnflipped.Flipped
+        let projectionInverse = projection.Inverted
+        let viewProjection = view * projection
+
+        // only draw when required vkPipeline exists
+        match Pipeline.tryGetVkPipeline VulkanUnblended CullNone pipeline.Pipeline with
+        | Some vkPipeline ->
+
+            // specify uniforms
+            let mutable uniformsDescriptorSet = Pipeline.specifyDescriptorSet 0 renderPassIndex pipeline.Pipeline $ fun vkSet ->
+
+                // specify eye
+                let eye = Eye3dStruct (center = eyeCenter, view = view, viewInverse = viewInverse, projection = projection, projectionInverse = projectionInverse, viewProjection = viewProjection)
+                VulkanBuffer.uploadValue eye pipeline.Eye3dUniform context
+                Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.Eye3dUniform vkSet
+
+                // specify ssgi temporal
+                let mutable ssgiTemporal = SsgiTemporalStruct ()
+                ssgiTemporal.viewProjectionPrevious <- viewProjectionPrevious
+                ssgiTemporal.eyeCenterPrevious <- eyeCenterPrevious
+                ssgiTemporal.blend <- blend
+                ssgiTemporal.clipGamma <- clipGamma
+                ssgiTemporal.historyValid <- historyValid
+                ssgiTemporal.depthTolerance <- depthTolerance
+                VulkanBuffer.uploadValue ssgiTemporal pipeline.SsgiTemporalUniform context
+                Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.SsgiTemporalUniform vkSet
+
+                // specify textures
+                Pipeline.writeDescriptorSampledTexture 2 0 depthTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 3 0 ssgiTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 4 0 historyTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 5 0 historyDistanceTexture vkSet
+
+            // specify samplers
+            let mutable samplerDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
+                Pipeline.writeDescriptorSampler 0 0 unfilteredSampler vkSet
+                Pipeline.writeDescriptorSampler 1 0 filteredSampler vkSet
+
+            // set up render
+            let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
+            let mutable vkViewport = Hl.makeViewport false renderArea
+            Hl.withRenderingInfo colorAttachments None renderArea (ClearAttachments Constants.Render.ViewportClearColor) true $ fun renderingInfo ->
+                let mutable renderingInfo = renderingInfo
+                DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
+            DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
+            DeviceApi.vkCmdSetScissor (context.RenderCommandBuffer, 0u, 1u, &&renderArea)
+
+            // set up pipeline
+            DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
+
+            // bind vertex and index buffers
+            let vertexBuffers = [|geometry.VertexBuffer.VkBuffer; geometry.InstanceBuffer.VkBuffer|]
+            let vertexOffsets = [|0UL; 0UL|]
+            use vertexBuffersPin = new ArrayPin<_> (vertexBuffers)
+            use vertexOffsetsPin = new ArrayPin<_> (vertexOffsets)
+            DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 0u, 2u, vertexBuffersPin.Pointer, vertexOffsetsPin.Pointer)
+            DeviceApi.vkCmdBindIndexBuffer (context.RenderCommandBuffer, geometry.IndexBuffer.VkBuffer, 0UL, VkIndexType.Uint32)
+
+            // bind descriptor sets
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformsDescriptorSet, 0u, nullPtr)
+            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 1u, 1u, &&samplerDescriptorSet, 0u, nullPtr)
+
+            // draw
+            DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, 1u, 0u, 0, 0u)
+
+            // tear down render
+            DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
+
+            // report drawing
+            Hl.reportDrawCall 1 true
+
+            // advance pipeline
+            Pipeline.advance pipeline.Pipeline
+
+        // abort
+        | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")
+
     /// Create a PhysicallyBasedDeferredSsrlPipeline.
     let createPhysicallyBasedDeferredSsrlPipeline colorAttachmentFormats context =
 
@@ -6655,7 +7261,8 @@ module PhysicallyBased =
                       Pipeline.descriptor 11 SampledImage FragmentStage 1 // irradianceTexture
                       Pipeline.descriptor 12 SampledImage FragmentStage 1 // environmentFilterTexture
                       Pipeline.descriptor 13 SampledImage FragmentStage 1 // ssaoTexture
-                      Pipeline.descriptor 14 SampledImage FragmentStage 1|] // ssrlTexture
+                      Pipeline.descriptor 14 SampledImage FragmentStage 1 // ssgiTexture
+                      Pipeline.descriptor 15 SampledImage FragmentStage 1|] // ssrlTexture
                   Pipeline.descriptorSet<Unit>
                     [|Pipeline.descriptor 0 Sampler FragmentStage 1
                       Pipeline.descriptor 1 Sampler FragmentStage 1|]|]
@@ -6695,6 +7302,7 @@ module PhysicallyBased =
         (irradianceTexture : Texture)
         (environmentFilterTexture : Texture)
         (ssaoTexture : Texture)
+        (ssgiTexture : Texture)
         (ssrlTexture : Texture)
         (unfilteredSampler : Sampler)
         (filteredSampler : Sampler)
@@ -6744,7 +7352,8 @@ module PhysicallyBased =
                 Pipeline.writeDescriptorSampledTexture 11 0 irradianceTexture vkSet
                 Pipeline.writeDescriptorSampledTexture 12 0 environmentFilterTexture vkSet
                 Pipeline.writeDescriptorSampledTexture 13 0 ssaoTexture vkSet
-                Pipeline.writeDescriptorSampledTexture 14 0 ssrlTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 14 0 ssgiTexture vkSet
+                Pipeline.writeDescriptorSampledTexture 15 0 ssrlTexture vkSet
 
             // specify samplers
             let mutable samplersDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
@@ -7234,6 +7843,7 @@ module PhysicallyBased =
     /// TODO: P1: consider altering the representation of incoming light maps and lights data so that each can be
     /// uploaded with a single driver call.
     let drawPhysicallyBasedForwardSurfaces
+        (morphTargetWeights : single array)
         (bones : Matrix4x4 array)
         (surfacesCount : int)
         (instanceFields : single array)
@@ -7307,12 +7917,17 @@ module PhysicallyBased =
             // draw calls.
             let mutable dynamicDescriptorSet = Pipeline.specifyDescriptorSet 2 pipeline.Pipeline.DrawIndex pipeline.Pipeline $ fun vkSet ->
 
-                // specify bones when animated
+                // specify morph targets and bones when animated
                 if bones.Length > 0 then
+                    match geometry.MorphTargetsOpt with
+                    | ValueSome morphTargets -> Pipeline.writeDescriptorStorageVkBuffer 0 0 morphTargets.OffsetBuffer.VkBuffer vkSet
+                    | ValueNone -> ()
+                    uploadMorphTargets morphTargetWeights geometry pipeline.MorphTargetUniform context
+                    Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.MorphTargetUniform vkSet
                     use bonesPin = new ArrayPin<_> (bones)
                     let bonesCount = min bones.Length Constants.Render.BonesMax
                     VulkanBuffer.uploadData sizeof<Matrix4x4> bonesCount bonesPin.NativeInt pipeline.BoneUniform context
-                    Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.BoneUniform vkSet
+                    Pipeline.writeDescriptorUniformBuffer 2 0 pipeline.BoneUniform vkSet
 
                 // specify light maps
                 let mutable lightMap = LightMapStruct ()
@@ -7327,7 +7942,7 @@ module PhysicallyBased =
                     else lightMap <- Unchecked.defaultof<_>
                     VulkanBuffer.writeSubdata (i * sizeof<LightMapStruct>) 0 sizeof<LightMapStruct> 1 (NativePtr.toNativeInt lightMapPtr) pipeline.LightMapUniform context
                 VulkanBuffer.flushSubdata 0 0 sizeof<LightMapStruct> Constants.Render.LightMapsMaxForward pipeline.LightMapUniform context
-                Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.LightMapUniform vkSet
+                Pipeline.writeDescriptorUniformBuffer 3 0 pipeline.LightMapUniform vkSet
 
                 // specify lighting 3
                 let mutable lighting3 = Lighting3d3Struct ()
@@ -7335,7 +7950,7 @@ module PhysicallyBased =
                 lighting3.lightMapSingletonBlendMargin <- lightMapSingletonBlendMargin
                 lighting3.lightsCount <- lightsCount
                 VulkanBuffer.uploadValue lighting3 pipeline.Lighting3d3Uniform context
-                Pipeline.writeDescriptorUniformBuffer 2 0 pipeline.Lighting3d3Uniform vkSet
+                Pipeline.writeDescriptorUniformBuffer 4 0 pipeline.Lighting3d3Uniform vkSet
 
                 // specify lights
                 let mutable light = Light3dStruct ()
@@ -7359,21 +7974,21 @@ module PhysicallyBased =
                     else light <- Unchecked.defaultof<_>
                     VulkanBuffer.writeSubdata (i * sizeof<Light3dStruct>) 0 sizeof<Light3dStruct> 1 (NativePtr.toNativeInt lightPtr) pipeline.LightUniform context
                 VulkanBuffer.flushSubdata 0 0 sizeof<Light3dStruct> Constants.Render.LightsMaxForward pipeline.LightUniform context
-                Pipeline.writeDescriptorUniformBuffer 3 0 pipeline.LightUniform vkSet
+                Pipeline.writeDescriptorUniformBuffer 5 0 pipeline.LightUniform vkSet
 
                 // specify shadow matrices
                 use shadowMatricesPin = new ArrayPin<_> (shadowMatrices)
                 let shadowMatricesCount = min shadowMatrices.Length Constants.Render.ShadowMatricesMax
                 VulkanBuffer.uploadData sizeof<Matrix4x4> shadowMatricesCount shadowMatricesPin.NativeInt pipeline.ShadowMatrixUniform context
-                Pipeline.writeDescriptorUniformBuffer 4 0 pipeline.ShadowMatrixUniform vkSet
+                Pipeline.writeDescriptorUniformBuffer 6 0 pipeline.ShadowMatrixUniform vkSet
 
                 // specify dynamic environment textures
-                Pipeline.writeDescriptorSampledTextures 5 0 (Array.tryTake Constants.Render.LightMapsMaxForward irradianceMaps) vkSet
-                Pipeline.writeDescriptorSampledTextures 6 0 (Array.tryTake Constants.Render.LightMapsMaxForward environmentFilterMaps) vkSet
-                Pipeline.writeDescriptorSampledTexture 7 0 shadowTextureArray vkSet
-                Pipeline.writeDescriptorSampledTexture 8 0 shadowMapArray vkSet
-                Pipeline.writeDescriptorSampledTextures 9 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowCascades) vkSet
-                Pipeline.writeDescriptorSampledTextures 10 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
+                Pipeline.writeDescriptorSampledTextures 7 0 (Array.tryTake Constants.Render.LightMapsMaxForward irradianceMaps) vkSet
+                Pipeline.writeDescriptorSampledTextures 8 0 (Array.tryTake Constants.Render.LightMapsMaxForward environmentFilterMaps) vkSet
+                Pipeline.writeDescriptorSampledTexture 9 0 shadowTextureArray vkSet
+                Pipeline.writeDescriptorSampledTexture 10 0 shadowMapArray vkSet
+                Pipeline.writeDescriptorSampledTextures 11 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowCascades) vkSet
+                Pipeline.writeDescriptorSampledTextures 12 0 (Array.tryTake Constants.Render.ShadowCascadesMax shadowVistas) vkSet
 
             // set up pipeline
             DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
@@ -7699,6 +8314,9 @@ module PhysicallyBased =
         let deferredIrradiancePipeline = createPhysicallyBasedDeferredIrradiancePipeline attachments.IrradianceAttachment.ImageFormat context
         let deferredEnvironmentFilterPipeline = createPhysicallyBasedDeferredEnvironmentFilterPipeline attachments.EnvironmentFilterAttachment.ImageFormat context
         let deferredSsaoPipeline = createPhysicallyBasedDeferredSsaoPipeline attachments.SsaoUnfilteredAttachment.ImageFormat context
+        let deferredSsgiPipeline = createPhysicallyBasedDeferredSsgiPipeline attachments.SsgiUnfilteredAttachment.ImageFormat context
+        let deferredSsgiFilterPipeline = createPhysicallyBasedDeferredSsgiFilterPipeline attachments.SsgiFilteredAttachment.ImageFormat context
+        let deferredSsgiTemporalPipeline = createPhysicallyBasedDeferredSsgiTemporalPipeline [|(fst attachments.SsgiTemporalAttachments[0]).ImageFormat; (snd attachments.SsgiTemporalAttachments[0]).ImageFormat|] context
         let deferredSsrlPipeline = createPhysicallyBasedDeferredSsrlPipeline [|(fst attachments.SsrlAttachments).ImageFormat; (snd attachments.SsrlAttachments).ImageFormat|] context
         let deferredSsrlTemporalPipeline = createPhysicallyBasedDeferredSsrlTemporalPipeline [|(fst attachments.SsrlTemporalAttachments[0]).ImageFormat; (snd attachments.SsrlTemporalAttachments[0]).ImageFormat|] context
         let deferredColoringPipeline = createPhysicallyBasedDeferredColoringPipeline [|(fst attachments.ColoringAttachments).ImageFormat; (snd attachments.ColoringAttachments).ImageFormat|] context
@@ -7794,6 +8412,9 @@ module PhysicallyBased =
               DeferredIrradiancePipeline = deferredIrradiancePipeline
               DeferredEnvironmentFilterPipeline = deferredEnvironmentFilterPipeline
               DeferredSsaoPipeline = deferredSsaoPipeline
+              DeferredSsgiPipeline = deferredSsgiPipeline
+              DeferredSsgiFilterPipeline = deferredSsgiFilterPipeline
+              DeferredSsgiTemporalPipeline = deferredSsgiTemporalPipeline
               DeferredSsrlPipeline = deferredSsrlPipeline
               DeferredSsrlTemporalPipeline = deferredSsrlTemporalPipeline
               DeferredColoringPipeline = deferredColoringPipeline
@@ -7862,6 +8483,9 @@ module PhysicallyBased =
         Pipeline.beginFrame physicallyBasedPipelines.DeferredIrradiancePipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredEnvironmentFilterPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredSsaoPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.DeferredSsgiPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.DeferredSsgiFilterPipeline.Pipeline
+        Pipeline.beginFrame physicallyBasedPipelines.DeferredSsgiTemporalPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredSsrlPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredSsrlTemporalPipeline.Pipeline
         Pipeline.beginFrame physicallyBasedPipelines.DeferredColoringPipeline.Pipeline
@@ -7927,6 +8551,9 @@ module PhysicallyBased =
         destroyPhysicallyBasedDeferredIrradiancePipeline physicallyBasedPipelines.DeferredIrradiancePipeline context
         destroyPhysicallyBasedDeferredEnvironmentFilterPipeline physicallyBasedPipelines.DeferredEnvironmentFilterPipeline context
         destroyPhysicallyBasedDeferredSsaoPipeline physicallyBasedPipelines.DeferredSsaoPipeline context
+        destroyPhysicallyBasedDeferredSsgiPipeline physicallyBasedPipelines.DeferredSsgiPipeline context
+        destroyPhysicallyBasedDeferredSsgiFilterPipeline physicallyBasedPipelines.DeferredSsgiFilterPipeline context
+        destroyPhysicallyBasedDeferredSsgiTemporalPipeline physicallyBasedPipelines.DeferredSsgiTemporalPipeline context
         destroyPhysicallyBasedDeferredSsrlPipeline physicallyBasedPipelines.DeferredSsrlPipeline context
         destroyPhysicallyBasedDeferredSsrlTemporalPipeline physicallyBasedPipelines.DeferredSsrlTemporalPipeline context
         destroyPhysicallyBasedDeferredColoringPipeline physicallyBasedPipelines.DeferredColoringPipeline context
@@ -7992,6 +8619,9 @@ module PhysicallyBased =
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredIrradiancePipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredEnvironmentFilterPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredSsaoPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.DeferredSsgiPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.DeferredSsgiFilterPipeline.Pipeline context
+        Pipeline.reloadShaders physicallyBasedPipelines.DeferredSsgiTemporalPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredSsrlPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredSsrlTemporalPipeline.Pipeline context
         Pipeline.reloadShaders physicallyBasedPipelines.DeferredColoringPipeline.Pipeline context
@@ -8019,8 +8649,7 @@ type PhysicallyBasedSceneClient () =
         // attempt to import from assimp scene
         match AssimpContext.TryGetScene filePath with
         | Right scene ->
-            let dirPath = PathF.GetDirectoryName filePath
-            match PhysicallyBased.tryCreatePhysicallyBasedMaterials dirPath defaultMaterial textureClient scene contextOpt with
+            match PhysicallyBased.tryCreatePhysicallyBasedMaterials filePath defaultMaterial textureClient scene contextOpt with
             | Right materials ->
                 let animated = scene.Animations.Count <> 0
                 let geometries =

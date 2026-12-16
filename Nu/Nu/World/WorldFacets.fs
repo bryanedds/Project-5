@@ -3357,6 +3357,14 @@ module Light3dFacetExtensions =
                     (vistaMin.X, vistaMax.X, vistaMin.Y, vistaMax.Y, vistaDepthNear - Constants.Render.FarPlaneDistanceExterior, vistaDepthFar)
             struct (vistaView, vistaProjection, Frustum (vistaView * vistaCullProjection))
 
+        /// Set a light's attenuation so that it falls off to its cutoff in proportion to its brightness.
+        member this.NormalizeAttenuation world =
+            let brightness = this.GetBrightness world
+            let lightCutoff = this.GetLightCutoff world
+            if brightness > 0.0f && lightCutoff > 0.0f then
+                this.SetAttenuationLinear (1.0f / (brightness * lightCutoff)) world
+                this.SetAttenuationQuadratic (1.0f / (brightness * lightCutoff * lightCutoff)) world
+
 /// Augments an entity with a 3d light.
 /// NOTE: a cascaded light renders a vista shadow of its terrain's whole extent from static casters when it's created
 /// and otherwise only upon request (such as by Rerender Vista Shadows in Gaia, which changing the lighting config's vista
@@ -3507,10 +3515,7 @@ type Light3dFacet () =
         | AppendProperties ap ->
             if ImGuiNET.ImGui.Button "Normalize Attenutation" then
                 ap.EditContext.Snapshot NormalizeAttenuation world
-                let brightness = entity.GetBrightness world
-                let lightCutoff = entity.GetLightCutoff world
-                entity.SetAttenuationLinear (1.0f / (brightness * lightCutoff)) world
-                entity.SetAttenuationQuadratic (1.0f / (brightness * lightCutoff * lightCutoff)) world
+                entity.NormalizeAttenuation world
             if (entity.GetLightType world).IsCascadedLight && ImGuiNET.ImGui.Button "Rerender Vista Shadows" then
                 entity.SetVistaShadowsStale true world // this isn't undoable
         | ViewportOverlay _ ->
@@ -3582,6 +3587,80 @@ type StaticBillboardFacet () =
         let bounds = entity.GetBounds world
         let intersectionOpt = ray.Intersects bounds
         [|Intersection.ofNullable intersectionOpt|]
+
+[<AutoOpen>]
+module DecalFacetExtensions =
+    type Entity with
+        member this.GetAlbedoEnabled world : bool = this.Get (nameof this.AlbedoEnabled) world
+        member this.SetAlbedoEnabled (value : bool) world = this.Set (nameof this.AlbedoEnabled) value world
+        member this.AlbedoEnabled = lens (nameof this.AlbedoEnabled) this this.GetAlbedoEnabled this.SetAlbedoEnabled
+        member this.GetMaterialEnabled world : bool = this.Get (nameof this.MaterialEnabled) world
+        member this.SetMaterialEnabled (value : bool) world = this.Set (nameof this.MaterialEnabled) value world
+        member this.MaterialEnabled = lens (nameof this.MaterialEnabled) this this.GetMaterialEnabled this.SetMaterialEnabled
+        member this.GetNormalEnabled world : bool = this.Get (nameof this.NormalEnabled) world
+        member this.SetNormalEnabled (value : bool) world = this.Set (nameof this.NormalEnabled) value world
+        member this.NormalEnabled = lens (nameof this.NormalEnabled) this this.GetNormalEnabled this.SetNormalEnabled
+        member this.GetDecalSort world : int = this.Get (nameof this.DecalSort) world
+        member this.SetDecalSort (value : int) world = this.Set (nameof this.DecalSort) value world
+        member this.DecalSort = lens (nameof this.DecalSort) this this.GetDecalSort this.SetDecalSort
+
+/// Augments an entity with a decal, projected along its box's local -z onto the static surfaces within the box.
+type DecalFacet () =
+    inherit Facet (false, false, false)
+
+    static let getBoundsMatrix (entity : Entity) world =
+        let mutable transform = entity.GetTransform world
+        Matrix4x4.CreateScale transform.Size * Matrix4x4.CreateTranslation transform.Offset * transform.AffineMatrix
+
+    static member Properties =
+        [define Entity.Size Constants.Engine.DecalSizeDefault
+         define Entity.Material
+            { Material.empty with
+                AlbedoImageOpt = ValueSome Assets.Default.DecalAlbedo
+                RoughnessImageOpt = ValueSome Assets.Default.DecalRoughness
+                NormalImageOpt = ValueSome Assets.Default.DecalNormal }
+         define Entity.MaterialProperties MaterialProperties.defaultProperties
+         define Entity.AlbedoEnabled true
+         define Entity.MaterialEnabled true
+         define Entity.NormalEnabled true
+         define Entity.DecalSort 0]
+
+    override this.Render (renderPass, entity, world) =
+        if not renderPass.IsShadowPass && not renderPass.IsObstructionPass then
+            World.enqueueRenderMessage3d
+                (RenderDecal
+                    { ModelMatrix = getBoundsMatrix entity world
+                      Presence = entity.GetPresence world
+                      Material = entity.GetMaterial world
+                      MaterialProperties = entity.GetMaterialProperties world
+                      AlbedoEnabled = entity.GetAlbedoEnabled world
+                      MaterialEnabled = entity.GetMaterialEnabled world
+                      NormalEnabled = entity.GetNormalEnabled world
+                      DecalSort = entity.GetDecalSort world
+                      RenderPass = renderPass })
+                world
+
+    override this.RayCast (ray, entity, world) =
+        let boundsMatrix = getBoundsMatrix entity world
+        let rayBounds = ray.Transform (Matrix4x4.Invert boundsMatrix |> snd)
+        let intersectionOpt = rayBounds.Intersects (box3 (v3Dup -0.5f) v3One)
+        if intersectionOpt.HasValue then
+            let pointBounds = rayBounds.Origin + rayBounds.Direction * intersectionOpt.Value
+            let point = pointBounds.Transform boundsMatrix
+            [|Hit (point - ray.Origin).Magnitude|]
+        else [|Miss|]
+
+    override this.GetAttributesInferred (_, _) =
+        AttributesInferred.important Constants.Engine.DecalSizeDefault v3Zero
+
+    override this.Edit (op, entity, world) =
+        match op with
+        | ViewportOverlay _ ->
+            let boundsMatrix = getBoundsMatrix entity world
+            for segment in (box3 (v3Dup -0.5f) v3One).Segments do
+                let segment = segment3 (segment.A.Transform boundsMatrix) (segment.B.Transform boundsMatrix)
+                World.imGuiSegment3d segment 1.0f Color.Yellow world
+        | _ -> ()
 
 /// Augments an entity with an animated billboard.
 type AnimatedBillboardFacet () =
@@ -4134,9 +4213,9 @@ module StaticModelSurfaceFacetExtensions2 =
 module AnimatedModelFacetExtensions =
     type Entity with
 
-        member this.GetAnimations world : Animation array = this.Get (nameof this.Animations) world
-        member this.SetAnimations (value : Animation array) world = this.Set (nameof this.Animations) value world
-        member this.Animations = lens (nameof this.Animations) this this.GetAnimations this.SetAnimations
+        member this.GetAnimation world : Animation = this.Get (nameof this.Animation) world
+        member this.SetAnimation (value : Animation) world = this.Set (nameof this.Animation) value world
+        member this.Animation = lens (nameof this.Animation) this this.GetAnimation this.SetAnimation
         member this.GetAnimatedModel world : AnimatedModel AssetTag = this.Get (nameof this.AnimatedModel) world
         member this.SetAnimatedModel (value : AnimatedModel AssetTag) world = this.Set (nameof this.AnimatedModel) value world
         member this.AnimatedModel = lens (nameof this.AnimatedModel) this this.GetAnimatedModel this.SetAnimatedModel
@@ -4146,9 +4225,24 @@ module AnimatedModelFacetExtensions =
         member this.GetDualRenderedSurfaces world : Map<int, MaterialProperties option> = this.Get (nameof this.DualRenderedSurfaces) world
         member this.SetDualRenderedSurfaces (value : Map<int, MaterialProperties option>) world = this.Set (nameof this.DualRenderedSurfaces) value world
         member this.DualRenderedSurfaces = lens (nameof this.DualRenderedSurfaces) this this.GetDualRenderedSurfaces this.SetDualRenderedSurfaces
+        member this.GetAutoPose world : bool = this.Get (nameof this.AutoPose) world
+        member this.SetAutoPose (value : bool) world = this.Set (nameof this.AutoPose) value world
+        member this.AutoPose = lens (nameof this.AutoPose) this this.GetAutoPose this.SetAutoPose
+        member this.GetMorphTargetWeightOverrides world : Map<string, single> = this.Get (nameof this.MorphTargetWeightOverrides) world
+        member this.SetMorphTargetWeightOverrides (value : Map<string, single>) world = this.Set (nameof this.MorphTargetWeightOverrides) value world
+        member this.MorphTargetWeightOverrides = lens (nameof this.MorphTargetWeightOverrides) this this.GetMorphTargetWeightOverrides this.SetMorphTargetWeightOverrides
+        member this.GetClipNotifications world : Map<string, ClipNotification array> = this.Get (nameof this.ClipNotifications) world
+        member this.SetClipNotifications (value : Map<string, ClipNotification array>) world = this.Set (nameof this.ClipNotifications) value world
+        member this.ClipNotifications = lens (nameof this.ClipNotifications) this this.GetClipNotifications this.SetClipNotifications
+        member this.GetMorphTargetWeightsOpt world : single array option = this.Get (nameof this.MorphTargetWeightsOpt) world
+        member this.SetMorphTargetWeightsOpt (value : single array option) world = this.Set (nameof this.MorphTargetWeightsOpt) value world
+        member this.MorphTargetWeightsOpt = lens (nameof this.MorphTargetWeightsOpt) this this.GetMorphTargetWeightsOpt this.SetMorphTargetWeightsOpt
         member this.GetBoneIdsOpt world : Dictionary<string, int> option = this.Get (nameof this.BoneIdsOpt) world
         member this.SetBoneIdsOpt (value : Dictionary<string, int> option) world = this.Set (nameof this.BoneIdsOpt) value world
         member this.BoneIdsOpt = lens (nameof this.BoneIdsOpt) this this.GetBoneIdsOpt this.SetBoneIdsOpt
+        member this.GetBoneParentIdsOpt world : int array option = this.Get (nameof this.BoneParentIdsOpt) world
+        member this.SetBoneParentIdsOpt (value : int array option) world = this.Set (nameof this.BoneParentIdsOpt) value world
+        member this.BoneParentIdsOpt = lens (nameof this.BoneParentIdsOpt) this this.GetBoneParentIdsOpt this.SetBoneParentIdsOpt
         member this.GetBoneOffsetsOpt world : Matrix4x4 array option = this.Get (nameof this.BoneOffsetsOpt) world
         member this.SetBoneOffsetsOpt (value : Matrix4x4 array option) world = this.Set (nameof this.BoneOffsetsOpt) value world
         member this.BoneOffsetsOpt = lens (nameof this.BoneOffsetsOpt) this this.GetBoneOffsetsOpt this.SetBoneOffsetsOpt
@@ -4158,14 +4252,24 @@ module AnimatedModelFacetExtensions =
         member this.GetUseJobGraph world : bool = this.Get (nameof this.UseJobGraph) world
         member this.SetUseJobGraph (value : bool) world = this.Set (nameof this.UseJobGraph) value world
         member this.UseJobGraph = lens (nameof this.UseJobGraph) this this.GetUseJobGraph this.SetUseJobGraph
+        member this.BonesAnimatedEvent = Events.BonesAnimatedEvent --> this
+        member this.ClipNotifiedEvent = Events.ClipNotifiedEvent --> this
+
+        /// Set the morph target weights via a fast path.
+        /// OPTIMIZATION: like SetBoneTransformsFast, this sets the property without comparison or events.
+        member this.SetMorphTargetWeightsFast (morphTargetWeights : single array) world =
+            let entityState = World.getEntityState this world
+            let entityState = EntityState.setProperty (nameof Entity.MorphTargetWeightsOpt) { PropertyType = typeof<single array option>; PropertyValue = Some morphTargetWeights } entityState
+            World.setEntityState entityState this world
 
         /// Set the bone transforms via a fast path.
         /// OPTIMIZATION: this function sets these properties without comparison or events. Unfortunately, F# forces
         /// array value equality on us. Because this function elides change detection and thus the equality check, it
         /// runs much faster than setting the BoneOffsets and BoneTransform properties normally.
-        member this.SetBoneTransformsFast boneIds boneOffsets boneTransforms world =
+        member this.SetBoneTransformsFast boneIds boneParentIds boneOffsets boneTransforms world =
             let entityState = World.getEntityState this world
             let entityState = EntityState.setProperty (nameof Entity.BoneIdsOpt) { PropertyType = typeof<Dictionary<string, int> option>; PropertyValue = Some boneIds } entityState
+            let entityState = EntityState.setProperty (nameof Entity.BoneParentIdsOpt) { PropertyType = typeof<int array option>; PropertyValue = Some boneParentIds } entityState
             let entityState = EntityState.setProperty (nameof Entity.BoneOffsetsOpt) { PropertyType = typeof<Matrix4x4 array option>; PropertyValue = Some boneOffsets } entityState
             let entityState = EntityState.setProperty (nameof Entity.BoneTransformsOpt) { PropertyType = typeof<Matrix4x4 array option>; PropertyValue = Some boneTransforms } entityState
             World.setEntityState entityState this world
@@ -4190,43 +4294,193 @@ module AnimatedModelFacetExtensions =
                 Some transform
             | (_, _) -> None
 
-        /// Attempt to compute the bone transforms (and related data) using the given time and animation data.
-        member this.TryComputeBoneTransforms time animations (sceneOpt : Assimp.Scene option) =
+        /// Attempt to get the transform of a bone relative to its parent bone, or to the model when it has none.
+        member this.TryGetBoneLocalTransformByName boneName world =
+            match this.GetBoneIdsOpt world with
+            | Some ids ->
+                match ids.TryGetValue boneName with
+                | (true, boneIndex) -> this.TryGetBoneLocalTransformByIndex boneIndex world
+                | (false, _) -> None
+            | None -> None
+
+        /// Attempt to get the transform of a bone relative to its parent bone, or to the model when it has none.
+        member this.TryGetBoneLocalTransformByIndex boneIndex world =
+            match (this.GetBoneParentIdsOpt world, this.GetBoneOffsetsOpt world, this.GetBoneTransformsOpt world) with
+            | (Some parentIds, Some offsets, Some transforms) when boneIndex >= 0 && boneIndex < transforms.Length ->
+                let transform = offsets[boneIndex].Inverted * transforms[boneIndex]
+                let parentId = parentIds[boneIndex]
+                if parentId >= 0
+                then Some (transform * (offsets[parentId].Inverted * transforms[parentId]).Inverted)
+                else Some transform
+            | (_, _, _) -> None
+
+        /// Attempt to set the model space transform of a bone, carrying its descendant bones along with it.
+        member private this.TrySetBoneModelTransformByIndex boneIndex (transform : Matrix4x4) world =
+            match (this.GetBoneParentIdsOpt world, this.GetBoneOffsetsOpt world, this.GetBoneTransformsOpt world) with
+            | (Some parentIds, Some offsets, Some transforms) when boneIndex >= 0 && boneIndex < transforms.Length ->
+                let change = (offsets[boneIndex].Inverted * transforms[boneIndex]).Inverted * transform
+                let transforms' = Array.copy transforms // NOTE: copied since the renderer may hold the current array.
+                for i in 0 .. dec transforms.Length do
+                    let mutable ancestorId = i
+                    while ancestorId <> boneIndex && ancestorId <> -1 do ancestorId <- parentIds[ancestorId]
+                    if ancestorId = boneIndex then
+                        transforms'[i] <- offsets[i] * (offsets[i].Inverted * transforms[i] * change)
+                let entityState = World.getEntityState this world
+                let entityState = EntityState.setProperty (nameof Entity.BoneTransformsOpt) { PropertyType = typeof<Matrix4x4 array option>; PropertyValue = Some transforms' } entityState
+                World.setEntityState entityState this world
+                true
+            | (_, _, _) -> false
+
+        /// Attempt to set the transform of a bone relative to its parent bone, or to the model when it has none,
+        /// carrying its descendant bones along with it.
+        member this.TrySetBoneLocalTransformByName boneName (transform : Matrix4x4) world =
+            match this.GetBoneIdsOpt world with
+            | Some ids ->
+                match ids.TryGetValue boneName with
+                | (true, boneIndex) -> this.TrySetBoneLocalTransformByIndex boneIndex transform world
+                | (false, _) -> false
+            | None -> false
+
+        /// Attempt to set the transform of a bone relative to its parent bone, or to the model when it has none,
+        /// carrying its descendant bones along with it.
+        member this.TrySetBoneLocalTransformByIndex boneIndex (transform : Matrix4x4) world =
+            match (this.GetBoneParentIdsOpt world, this.GetBoneOffsetsOpt world, this.GetBoneTransformsOpt world) with
+            | (Some parentIds, Some offsets, Some transforms) when boneIndex >= 0 && boneIndex < transforms.Length ->
+                let parentId = parentIds[boneIndex]
+                let transform = if parentId >= 0 then transform * (offsets[parentId].Inverted * transforms[parentId]) else transform
+                this.TrySetBoneModelTransformByIndex boneIndex transform world
+            | (_, _, _) -> false
+
+        /// Attempt to set the world space transform of a bone, carrying its descendant bones along with it.
+        member this.TrySetBoneTransformByName boneName (transform : Matrix4x4) world =
+            match this.GetBoneIdsOpt world with
+            | Some ids ->
+                match ids.TryGetValue boneName with
+                | (true, boneIndex) -> this.TrySetBoneTransformByIndex boneIndex transform world
+                | (false, _) -> false
+            | None -> false
+
+        /// Attempt to set the world space transform of a bone, carrying its descendant bones along with it.
+        member this.TrySetBoneTransformByIndex boneIndex (transform : Matrix4x4) world =
+            this.TrySetBoneModelTransformByIndex boneIndex (transform * (this.GetAffineMatrix world).Inverted) world
+
+        /// Attempt to get the scene of the entity's animated model and the animation skeleton of its first mesh, with
+        /// which to pose the model when AutoPose is false.
+        member this.TryGetAnimationSkeleton world =
+            match Metadata.tryGetAnimatedModelMetadata (this.GetAnimatedModel world) with
+            | ValueSome model ->
+                match model.SceneOpt with
+                | Some scene when scene.Meshes.Count > 0 -> Some (scene, scene.GetAnimationSkeleton scene.Meshes[0])
+                | Some _ | None -> None
+            | ValueNone -> None
+
+        /// Attempt to capture the pose that the entity's bone transforms and morph target weights give now (including
+        /// any that physics or code set) as a Snapshot animation, such as to blend from.
+        member this.TryCaptureSnapshot world =
+            match this.TryGetAnimationSkeleton world with
+            | Some (scene, skeleton) ->
+                let nodeTransforms =
+                    match this.GetBoneTransformsOpt world with
+                    | Some boneTransforms -> skeleton.CaptureNodeTransforms (skeleton.ComputePose boneTransforms)
+                    | None -> Map.empty
+                let morphTargetWeights =
+                    match this.GetMorphTargetWeightsOpt world with
+                    | Some morphTargetWeights -> scene.CaptureMorphTargetWeights morphTargetWeights
+                    | None -> Map.empty
+                Some (Snapshot (nodeTransforms, morphTargetWeights))
+            | None -> None
+
+        /// Attempt to compute the time in seconds that each clip of the entity's animation plays at at its current time
+        /// (scaled or unscaled per TimeScaled), following its sync groups.
+        member this.TryComputeClipTimes world =
+            let gameTime = if this.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+            match Metadata.tryGetAnimatedModelMetadata (this.GetAnimatedModel world) with
+            | ValueSome model ->
+                match model.SceneOpt with
+                | Some scene -> Some (scene.ComputeClipTimes (gameTime, this.GetAnimation world))
+                | None -> None
+            | ValueNone -> None
+
+        /// Attempt to compute the morph target weights of each mesh using the given time, animation and overrides.
+        member this.TryComputeMorphTargetWeights time animation overrides (sceneOpt : Assimp.Scene option) =
             match sceneOpt with
-            | Some scene when scene.Meshes.Count > 0 ->
-                let (boneIds, boneOffsets, boneTransforms) = scene.ComputeBoneTransforms (time, animations, scene.Meshes[0])
-                Some (boneIds, boneOffsets, boneTransforms)
+            | Some scene -> Some (scene.ComputeMorphTargetWeights (time, animation, overrides))
+            | None -> None
+
+        /// Attempt to compute the bone transforms (and related data) using the given time and animation, along with
+        /// the root motion since the given delta before that time.
+        member this.TryComputeBoneTransforms time delta animation (sceneOpt : Assimp.Scene option) =
+            match sceneOpt with
+            | Some scene when scene.Meshes.Count > 0 -> Some (scene.ComputeBoneTransforms (time, delta, animation, scene.Meshes[0]))
             | Some _ | None -> None
 
-        /// Compute the entity's bone transforms from its animations at its current time (scaled or unscaled per
-        /// TimeScaled) and set them, doing nothing when its animated model isn't loaded or has no meshes.
-        member this.AnimateBones (world : World) =
+        /// Attempt to compute the clip notifications that the given animation's clips raise from the given delta before
+        /// the given time up to it.
+        member this.TryComputeClipNotifications time delta animation clipNotifications (sceneOpt : Assimp.Scene option) =
+            match sceneOpt with
+            | Some scene -> Some (scene.ComputeClipNotifications (time, delta, animation, clipNotifications))
+            | None -> None
+
+        /// Move the entity by the root motion of its animation, given as a horizontal translation and a yaw in
+        /// radians, both in model space.
+        member this.ApplyRootMotion (rootMotion : struct (Vector3 * single)) world =
+            let struct (translation, yaw) = rootMotion
+            if translation <> v3Zero || yaw <> 0.0f then
+                let rotation = this.GetRotation world
+                let scale = this.GetScale world
+                this.SetPosition (this.GetPosition world + Vector3.Transform (translation * scale, rotation)) world
+                this.SetRotation (rotation * Quaternion.CreateFromAxisAngle (v3Up, yaw)) world
+
+        /// Compute the entity's morph target weights from its animation at its current time (scaled or unscaled per
+        /// TimeScaled) and its overrides and set them, doing nothing when its animated model isn't loaded.
+        member this.AnimateMorphTargets (world : World) =
             let gameTime = if this.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
-            let animations = this.GetAnimations world
+            let animation = this.GetAnimation world
+            let overrides = this.GetMorphTargetWeightOverrides world
             let animatedModel = this.GetAnimatedModel world
             let sceneOpt = match Metadata.tryGetAnimatedModelMetadata animatedModel with ValueSome model -> model.SceneOpt | ValueNone -> None
-            match this.TryComputeBoneTransforms gameTime animations sceneOpt with
-            | Some (boneIds, boneOffsets, boneTransforms) -> this.SetBoneTransformsFast boneIds boneOffsets boneTransforms world
+            match this.TryComputeMorphTargetWeights gameTime animation overrides sceneOpt with
+            | Some morphTargetWeights -> this.SetMorphTargetWeightsFast morphTargetWeights world
+            | None -> ()
+
+        /// Compute the entity's bone transforms from its animation at its current time (scaled or unscaled per
+        /// TimeScaled) and set them, then raise BonesAnimatedEvent, doing nothing when its animated model isn't loaded
+        /// or has no meshes. Root motion isn't applied since no time passes.
+        member this.AnimateBones (world : World) =
+            let gameTime = if this.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
+            let animation = this.GetAnimation world
+            let animatedModel = this.GetAnimatedModel world
+            let sceneOpt = match Metadata.tryGetAnimatedModelMetadata animatedModel with ValueSome model -> model.SceneOpt | ValueNone -> None
+            match this.TryComputeBoneTransforms gameTime GameTime.zero animation sceneOpt with
+            | Some (boneIds, boneParentIds, boneOffsets, boneTransforms, _) ->
+                this.SetBoneTransformsFast boneIds boneParentIds boneOffsets boneTransforms world
+                let eventTrace = EventTrace.debug "AnimatedModelFacet" "AnimateBones" "" EventTrace.empty
+                World.publishPlus () this.BonesAnimatedEvent eventTrace this false false world
             | None -> ()
 
 /// Augments an entity with an animated model.
 type AnimatedModelFacet () =
     inherit Facet (false, false, false)
 
-    static let handleAnimationsChange (evt : Event<ChangeData, Entity>) (world : World) =
+    static let animate (entity : Entity) world =
+        if entity.GetAutoPose world then
+            entity.AnimateMorphTargets world
+            entity.AnimateBones world
+
+    static let handleAnimationChange (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber
         let disabled = not (entity.GetEnabled world)
         let notUpdated = entity.GetStatic world && not (entity.GetAlwaysUpdate world) // so the world doesn't update it
         let notUpdating = world.TimeHalted || notUpdated || disabled
-        if notUpdating then entity.AnimateBones world
+        if notUpdating then animate entity world
         Cascade
 
     static let handleAnimatedModelChange (evt : Event<ChangeData, Entity>) (world : World) =
-        evt.Subscriber.AnimateBones world
+        animate evt.Subscriber world
         Cascade
 
     static let handleAssetsReload (evt : Event<unit, Entity>) (world : World) =
-        evt.Subscriber.AnimateBones world
+        animate evt.Subscriber world
         Cascade
 
     static member Properties =
@@ -4234,48 +4488,81 @@ type AnimatedModelFacet () =
          define Entity.InsetOpt None
          define Entity.Material Material.empty
          define Entity.MaterialProperties MaterialProperties.empty
-         define Entity.Animations [|{ StartTime = GameTime.zero; LifeTimeOpt = None; Name = ""; Playback = Loop; Rate = 1.0f; Weight = 1.0f; BoneFilterOpt = None }|]
+         define Entity.Animation Animation.defaultAnimation
          define Entity.AnimatedModel Assets.Default.AnimatedModel
          define Entity.SubsortOffsets Map.empty
          define Entity.DualRenderedSurfaces Map.empty
          define Entity.RenderStyle Deferred
+         define Entity.AutoPose true
+         define Entity.MorphTargetWeightOverrides Map.empty
+         define Entity.ClipNotifications Map.empty
+         nonPersistent Entity.MorphTargetWeightsOpt None
          nonPersistent Entity.BoneIdsOpt None
+         nonPersistent Entity.BoneParentIdsOpt None
          nonPersistent Entity.BoneOffsetsOpt None
          nonPersistent Entity.BoneTransformsOpt None
          define Entity.UseJobGraph true]
 
     override this.Register (entity, world) =
-        entity.AnimateBones world
-        World.sense (nameof handleAnimationsChange) (entity.ChangeEvent (nameof entity.Animations)) entity (nameof AnimatedModelFacet) world
+        animate entity world
+        World.sense (nameof handleAnimationChange) (entity.ChangeEvent (nameof entity.Animation)) entity (nameof AnimatedModelFacet) world
+        World.sense (nameof handleAnimationChange) (entity.ChangeEvent (nameof entity.MorphTargetWeightOverrides)) entity (nameof AnimatedModelFacet) world
+        World.sense (nameof handleAnimationChange) (entity.ChangeEvent (nameof entity.AutoPose)) entity (nameof AnimatedModelFacet) world
         World.sense (nameof handleAnimatedModelChange) (entity.ChangeEvent (nameof entity.AnimatedModel)) entity (nameof AnimatedModelFacet) world
         World.sense (nameof handleAssetsReload) Game.AssetsReloadEvent entity (nameof AnimatedModelFacet) world
 
     override this.Update (entity, world) =
-        if entity.GetEnabled world then
+        if not (entity.GetAutoPose world) then () // posed by the user
+        elif entity.GetEnabled world then
             let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
-            let animations = entity.GetAnimations world
+            let gameDelta = if entity.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
+            let animation = entity.GetAnimation world
+            let overrides = entity.GetMorphTargetWeightOverrides world
+            let clipNotifications = entity.GetClipNotifications world
             let animatedModel = entity.GetAnimatedModel world
             let sceneOpt = match Metadata.tryGetAnimatedModelMetadata animatedModel with ValueSome model -> model.SceneOpt | ValueNone -> None
+            let compute () =
+                (entity.TryComputeMorphTargetWeights gameTime animation overrides sceneOpt,
+                 entity.TryComputeBoneTransforms gameTime gameDelta animation sceneOpt)
             let resultOpt =
                 if entity.GetUseJobGraph world then
                     let resultOpt =
                         match World.tryAwaitJob (world.DateTime + TimeSpan.FromSeconds 0.001) (entity, nameof AnimatedModelFacet) world with
-                        | Some (JobCompletion (_, _, (:? ((Dictionary<string, int> * Matrix4x4 array * Matrix4x4 array) option) as boneOffsetsAndTransformsOpt))) -> boneOffsetsAndTransformsOpt
+                        | Some (JobCompletion (_, _, (:? (single array option * (Dictionary<string, int> * int array * Matrix4x4 array * Matrix4x4 array * struct (Vector3 * single)) option) as result))) -> Some result
                         | _ -> None
-                    let job = Job.make (entity, nameof AnimatedModelFacet) (fun () -> entity.TryComputeBoneTransforms gameTime animations sceneOpt)
+                    let job = Job.make (entity, nameof AnimatedModelFacet) (fun () -> box (compute ()))
                     World.enqueueJob 1.0f job world
                     resultOpt
-                else entity.TryComputeBoneTransforms gameTime animations sceneOpt
+                else Some (compute ())
             match resultOpt with
-            | Some (boneIds, boneOffsets, boneTransforms) -> entity.SetBoneTransformsFast boneIds boneOffsets boneTransforms world
+            | Some (morphTargetWeightsOpt, boneTransformsOpt) ->
+                match morphTargetWeightsOpt with
+                | Some morphTargetWeights -> entity.SetMorphTargetWeightsFast morphTargetWeights world
+                | None -> ()
+                match boneTransformsOpt with
+                | Some (boneIds, boneParentIds, boneOffsets, boneTransforms, rootMotion) ->
+                    entity.SetBoneTransformsFast boneIds boneParentIds boneOffsets boneTransforms world
+                    entity.ApplyRootMotion rootMotion world
+                    let eventTrace = EventTrace.debug "AnimatedModelFacet" "Update" "" EventTrace.empty
+                    World.publishPlus () entity.BonesAnimatedEvent eventTrace entity false false world
+                | None -> ()
+            | None -> ()
+
+            // raise clip notifications on the main thread since a job result can be superseded and lost
+            match entity.TryComputeClipNotifications gameTime gameDelta animation clipNotifications sceneOpt with
+            | Some clipNotificationDatas ->
+                for clipNotificationData in clipNotificationDatas do
+                    let eventTrace = EventTrace.debug "AnimatedModelFacet" "Update" "" EventTrace.empty
+                    World.publishPlus clipNotificationData entity.ClipNotifiedEvent eventTrace entity false false world
             | None -> ()
         else
             let gameDelta = if entity.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
-            let animations =
-                Array.map (fun (animation : Animation) ->
-                    { animation with StartTime = animation.StartTime + gameDelta })
-                    (entity.GetAnimations world)
-            entity.SetAnimations animations world
+            let animation =
+                Animation.mapClips (function
+                    | Clip (startTime, lifeTimeOpt, rate, syncGroupOpt, name, playback) -> Clip (startTime + gameDelta, lifeTimeOpt, rate, syncGroupOpt, name, playback)
+                    | clip -> clip)
+                    (entity.GetAnimation world)
+            entity.SetAnimation animation world
 
     override this.Render (renderPass, entity, world) =
         let mutable transform = entity.GetTransform world
@@ -4295,8 +4582,10 @@ type AnimatedModelFacet () =
                 match entity.GetRenderStyle world with
                 | Deferred -> DeferredRenderType
                 | Forward (subsort, sort) -> ForwardRenderType (subsort, sort)
+            let morphTargetWeights = Option.defaultValue Array.empty (entity.GetMorphTargetWeightsOpt world)
             match entity.GetBoneTransformsOpt world with
-            | Some boneTransforms -> World.renderAnimatedModelFast (&affineMatrix, castShadow, static_, presence, insetOpt, material, properties, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass, world)
+            | Some boneTransforms ->
+                World.renderAnimatedModelFast (&affineMatrix, castShadow, static_, presence, insetOpt, material, properties, morphTargetWeights, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass, world)
             | None -> ()
 
     override this.GetAttributesInferred (entity, world) =
@@ -4369,9 +4658,6 @@ module TerrainFacetExtensions =
         member this.GetHeightMap world : HeightMap = this.Get (nameof this.HeightMap) world
         member this.SetHeightMap (value : HeightMap) world = this.Set (nameof this.HeightMap) value world
         member this.HeightMap = lens (nameof this.HeightMap) this this.GetHeightMap this.SetHeightMap
-        member this.GetPatches world : Vector2i = this.Get (nameof this.Patches) world
-        member this.SetPatches (value : Vector2i) world = this.Set (nameof this.Patches) value world
-        member this.Patches = lens (nameof this.Patches) this this.GetPatches this.SetPatches
 
         /// Attempt to get the resolution of the terrain.
         member this.TryGetTerrainResolution world =
@@ -4435,7 +4721,6 @@ type TerrainFacet () =
          define Entity.NormalImageOpt None
          define Entity.Tiles (v2 256.0f 256.0f)
          define Entity.HeightMap (RawHeightMap { Resolution = v2i 513 513; RawFormat = RawUInt16 LittleEndian; RawAsset = Assets.Default.HeightMap })
-         define Entity.Patches (v2i 4 4)
          nonPersistent Entity.AwakeTimeStamp 0L
          computed Entity.Awake (fun (entity : Entity) world -> entity.GetAwakeTimeStamp world = world.UpdateTime) None
          computed Entity.BodyId (fun (entity : Entity) _ -> { BodySource = entity; BodyIndex = 0 }) None]
@@ -4448,7 +4733,6 @@ type TerrainFacet () =
         World.sense (nameof handlePropagatePhysics) (entity.ChangeEvent (nameof entity.CollisionCategories)) entity (nameof TerrainFacet) world
         World.sense (nameof handlePropagatePhysics) (entity.ChangeEvent (nameof entity.CollisionMask)) entity (nameof TerrainFacet) world
         World.sense (nameof handlePropagatePhysics) (entity.ChangeEvent (nameof entity.HeightMap)) entity (nameof TerrainFacet) world
-        World.sense (nameof handlePropagatePhysics) (entity.ChangeEvent (nameof entity.Patches)) entity (nameof TerrainFacet) world
         entity.SetAwakeTimeStamp world.UpdateTime world
 
     override this.RegisterPhysics (entity, world) =
@@ -4508,8 +4792,7 @@ type TerrainFacet () =
                   TintImageOpt = entity.GetTintImageOpt world
                   NormalImageOpt = entity.GetNormalImageOpt world
                   Tiles = entity.GetTiles world
-                  HeightMap = entity.GetHeightMap world
-                  Patches = entity.GetPatches world }
+                  HeightMap = entity.GetHeightMap world }
             World.enqueueRenderMessage3d
                 (RenderTerrain
                     { Visible = transform.Visible
@@ -4652,13 +4935,15 @@ type FoliageFacet () =
         | Some terrain when terrain.GetExists world && terrain.Has<TerrainFacet> world -> Some terrain
         | Some _ | None -> None
 
-    // find the levels of detail of a static model, finest first, from the digit its name ends in
+    // find the levels of detail of a static model, finest first, the coarser ones being named by suffixing the finest's
+    // name with .1 to .9, the finest having no suffix or .0
     static let findLods (staticModel : StaticModel AssetTag) =
         let name = staticModel.AssetName
-        if name.EndsWith "0" then
-            let stem = name.Substring (0, dec name.Length)
+        let suffixed = name.Length >= 2 && name[name.Length - 2] = '.' && Char.IsDigit name[name.Length - 1]
+        if not suffixed || name.EndsWith ".0" then
+            let stem = if suffixed then name.Substring (0, name.Length - 2) else name
             let coarser =
-                Seq.init (dec Constants.Foliage.LodsMax) (fun i -> stem + string (inc i))
+                Seq.init (dec Constants.Foliage.LodsMax) (fun i -> stem + "." + string (inc i))
                 |> Seq.map (asset<StaticModel> staticModel.PackageName)
                 |> Seq.takeWhile (Metadata.tryGetStaticModelMetadata >> ValueOption.isSome)
             Array.ofSeq (Seq.append [staticModel] coarser)
@@ -4882,28 +5167,7 @@ type FoliageFacet () =
 
     // attempt to read the pixels of an image as colors in [0, 1], decompressing it when it's a compressed dds
     static let tryReadImage (image : Image AssetTag) =
-        let toPixels (resolution : Vector2i) (bytes : byte array) = // from bgra bytes
-            let scalar = 1.0f / single Byte.MaxValue
-            let pixels = Array.init (resolution.X * resolution.Y) (fun i ->
-                v4 (single bytes[i * 4 + 2] * scalar) (single bytes[i * 4 + 1] * scalar) (single bytes[i * 4] * scalar) (single bytes[i * 4 + 3] * scalar))
-            (resolution, pixels)
-        match Metadata.tryGetFilePath image with
-        | Some filePath ->
-            match Vulkan.TextureData.tryCreate false filePath with
-            | Some textureData ->
-                let metadata = textureData.Metadata
-                let (compressed, bytes) = textureData.Bytes
-                Vulkan.TextureData.destroy textureData
-                if not compressed then Some (toPixels (v2i metadata.TextureWidth metadata.TextureHeight) bytes)
-                elif PathF.GetExtensionLower filePath = ".dds" then
-                    try use fileStream = IO.File.OpenRead filePath
-                        use dds = Pfim.Dds.Create (fileStream, Pfim.PfimConfig (decompress = true))
-                        Vulkan.Hl.tryFormatUncompressedPfimageTexture dds.Format dds.Height dds.Stride dds.Data
-                        |> Option.map (toPixels (v2i dds.Width dds.Height))
-                    with exn -> Log.infoOnce ("Could not decompress foliage image '" + scstring image + "' due to: " + scstring exn); None
-                else Log.infoOnce ("Foliage image '" + scstring image + "' must be uncompressed or dds."); None
-            | None -> None
-        | None -> None
+        Option.bind Vulkan.TextureData.tryGetPixels (Metadata.tryGetFilePath image)
 
     // compute the vertex normals of a terrain the same way the renderer does
     static let computeTerrainNormals (resolution : Vector2i) (positions : Vector3 array) normalImageOpt =
@@ -5871,6 +6135,11 @@ type WaterFacet () =
         evt.Subscriber.SetWaterShoreMapOpt None world
         Cascade
 
+    // discard the measured shore map so that the next render measures it again from the reloaded height map
+    static let handleAssetsReload (evt : Event<unit, Entity>) (world : World) =
+        evt.Subscriber.SetWaterShoreMapOpt None world
+        Cascade
+
     // watch the terrain's inputs to the shore map
     // NOTE: using manual unsubscription (in Unregister, which also runs when the facet is removed, and when the terrain
     // address changes) since the terrain can change during the life of the facet.
@@ -5917,6 +6186,7 @@ type WaterFacet () =
     override this.Register (entity, world) =
         World.sense (nameof handleShoreChange) (entity.ChangeEvent (nameof entity.Transform)) entity (nameof WaterFacet) world
         World.sense (nameof handleTerrainChange) entity.Terrain.ChangeEvent entity (nameof WaterFacet) world
+        World.sense (nameof handleAssetsReload) Game.AssetsReloadEvent entity (nameof WaterFacet) world
         subscribeTerrain entity world
 
     override this.Unregister (entity, world) =
@@ -6274,102 +6544,6 @@ type WeatherFacet () =
             | Some _ | None -> ()
 
         | _ -> ()
-
-/// Enables common operations on 3D entities that intersect this entity's bounds.
-/// TODO: P1: implement EditAreaFacet for 2D entities.
-type EditVolumeFacet () =
-    inherit Facet (false, false, false)
-
-    /// Check whether an entity can be frozen by an ancestor with a FreezerFacet.
-    static let rec getEntityParentable (entity : Entity) parent world =
-        let presence = entity.GetPresence world
-        entity <> parent &&
-        entity.GetProtection world = Unprotected &&
-        not presence.IsOmnipresent &&
-        (entity.GetChildren world |> Seq.forall (fun child -> getEntityParentable child parent world))
-
-    static let getIntersectedEntities (entity : Entity) world =
-        let bounds = entity.GetBounds world
-        World.getEntities3dInBounds bounds (hashSetPlus HashIdentity.Structural []) world
-        |> Seq.filter (fun intersected -> getEntityParentable intersected entity world)
-        |> Seq.toArray
-        |> Array.sortBy _.Names.Length
-
-    override this.Edit (op, entity, world) =
-
-        match op with
-        | AppendProperties append ->
-
-            // category and indentation
-            ImGui.Text "Volume Operations"
-            ImGui.Indent ()
-
-            // parent intersected
-            if ImGui.Button "Parent Intersected" then
-                append.EditContext.Snapshot (VolumeEdit "Parent Intersected") world
-                let intersecteds = getIntersectedEntities entity world
-                for intersected in intersecteds do
-                    if intersected.GetExists world then
-                        let intersected' =
-                            if intersected.Has<StaticModelSurfaceFacet> world && intersected.Name.StartsWith "Geometry"
-                            then entity / intersected.Parent.Name // probably generic geometry imported from another engine's scene, so using a likely more descriptive parent name
-                            else entity / intersected.Name
-                        let intersected' =
-                            if intersected'.GetExists world
-                            then entity / (intersected'.Name + Gen.name)
-                            else intersected'
-                        World.renameEntityImmediate intersected intersected' world
-
-            // unparent intersected
-            if ImGui.Button "Unparent Intersected" then
-                append.EditContext.Snapshot (VolumeEdit "Unparent Intersected") world
-                let bounds = entity.GetBounds world
-                let children =
-                    entity.GetChildren world
-                    |> Seq.filter (fun child -> bounds.Intersects (child.GetBounds world))
-                    |> Array.ofSeq
-                for child in children do
-                    if child.GetExists world then
-                        let child' = child.Names |> Array.take (entity.Names.Length - 1) |> Array.add child.Name |> rtoa |> Nu.Entity
-                        let child' =
-                            if child'.GetExists world
-                            then entity / (child'.Name + Gen.name)
-                            else child'
-                        World.renameEntityImmediate child child' world
-
-            // delete intersected
-            if ImGui.Button "Delete Intersected" then
-                append.EditContext.Snapshot (VolumeEdit "Delete Intersected") world
-                let intersecteds = getIntersectedEntities entity world
-                for intersected in intersecteds do
-                    if intersected.GetExists world then
-                        World.destroyEntity intersected world
-
-            // end of category
-            ImGui.Unindent ()
-
-        | ViewportOverlay viewportOverlay ->
-            if entity.GetOffset world = v3Zero then
-                if world.DateTime.Millisecond < 500 then
-                    for intersected in getIntersectedEntities entity world do
-                        let bounds = intersected.GetBounds world
-                        World.imGuiCircle3d bounds.Center 5.0f false Color.Orange world
-                let (manipulationResult, bounds) =
-                    World.imGuiEditBox3d viewportOverlay.EditContext.SnapDrag (entity.GetBounds world) world
-                match manipulationResult with
-                | ImGuiEditActive started ->
-                    if started then viewportOverlay.EditContext.Snapshot (ChangeProperty (None, nameof Entity.Bounds)) world
-                    entity.SetPosition bounds.Center world
-                    entity.SetSize (bounds.Size / entity.GetScale world) world
-                | ImGuiEditInactive -> ()
-            else
-                // TODO: P1: see if we can implement this properly instead of punting.
-                Log.warnOnce "Bounds adjustment currently not implemented for entities with non-zero offset."
-
-        | _ -> ()
-
-    override this.RayCast (_, _, _) =
-        [|Miss|]
 
 [<AutoOpen>]
 module TraversalInterpolatedFacetExtensions =

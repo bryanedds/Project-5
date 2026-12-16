@@ -60,6 +60,32 @@ type TryCreateVkSurfaceRequest =
         // failure
         else None
 
+/// A frame captured from the window's resolve image, as rows of pixels of its format from the top.
+type FrameCapture =
+    { Resolution : Vector2i
+      Format : ImageFormat
+      Pixels : byte array }
+
+    /// Capture the resolve image, which must be in the color attachment write layout, waiting for the device to finish
+    /// rendering what was recorded so far. This stalls the frame, so it's for occasional captures, not every frame.
+    static member internal capture (resolveTexture : Texture) (context : VulkanContext) =
+        let width = resolveTexture.TextureMetadata.TextureWidth
+        let height = resolveTexture.TextureMetadata.TextureHeight
+        let size = ImageFormat.getImageSize width height resolveTexture.ImageFormat
+        let readbackBuffer = VulkanBuffer.create Readback size context
+        let commandBuffer = context.RenderCommandBuffer
+        Hl.recordTransitionLayout true 1 0 1 VkImageAspectFlags.Color ColorAttachmentWrite TransferSrc resolveTexture.Image commandBuffer
+        Hl.recordCopyImageToBuffer commandBuffer width height 0 0 resolveTexture.Image 0UL readbackBuffer.VkBuffer
+        Hl.recordTransitionLayout true 1 0 1 VkImageAspectFlags.Color TransferSrc ColorAttachmentWrite resolveTexture.Image commandBuffer
+        VulkanContext.flushRenderCommandBuffer context
+        let pixels = Array.zeroCreate<byte> size
+        use pixelsPin = new ArrayPin<_> (pixels)
+        VulkanBuffer.downloadData size pixelsPin.NativeInt readbackBuffer context
+        VulkanBuffer.destroy readbackBuffer context
+        { Resolution = v2i width height
+          Format = resolveTexture.ImageFormat
+          Pixels = pixels }
+
 /// A renderer process that may or may not be threaded.
 /// TODO: name all these abstract method parameters.
 type RendererProcess =
@@ -94,10 +120,10 @@ type RendererProcess =
         abstract RenderStaticModelSurfaceFast : Matrix4x4 inref * bool * bool * Presence * Box2 voption * Material * MaterialProperties * StaticModel AssetTag * int * RenderType * RenderPass -> unit
 
         /// Potential fast-path for rendering animated models.
-        abstract RenderAnimatedModelFast : Matrix4x4 inref * bool * bool * Presence * Box2 voption * Material * MaterialProperties * Matrix4x4 array * AnimatedModel AssetTag * Map<int, single> * Map<int, MaterialProperties option> * RenderType * RenderPass -> unit
+        abstract RenderAnimatedModelFast : Matrix4x4 inref * bool * bool * Presence * Box2 voption * Material * MaterialProperties * single array * Matrix4x4 array * AnimatedModel AssetTag * Map<int, single> * Map<int, MaterialProperties option> * RenderType * RenderPass -> unit
 
         /// Potential fast-path for rendering animated model surfaces.
-        abstract RenderAnimatedModelSurfaceFast : Matrix4x4 inref * bool * bool * Presence * Box2 voption * Material * MaterialProperties * Matrix4x4 array * AnimatedModel AssetTag * int * bool * RenderType * RenderPass -> unit
+        abstract RenderAnimatedModelSurfaceFast : Matrix4x4 inref * bool * bool * Presence * Box2 voption * Material * MaterialProperties * single array * Matrix4x4 array * AnimatedModel AssetTag * int * bool * RenderType * RenderPass -> unit
 
         /// Enqueue a 2d rendering message.
         abstract EnqueueMessage2d : RenderMessage2d -> unit
@@ -113,6 +139,13 @@ type RendererProcess =
 
         /// Request to swap the underlying render buffer.
         abstract RequestSwap : unit -> unit
+
+        /// Request that the next submitted frame be captured, with imgui's rendering when imGui is true. A capture
+        /// stalls its frame, so it's for occasional captures, not every frame.
+        abstract RequestFrameCapture : imGui : bool -> unit
+
+        /// Attempt to receive the last frame captured as requested, if it hasn't been received already.
+        abstract TryReceiveFrameCapture : unit -> FrameCapture option
 
         /// Attempt to create a vulkan surface on the main thread for the renderer thread.
         abstract TryCreateVkSurface : SDL_Window nativeptr -> VkInstance -> VkSurfaceKHR option
@@ -135,13 +168,15 @@ type RendererStub () =
         member rendererProcess.RenderBillboardFast (_, _, _, _, _, _, _, _, _, _, _, _) = ()
         member rendererProcess.RenderStaticModelFast (_, _, _, _, _, _, _, _, _, _) = ()
         member rendererProcess.RenderStaticModelSurfaceFast (_, _, _, _, _, _, _, _, _, _, _) = ()
-        member rendererProcess.RenderAnimatedModelFast (_, _, _, _, _, _, _, _, _, _, _, _, _) = ()
-        member rendererProcess.RenderAnimatedModelSurfaceFast (_, _, _, _, _, _, _, _, _, _, _, _, _) = ()
+        member rendererProcess.RenderAnimatedModelFast (_, _, _, _, _, _, _, _, _, _, _, _, _, _) = ()
+        member rendererProcess.RenderAnimatedModelSurfaceFast (_, _, _, _, _, _, _, _, _, _, _, _, _, _) = ()
         member rendererProcess.EnqueueMessage2d _ = ()
         member rendererProcess.RenderLayeredSpriteFast (_, _, _, _, _, _, _, _, _, _, _, _, _, _) = ()
         member rendererProcess.EnqueueMessageImGui _ = ()
         member rendererProcess.SubmitMessages _ _ _ _ _ _ _ _ _ _ _ _ = ()
         member rendererProcess.RequestSwap () = ()
+        member rendererProcess.RequestFrameCapture _ = ()
+        member rendererProcess.TryReceiveFrameCapture () = None
         member rendererProcess.TryCreateVkSurface _ _ = None
         member rendererProcess.Terminate () = ()
 
@@ -155,6 +190,8 @@ type RendererInline (windowProperties) =
     let mutable messages2d = List ()
     let mutable messagesImGui = List ()
     let mutable resolveTexture = Unchecked.defaultof<Texture>
+    let mutable frameCaptureRequestOpt = Option<bool>.None
+    let mutable frameCaptureOpt = Option<FrameCapture>.None
     let mutable dependenciesOpt = Option<Renderer3d * Renderer2d * RendererImGui * VulkanContext>.None
     let assetTextureRequests = ConcurrentDictionary<AssetTag, unit> HashIdentity.Structural
     let assetTextureOpts = ConcurrentDictionary<AssetTag, uint32 voption> HashIdentity.Structural
@@ -267,14 +304,14 @@ type RendererInline (windowProperties) =
             | Some _ -> messages3d.Add (RenderStaticModelSurface { ModelMatrix = modelMatrix; CastShadow = castShadow; Static = static_; Presence = presence; InsetOpt = Option.ofValueOption insetOpt; Material = material; MaterialProperties = materialProperties; StaticModel = staticModel; SurfaceIndex = surfaceIndex; RenderType = renderType; RenderPass = renderPass })
             | None -> raise (InvalidOperationException "Renderers are not yet or are no longer valid.")
 
-        member ri.RenderAnimatedModelFast (modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass) =
+        member ri.RenderAnimatedModelFast (modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, morphTargetWeights, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass) =
             match dependenciesOpt with
-            | Some _ -> messages3d.Add (RenderAnimatedModel { ModelMatrix = modelMatrix; CastShadow = castShadow; Static = static_; Presence = presence; InsetOpt = Option.ofValueOption insetOpt; Material = material; MaterialProperties = materialProperties; BoneTransforms = boneTransforms; AnimatedModel = animatedModel; SubsortOffsets = subsortOffsets; DualRenderedSurfaces = dualRenderedSurfaces; RenderType = renderType; RenderPass = renderPass })
+            | Some _ -> messages3d.Add (RenderAnimatedModel { ModelMatrix = modelMatrix; CastShadow = castShadow; Static = static_; Presence = presence; InsetOpt = Option.ofValueOption insetOpt; Material = material; MaterialProperties = materialProperties; MorphTargetWeights = morphTargetWeights; BoneTransforms = boneTransforms; AnimatedModel = animatedModel; SubsortOffsets = subsortOffsets; DualRenderedSurfaces = dualRenderedSurfaces; RenderType = renderType; RenderPass = renderPass })
             | None -> raise (InvalidOperationException "Renderers are not yet or are no longer valid.")
 
-        member ri.RenderAnimatedModelSurfaceFast (modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, boneTransforms, animatedModel, surfaceIndex, dualRendering, renderType, renderPass) =
+        member ri.RenderAnimatedModelSurfaceFast (modelMatrix, castShadow, static_, presence, insetOpt, material, materialProperties, morphTargetWeights, boneTransforms, animatedModel, surfaceIndex, dualRendering, renderType, renderPass) =
             match dependenciesOpt with
-            | Some _ -> messages3d.Add (RenderAnimatedModelSurface { ModelMatrix = modelMatrix; CastShadow = castShadow; Static = static_; Presence = presence; InsetOpt = Option.ofValueOption insetOpt; Material = material; MaterialProperties = materialProperties; BoneTransforms = boneTransforms; AnimatedModel = animatedModel; SurfaceIndex = surfaceIndex; DualRendered = dualRendering; RenderType = renderType; RenderPass = renderPass })
+            | Some _ -> messages3d.Add (RenderAnimatedModelSurface { ModelMatrix = modelMatrix; CastShadow = castShadow; Static = static_; Presence = presence; InsetOpt = Option.ofValueOption insetOpt; Material = material; MaterialProperties = materialProperties; MorphTargetWeights = morphTargetWeights; BoneTransforms = boneTransforms; AnimatedModel = animatedModel; SurfaceIndex = surfaceIndex; DualRendered = dualRendering; RenderType = renderType; RenderPass = renderPass })
             | None -> raise (InvalidOperationException "Renderers are not yet or are no longer valid.")
 
         member ri.EnqueueMessage2d message =
@@ -305,6 +342,10 @@ type RendererInline (windowProperties) =
             // attempt to render with dependencies
             match dependenciesOpt with
             | Some (renderer3d, renderer2d, rendererImGui, context) ->
+
+                // take any frame capture request, leaving it for a frame that renders otherwise
+                let frameCaptureRequestOpt' = frameCaptureRequestOpt
+                frameCaptureRequestOpt <- None
 
                 // await the frame in flight that last used this one's resources
                 VulkanContext.awaitFrame context
@@ -338,8 +379,14 @@ type RendererInline (windowProperties) =
                 // render 2d
                 renderer2d.Render eye2dCenter eye2dSize windowViewport resolveTexture
 
+                // capture frame without imgui when requested
+                if frameCaptureRequestOpt' = Some false then frameCaptureOpt <- Some (FrameCapture.capture resolveTexture context)
+
                 // render imgui
                 rendererImGui.Render windowViewport drawData resolveTexture
+
+                // capture frame with imgui when requested
+                if frameCaptureRequestOpt' = Some true then frameCaptureOpt <- Some (FrameCapture.capture resolveTexture context)
 
                 // end frame
                 VulkanContext.endFrame windowViewport resolveTexture.Image context
@@ -350,6 +397,14 @@ type RendererInline (windowProperties) =
             match dependenciesOpt with
             | Some (_, _, _, context) -> VulkanContext.present context
             | None -> ()
+
+        member ri.RequestFrameCapture imGui =
+            frameCaptureRequestOpt <- Some imGui
+
+        member ri.TryReceiveFrameCapture () =
+            let frameCaptureOpt' = frameCaptureOpt
+            frameCaptureOpt <- None
+            frameCaptureOpt'
 
         member ri.TryCreateVkSurface window instance =
             TryCreateVkSurfaceRequest.tryCreateVkSurface window instance
@@ -377,6 +432,9 @@ type RendererThread (windowProperties) =
     let [<VolatileField>] mutable submissionOpt = Option<DateTimeOffset * Frustum * Frustum * RenderMessage3d List * RenderMessage2d List * RenderMessageImGui List * Vector3 * Quaternion * single * Vector2 * Vector2 * Viewport * Viewport * WindowProperties * ImDrawDataPtr>.None
     let [<VolatileField>] mutable swapRequested = false
     let [<VolatileField>] mutable swapRequestAcknowledged = false
+    let [<VolatileField>] mutable frameCaptureRequestOpt = Option<bool>.None // as requested since the last submission
+    let [<VolatileField>] mutable frameCaptureSubmittedOpt = Option<bool>.None // as requested with the last submission
+    let [<VolatileField>] mutable frameCaptureOpt = Option<FrameCapture>.None
     let [<VolatileField>] mutable tryCreateVkSurfaceRequest = TryCreateVkSurfaceRequestUninitiated
     let [<VolatileField>] mutable renderer3dConfig = Renderer3dConfig.defaultConfig
     let [<VolatileField>] mutable luminance3dAdaptedOpt = Option<single>.None
@@ -509,6 +567,7 @@ type RendererThread (windowProperties) =
                           CachedAnimatedModelInsetOpt = Unchecked.defaultof<_>
                           CachedAnimatedModelMaterial = Unchecked.defaultof<_>
                           CachedAnimatedModelMaterialProperties = Unchecked.defaultof<_>
+                          CachedAnimatedModelMorphTargetWeights = Unchecked.defaultof<_>
                           CachedAnimatedModelBoneTransforms = Unchecked.defaultof<_>
                           CachedAnimatedModel = Unchecked.defaultof<_>
                           CachedAnimatedModelSubsortOffsets = Unchecked.defaultof<_>
@@ -533,6 +592,7 @@ type RendererThread (windowProperties) =
                           CachedAnimatedModelSurfaceInsetOpt = Unchecked.defaultof<_>
                           CachedAnimatedModelSurfaceMaterial = Unchecked.defaultof<_>
                           CachedAnimatedModelSurfaceMaterialProperties = Unchecked.defaultof<_>
+                          CachedAnimatedModelSurfaceMorphTargetWeights = Unchecked.defaultof<_>
                           CachedAnimatedModelSurfaceBoneTransforms = Unchecked.defaultof<_>
                           CachedAnimatedModelSurfaceModel = Unchecked.defaultof<_>
                           CachedAnimatedModelSurfaceIndex = Unchecked.defaultof<_>
@@ -623,6 +683,7 @@ type RendererThread (windowProperties) =
             // wait until submission is provided
             while Option.isNone submissionOpt && not terminated do Thread.Yield () |> ignore<bool>
             let (dateTime, frustumInterior, frustumExterior, messages3d, messages2d, messagesImGui, eye3dCenter, eye3dRotation, eye3dFieldOfView, eye2dCenter, eye2dSize, geometryViewport, windowViewport, windowProperties, drawData) = Option.get submissionOpt
+            let frameCaptureRequestOpt' = frameCaptureSubmittedOpt
             submissionOpt <- None
 
             // update cached window properties
@@ -669,9 +730,15 @@ type RendererThread (windowProperties) =
                 renderer2d.Render eye2dCenter eye2dSize windowViewport resolveTexture
                 freeSpriteMessages messages2d
 
+                // capture frame without imgui when requested
+                if frameCaptureRequestOpt' = Some false then frameCaptureOpt <- Some (FrameCapture.capture resolveTexture context)
+
                 // render imgui, freeing allocated messaages after use
                 rendererImGui.Render windowViewport drawData resolveTexture
                 messagesImGui.Clear ()
+
+                // capture frame with imgui when requested
+                if frameCaptureRequestOpt' = Some true then frameCaptureOpt <- Some (FrameCapture.capture resolveTexture context)
 
                 // end frame
                 VulkanContext.endFrame windowViewport resolveTexture.Image context
@@ -826,6 +893,7 @@ type RendererThread (windowProperties) =
                     cachedMessage.CachedAnimatedModelInsetOpt <- ValueOption.ofOption ram.InsetOpt
                     cachedMessage.CachedAnimatedModelMaterial <- ram.Material
                     cachedMessage.CachedAnimatedModelMaterialProperties <- ram.MaterialProperties
+                    cachedMessage.CachedAnimatedModelMorphTargetWeights <- ram.MorphTargetWeights
                     cachedMessage.CachedAnimatedModelBoneTransforms <- ram.BoneTransforms
                     cachedMessage.CachedAnimatedModel <- ram.AnimatedModel
                     cachedMessage.CachedAnimatedModelSubsortOffsets <- ram.SubsortOffsets
@@ -845,6 +913,7 @@ type RendererThread (windowProperties) =
                     cachedMessage.CachedAnimatedModelSurfaceInsetOpt <- ValueOption.ofOption rams.InsetOpt
                     cachedMessage.CachedAnimatedModelSurfaceMaterial <- rams.Material
                     cachedMessage.CachedAnimatedModelSurfaceMaterialProperties <- rams.MaterialProperties
+                    cachedMessage.CachedAnimatedModelSurfaceMorphTargetWeights <- rams.MorphTargetWeights
                     cachedMessage.CachedAnimatedModelSurfaceBoneTransforms <- rams.BoneTransforms
                     cachedMessage.CachedAnimatedModelSurfaceModel <- rams.AnimatedModel
                     cachedMessage.CachedAnimatedModelSurfaceIndex <- rams.SurfaceIndex
@@ -912,7 +981,7 @@ type RendererThread (windowProperties) =
                 messageBuffers3d[messageBufferIndex].Add cachedStaticModelSurfaceMessage
             | _ -> failwithumf ()
 
-        member rt.RenderAnimatedModelFast (modelMatrix, castShadow, static_, presence, insetOpt, material, properties, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass) =
+        member rt.RenderAnimatedModelFast (modelMatrix, castShadow, static_, presence, insetOpt, material, properties, morphTargetWeights, boneTransforms, animatedModel, subsortOffsets, dualRenderedSurfaces, renderType, renderPass) =
             if Option.isNone threadOpt then raise (InvalidOperationException "Renderer process not yet started or already terminated.")
             let cachedAnimatedModelMessage = allocAnimatedModelMessage ()
             match cachedAnimatedModelMessage with
@@ -924,6 +993,7 @@ type RendererThread (windowProperties) =
                 cachedMessage.CachedAnimatedModelInsetOpt <- insetOpt
                 cachedMessage.CachedAnimatedModelMaterial <- material
                 cachedMessage.CachedAnimatedModelMaterialProperties <- properties
+                cachedMessage.CachedAnimatedModelMorphTargetWeights <- morphTargetWeights
                 cachedMessage.CachedAnimatedModelBoneTransforms <- boneTransforms
                 cachedMessage.CachedAnimatedModel <- animatedModel
                 cachedMessage.CachedAnimatedModelSubsortOffsets <- subsortOffsets
@@ -933,7 +1003,7 @@ type RendererThread (windowProperties) =
                 messageBuffers3d[messageBufferIndex].Add cachedAnimatedModelMessage
             | _ -> failwithumf ()
 
-        member rt.RenderAnimatedModelSurfaceFast (modelMatrix, castShadow, static_, presence, insetOpt, material, properties, boneTransforms, animatedModel, surfaceIndex, dualRendering, renderType, renderPass) =
+        member rt.RenderAnimatedModelSurfaceFast (modelMatrix, castShadow, static_, presence, insetOpt, material, properties, morphTargetWeights, boneTransforms, animatedModel, surfaceIndex, dualRendering, renderType, renderPass) =
             if Option.isNone threadOpt then raise (InvalidOperationException "Renderer process not yet started or already terminated.")
             let cachedAnimatedModelSurfaceMessage = allocAnimatedModelSurfaceMessage ()
             match cachedAnimatedModelSurfaceMessage with
@@ -945,6 +1015,7 @@ type RendererThread (windowProperties) =
                 cachedMessage.CachedAnimatedModelSurfaceInsetOpt <- insetOpt
                 cachedMessage.CachedAnimatedModelSurfaceMaterial <- material
                 cachedMessage.CachedAnimatedModelSurfaceMaterialProperties <- properties
+                cachedMessage.CachedAnimatedModelSurfaceMorphTargetWeights <- morphTargetWeights
                 cachedMessage.CachedAnimatedModelSurfaceBoneTransforms <- boneTransforms
                 cachedMessage.CachedAnimatedModelSurfaceModel <- animatedModel
                 cachedMessage.CachedAnimatedModelSurfaceIndex <- surfaceIndex
@@ -1019,6 +1090,8 @@ type RendererThread (windowProperties) =
             messageBuffers3d[messageBufferIndex].Clear ()
             messageBuffers2d[messageBufferIndex].Clear ()
             messageBuffersImGui[messageBufferIndex].Clear ()
+            frameCaptureSubmittedOpt <- frameCaptureRequestOpt // NOTE: safe to replace since the last submission was rendered before its swap was acknowledged.
+            frameCaptureRequestOpt <- None
             submissionOpt <- Some (dateTime, frustumInterior, frustumExterior, messages3d, messages2d, messagesImGui, eye3dCenter, eye3dRotation, eye3dFieldOfView, eye2dCenter, eye2dSize, geometryViewport, windowViewport, windowProperties, drawData)
 
         member rt.RequestSwap () =
@@ -1034,6 +1107,12 @@ type RendererThread (windowProperties) =
                         | None -> TryCreateVkSurfaceRequestFailure
                 | _ -> ()
             swapRequestAcknowledged <- false
+
+        member rt.RequestFrameCapture imGui =
+            frameCaptureRequestOpt <- Some imGui
+
+        member rt.TryReceiveFrameCapture () =
+            Interlocked.Exchange (&frameCaptureOpt, None)
 
         member rt.TryCreateVkSurface window instance =
             match tryCreateVkSurfaceRequest with
