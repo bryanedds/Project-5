@@ -270,27 +270,21 @@ type [<AbstractClass>] CharacterDispatcher () =
                 | Standing startTime -> startTime
                 | Moving (startTime, _) -> startTime
             let animations =
-                [Animation.make startTime None "Idle" Loop rate 1.0f None]
-            let animations =
-                if forwardness >= 0.01f then Animation.make startTime None "WalkForward" Loop rate forwardness None :: animations
-                elif backness >= 0.01f then Animation.make startTime None "WalkBack" Loop rate backness None :: animations
-                else animations
-            let animations =
-                if rightness >= 0.01f then Animation.make startTime None "WalkRight" Loop rate rightness None :: animations
-                elif leftness >= 0.01f then Animation.make startTime None "WalkLeft" Loop rate leftness None :: animations
-                else animations
-            let animations =
-                if turnRightness >= 0.01f then Animation.make startTime None "TurnRight" Loop rate turnRightness None :: animations
-                elif turnLeftness >= 0.01f then Animation.make startTime None "TurnLeft" Loop rate turnLeftness None :: animations
-                else animations
+                [|(1.0f, Animation.makeClip startTime None rate None "Idle" Loop)
+                  if forwardness >= 0.01f then (forwardness, Animation.makeClip startTime None rate None "WalkForward" Loop)
+                  elif backness >= 0.01f then (backness, Animation.makeClip startTime None rate None "WalkBack" Loop)
+                  if rightness >= 0.01f then (rightness, Animation.makeClip startTime None rate None "WalkRight" Loop)
+                  elif leftness >= 0.01f then (leftness, Animation.makeClip startTime None rate None "WalkLeft" Loop)
+                  if turnRightness >= 0.01f then (turnRightness, Animation.makeClip startTime None rate None "TurnRight" Loop)
+                  elif turnLeftness >= 0.01f then (turnLeftness, Animation.makeClip startTime None rate None "TurnLeft" Loop)|]
             let movementState = entity.GetMovementState world
-            if List.hasAtLeast 2 animations then
+            if animations.Length >= 2 then
                 if movementState.IsStanding then
                     entity.SetMovementState (Moving (world.ScaledTime, world.ScaledTime)) world
             else
                 if movementState.IsMoving then
                     entity.SetMovementState (Standing world.ScaledTime) world
-            animatedModel.SetAnimations (Array.ofList animations) world
+            animatedModel.SetAnimation (Animation.makeMix animations) world
         | _ -> ()
 
         // process action animations
@@ -305,7 +299,10 @@ type [<AbstractClass>] CharacterDispatcher () =
                     let offsetTime = GameTime.ofSeconds 0.255
                     let localStepTime = world.ScaledTime - lastStepTime + offsetTime
                     if localStepTime >= strideTime then
-                        let notJustTurning = Array.exists (fun (animation : Animation) -> animation.Name.Contains "Walk") (animatedModel.GetAnimations world)
+                        let notJustTurning =
+                            animatedModel.GetAnimation world
+                            |> Animation.tryFindClip (function Clip (_, _, _, _, name, _) -> name.Contains "Walk" | _ -> false)
+                            |> _.IsSome
                         let volume = if notJustTurning then 0.15f else 0.0f
                         let velocityFlat = (entity.GetLinearVelocity world).WithY(0.0f).Length() * 0.5f
                         let volume = volume * velocityFlat
@@ -330,17 +327,17 @@ type [<AbstractClass>] CharacterDispatcher () =
                 entity.SetActionState (AttackState attack) world
                 World.playSound 0.0f 0.0f Constants.Audio.SoundVolumeDefault Assets.Gameplay.SlashSound world
             let animation = Animation.once attack.AttackTime None "Attack"
-            animatedModel.SetAnimations [|animation|] world
+            animatedModel.SetAnimation animation world
         | InventoryState -> ()
         | InsertionState insertion -> ()
         | InvestigationState investigation -> ()
         | HideState hide -> ()
         | InjuryState injury ->
             let animation = Animation.once injury.InjuryTime None "WalkBack"
-            animatedModel.SetAnimations [|animation|] world
+            animatedModel.SetAnimation animation world
         | WoundState wound ->
             let animation = Animation.loop wound.WoundTime None "WalkBack"
-            animatedModel.SetAnimations [|animation|] world
+            animatedModel.SetAnimation animation world
 
         // declare weapon
         let weaponTransform =
