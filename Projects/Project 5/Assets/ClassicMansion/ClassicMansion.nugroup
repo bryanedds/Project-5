@@ -32,8 +32,8 @@
       [MountOpt [Some ^]]
       [Name EyeLight]
       [Pickable False]
-      [Position [-21.75797 2.2744238 5.2406454]]
-      [PositionLocal [-21.75797 2.2744238 5.2406454]]
+      [Position [-8.622215 1.9901016 -2.8435698]]
+      [PositionLocal [-8.622215 1.9901016 -2.8435698]]
       [Presence Omnipresent]
       [Size [10 10 10]]
       [Specularity 0]
@@ -40924,6 +40924,7 @@
           [BodyShape
            [StaticModelSurfaceShape
             [[ClassicMansion ClassicMansion] 1641 Convex None None]]]
+          [CastShadow False]
           [MaterialProperties
            [[AlbedoOpt
              [Some [1 1 1 1]]]
@@ -40996,6 +40997,7 @@
           [BodyShape
            [StaticModelSurfaceShape
             [[ClassicMansion ClassicMansion] 1642 Convex None None]]]
+          [CastShadow False]
           [MaterialProperties
            [[AlbedoOpt
              [Some [1 1 1 1]]]
@@ -58233,6 +58235,7 @@
           [BodyShape
            [StaticModelSurfaceShape
             [[ClassicMansion ClassicMansion] 2216 Convex None None]]]
+          [CastShadow False]
           [MaterialProperties
            [[AlbedoOpt
              [Some [1 1 1 1]]]
@@ -66322,6 +66325,7 @@
           [BodyShape
            [StaticModelSurfaceShape
             [[ClassicMansion ClassicMansion] 2530 Convex None None]]]
+          [CastShadow False]
           [MaterialProperties
            [[AlbedoOpt
              [Some [1 1 1 1]]]
@@ -66806,6 +66810,7 @@
           [BodyShape
            [StaticModelSurfaceShape
             [[ClassicMansion ClassicMansion] 2547 Convex None None]]]
+          [CastShadow False]
           [MaterialProperties
            [[AlbedoOpt
              [Some [1 1 1 1]]]
@@ -66890,6 +66895,7 @@
           [BodyShape
            [StaticModelSurfaceShape
             [[ClassicMansion ClassicMansion] 2548 Convex None None]]]
+          [CastShadow False]
           [MaterialProperties
            [[AlbedoOpt
              [Some [1 1 1 1]]]
@@ -293413,6 +293419,7 @@
           [Size [8 8 8]]
           [Static True]]
          []]]]
+      [ShadowingType StaticShadowing]
       [Size [8 8 8]]
       [Static True]]
      []]
@@ -293426,6 +293433,7 @@
       [Name Light3d-0036]
       [Position [-16.99 2.35 3.52]]
       [PositionLocal [-16.99 2.35 3.52]]
+      [ShadowingType StaticShadowing]
       [Size [8 8 8]]
       [Static True]]
      []]
@@ -293469,6 +293477,7 @@
           [Size [10 10 10]]
           [Static True]]
          []]]]
+      [ShadowingType StaticShadowing]
       [Size [10 10 10]]
       [Static True]]
      []]
@@ -293484,6 +293493,7 @@
       [Position [-30.52 2.7 -9.56]]
       [PositionLocal [-30.52 2.7 -9.56]]
       [PropagationSourceOpt [Some Game/Gameplay/Scene/Lighting/Light3d-0038]]
+      [ShadowingType StaticShadowing]
       [Size [10 10 10]]
       [Static True]]
      []]
@@ -293526,6 +293536,7 @@
           [Size [10 10 10]]
           [Static True]]
          []]]]
+      [ShadowingType StaticShadowing]
       [Size [10 10 10]]
       [Static True]]
      []]
@@ -293541,6 +293552,7 @@
       [Position [-30.5 2.81 5.49]]
       [PositionLocal [-30.5 2.81 5.49]]
       [PropagationSourceOpt [Some Game/Gameplay/Scene/Lighting/Light3d-0041]]
+      [ShadowingType StaticShadowing]
       [Size [10 10 10]]
       [Static True]]
      []]
@@ -293555,6 +293567,7 @@
       [Name Light3d-0043]
       [Position [-25.49 2.53 7.23]]
       [PositionLocal [-25.49 2.53 7.23]]
+      [ShadowingType StaticShadowing]
       [Size [4 4 4]]
       [Static True]]
      []]]]
