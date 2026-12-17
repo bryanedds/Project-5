@@ -60,6 +60,7 @@ module Vulkan =
     let [<Literal>] RenderCommandBufferCountDefault = 32
     let [<Literal>] DescriptorSetCountDefault = 32
     let [<Literal>] SwapchainImageMax = 32 // NOTE: assuming this is a conservative maximum of the number of swapchain images available.
+    let [<Literal>] GpuTimeStampCountMax = 4096
 
 [<RequireQualifiedAccess>]
 module ImGui =
@@ -573,7 +574,6 @@ module Physics =
 [<RequireQualifiedAccess>]
 module Nav =
     
-    let [<Literal>] Bounds3dMagnitudeMax = 256.0f
     let [<Literal>] Mesh3dRenderAlpha = 0.35f // the opacity of a nav mesh's triangles as they're rendered.
     let [<Literal>] Mesh3dBorderRenderAlpha = 0.85f // the opacity of a nav mesh's borders as they're rendered.
     let [<Literal>] Mesh3dBorderRenderWidth = 2.0f // the width in pixels of a nav mesh's borders as they're rendered.
@@ -632,7 +632,7 @@ module Foliage =
     let [<Literal>] VariationResolution = 128
     let [<Literal>] VariationPeriod = 8 // noise lattice cells across the variation texture
     let [<Literal>] VariationOctaveRatio = 2.37f // non-integer so that the two octaves don't repeat together
-    let [<Literal>] LodsMax = 10 // levels of detail a foliage model can have, the coarser named by suffixes .1 to .9
+    let [<Literal>] LodsMax = 10 // levels of detail a foliage model can have, the coarser named by suffixes +1 to +9
     let [<Literal>] AlbedoAlphaMin = 0.3f // albedo alpha below which foliage clips (must match ALBEDO_ALPHA_MIN in shaders)
     let [<Literal>] ImpostorFrames = 8 // frames along each side of an impostor's octahedral atlas
     let [<Literal>] ImpostorFrameResolution = 256 // texels along each side of an impostor frame

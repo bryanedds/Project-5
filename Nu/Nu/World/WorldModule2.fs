@@ -1629,7 +1629,7 @@ module WorldModule2 =
             // register shadow pass so that it exists in the renderer even when no simulant renders into it, thus
             // ensuring that the renderer receives every shadow map face and shadow cascade level in numerical order
             match renderPass with
-            | ShadowPass (_, _, _, _, _, _) | ObstructionPass (_, _, _) -> World.enqueueRenderMessage3d (RenderEmptyPass renderPass) world
+            | ShadowPass (_, _, _, _, _, _) | ObstructionPass (_, _, _, _) -> World.enqueueRenderMessage3d (RenderEmptyPass renderPass) world
             | LightMapPass (_, _) | ReflectionPass (_, _) | NormalPass -> ()
 
             // render game
@@ -1696,7 +1696,7 @@ module WorldModule2 =
                     let shadowInterior = LightType.shouldShadowInterior lightType
                     let shadowCasting = World.getShadowCasting shadowInterior dynamicShadowing
                     World.getElements3dInFrustum shadowCasting shadowFrustum WorldModuleInternal2.HashSet3dNormalCached world
-                | ObstructionPass (_, _, obstructionFrustum) ->
+                | ObstructionPass (_, _, _, obstructionFrustum) ->
                     World.getElements3dInFrustum (Octelement.visibleInView false true) obstructionFrustum WorldModuleInternal2.HashSet3dNormalCached world
                 | ReflectionPass (_, _) ->
                     () // nothing qualifies here yet
@@ -1705,7 +1705,7 @@ module WorldModule2 =
                 match renderPass with
                 | LightMapPass (_, _) -> ()
                 | ShadowPass (_, _, _, _, _, _) -> ()
-                | ObstructionPass (_, _, _) -> ()
+                | ObstructionPass (_, _, _, _) -> ()
                 | ReflectionPass (_, _) -> ()
                 | NormalPass -> World.getElements2dInView WorldModuleInternal2.HashSet2dNormalCached world
                 world.Timers.RenderGatherTimer.Stop ()
@@ -1736,6 +1736,22 @@ module WorldModule2 =
                         let boundsPlus = bounds.ScaleUniform 4.0f // TODO: allow user to specify bounds scalar?
                         let renderPass = LightMapPass (id, boundsPlus)
                         World.renderSimulantsInternal excludeGlobalLights renderPass world
+
+                        // render the probe's obstruction pass looking straight down over its capture bounds when
+                        // surface weather wants obstruction so that what the probe captures is sheltered like the scene
+                        match obstructionRenderRequestOpt with
+                        | Some (_, obstructionHeight) ->
+                            let obstructionCenter = boundsPlus.Center
+                            let obstructionForward = v3Down
+                            let obstructionUp = obstructionForward.OrthonormalUp
+                            let obstructionSpan = max boundsPlus.Size.X boundsPlus.Size.Z
+                            let obstructionView = Matrix4x4.CreateLookAt (obstructionCenter, obstructionCenter + obstructionForward, obstructionUp)
+                            let obstructionProjection = Matrix4x4.CreateOrthographic (obstructionSpan, obstructionSpan, -obstructionHeight, obstructionHeight)
+                            let obstructionFrustum = Frustum (obstructionView * obstructionProjection)
+                            World.renderSimulantsInternal false (ObstructionPass (Some id, obstructionView, obstructionProjection, obstructionFrustum)) world
+                        | None -> ()
+
+                        // render the light map
                         World.enqueueRenderMessage3d (RenderLightMap (RenderSkyBoxLightMap { LightProbeId = id; RenderPass = renderPass })) world
                         lightProbe.SetProbeStale false world
 
@@ -2060,7 +2076,7 @@ module WorldModule2 =
                     let obstructionView = Matrix4x4.CreateLookAt (obstructionCenter, obstructionCenter + obstructionForward, obstructionUp)
                     let obstructionProjection = Matrix4x4.CreateOrthographic (obstructionSpan, obstructionSpan, -obstructionHeight, obstructionHeight)
                     let obstructionFrustum = Frustum (obstructionView * obstructionProjection)
-                    World.renderSimulantsInternal false (ObstructionPass (obstructionView, obstructionProjection, obstructionFrustum)) world
+                    World.renderSimulantsInternal false (ObstructionPass (None, obstructionView, obstructionProjection, obstructionFrustum)) world
                 | None -> ()
 
                 // render simulants normally
@@ -2272,22 +2288,23 @@ module WorldModule2 =
                                                                     World.clearEditDeferrals world
                                                                     world.Timers.ImGuiTimer.Stop ()
 
-                                                                    // compute window properties
-                                                                    let windowProperties =
-                                                                        match World.tryGetWindowProperties world with
-                                                                        | Some windowProperties -> windowProperties
-                                                                        | None -> WindowProperties.empty
-
                                                                     // ensure window viewport is sensible before
                                                                     // rendering since SDL's window resize callback can
-                                                                    // come in a frame late
-                                                                    if  windowProperties.WidthPixels < world.WindowViewport.Bounds.Width ||
-                                                                        windowProperties.HeightPixels < world.WindowViewport.Bounds.Height ||
-                                                                        world.WindowViewport.Inner.Width > world.WindowViewport.Bounds.Width ||
-                                                                        world.WindowViewport.Inner.Height > world.WindowViewport.Bounds.Height ||
-                                                                        world.WindowViewport.Bounds.Width > world.WindowViewport.Outer.Width ||
-                                                                        world.WindowViewport.Bounds.Height > world.WindowViewport.Outer.Height then
-                                                                        World.processWindowResize world
+                                                                    // come in a frame late, computing the window
+                                                                    // properties again since the resize may change the
+                                                                    // window's size, which the renderer sizes its
+                                                                    // resolve texture by to fit the viewport
+                                                                    let windowProperties =
+                                                                        let windowProperties = Option.defaultValue WindowProperties.empty (World.tryGetWindowProperties world)
+                                                                        if  windowProperties.WidthPixels < world.WindowViewport.Bounds.Width ||
+                                                                            windowProperties.HeightPixels < world.WindowViewport.Bounds.Height ||
+                                                                            world.WindowViewport.Inner.Width > world.WindowViewport.Bounds.Width ||
+                                                                            world.WindowViewport.Inner.Height > world.WindowViewport.Bounds.Height ||
+                                                                            world.WindowViewport.Bounds.Width > world.WindowViewport.Outer.Width ||
+                                                                            world.WindowViewport.Bounds.Height > world.WindowViewport.Outer.Height then
+                                                                            World.processWindowResize world
+                                                                            Option.defaultValue WindowProperties.empty (World.tryGetWindowProperties world)
+                                                                        else windowProperties
 
                                                                     // process rendering (2/2)
                                                                     rendererProcess.SubmitMessages

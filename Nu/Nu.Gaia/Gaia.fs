@@ -243,75 +243,87 @@ Size=1280,54
 Collapsed=0
 DockId=0x0000000F,0
 
+[Window][Chat]
+Pos=352,434
+Size=281,286
+Collapsed=0
+DockId=0x0000000E,4
+
+[Window][Block Editor]
+Pos=290,844
+Size=665,236
+Collapsed=0
+DockId=0x0000000E,4
+
 [Window][Propagation Sources]
-Pos=290,484
-Size=345,236
+Pos=352,434
+Size=281,286
 Collapsed=0
 DockId=0x0000000E,3
 
 [Window][Edit Overlayer]
-Pos=290,484
-Size=345,236
+Pos=352,434
+Size=281,286
 Collapsed=0
 DockId=0x0000000E,2
 
 [Window][Edit Asset Graph]
-Pos=290,484
-Size=345,236
+Pos=352,434
+Size=281,286
 Collapsed=0
 DockId=0x0000000E,1
 
 [Window][Edit Property]
-Pos=290,484
-Size=345,236
+Pos=352,434
+Size=281,286
 Collapsed=0
 DockId=0x0000000E,0
 
 [Window][Log]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,7
 
 [Window][Metrics]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,6
 
 [Window][Interactive]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,5
 
 [Window][Event Tracing]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,4
 
 [Window][Renderer]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,3
 
 [Window][Audio Player]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,2
 
 [Window][Editor]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,1
 
 [Window][Asset Viewer]
-Pos=637,484
-Size=346,236
+Pos=635,434
+Size=278,286
 Collapsed=0
 DockId=0x00000002,0
 
@@ -345,41 +357,49 @@ Pos=0,0
 Size=1280,720
 Collapsed=0
 
+[Window][Mcp]
+Pos=0,56
+Size=350,509
+Collapsed=0
+DockId=0x00000009,2
+
+[Window][Gpu Timings]
+Pos=0,56
+Size=350,509
+Collapsed=0
+DockId=0x00000009,1
+
 [Window][Entity Hierarchy]
 Pos=0,56
-Size=288,509
+Size=350,509
 Collapsed=0
 DockId=0x00000009,0
 
 [Window][Timeline]
 Pos=0,567
-Size=288,153
+Size=350,153
 Collapsed=0
 DockId=0x0000000A,0
 
-[Window][Entity Properties]
-Pos=985,56
-Size=295,664
+[Window][Entity## Properties]
+Pos=1625,56
+Size=295,786
 Collapsed=0
-DockId=0x00000001,3
 
-[Window][Group Properties]
-Pos=985,56
-Size=295,664
+[Window][Group## Properties]
+Pos=1625,56
+Size=295,786
 Collapsed=0
-DockId=0x00000001,2
 
-[Window][Screen Properties]
-Pos=985,56
-Size=295,664
+[Window][Screen## Properties]
+Pos=1625,56
+Size=295,786
 Collapsed=0
-DockId=0x00000001,1
 
-[Window][Game Properties]
-Pos=985,56
-Size=295,664
+[Window][Game## Properties]
+Pos=1625,56
+Size=295,786
 Collapsed=0
-DockId=0x00000001,0
 
 [Window][Dear ImGui Debug Log]
 Pos=293,58
@@ -391,9 +411,9 @@ Pos=699,495
 Size=524,138
 Collapsed=0
 
-[Window][Choose a project... *EDITOR RESTART REQUIRED!*]
-Pos=434,298
-Size=411,123
+[Window][Choose a project .dll... *EDITOR RESTART REQUIRED!*]
+Pos=628,476
+Size=674,128
 Collapsed=0
 
 [Window][Create a group...]
@@ -407,8 +427,8 @@ Size=747,398
 Collapsed=0
 
 [Window][Save a nugroup file...]
-Pos=613,358
-Size=664,399
+Pos=190,110
+Size=900,500
 Collapsed=0
 
 [Window][Choose an Asset...]
@@ -436,19 +456,14 @@ Pos=734,514
 Size=444,94
 Collapsed=0
 
-[Window][Gaia Inputs]
-Pos=448,180
-Size=1024,720
-Collapsed=0
-
 [Window][Reloading assets...]
 Pos=700,500
 Size=520,110
 Collapsed=0
 
 [Window][Reloading code...]
-Pos=700,500
-Size=520,110
+Pos=699,516
+Size=521,48
 Collapsed=0
 
 [Window][Reloading assets and code...]
@@ -485,43 +500,64 @@ Pos=1377,435
 Size=280,323
 Collapsed=0
 
-[Window][Block Editor]
-Pos=290,844
-Size=665,236
+[Window][Entity Properties]
+Pos=915,56
+Size=365,664
 Collapsed=0
-DockId=0x0000000E,4
+DockId=0x00000001,3
+
+[Window][Group Properties]
+Pos=915,56
+Size=365,664
+Collapsed=0
+DockId=0x00000001,2
+
+[Window][Screen Properties]
+Pos=915,56
+Size=365,664
+Collapsed=0
+DockId=0x00000001,1
+
+[Window][Game Properties]
+Pos=915,56
+Size=365,664
+Collapsed=0
+DockId=0x00000001,0
+
+[Window][Choose a project... *EDITOR RESTART REQUIRED!*]
+Pos=434,298
+Size=411,123
+Collapsed=0
+
+[Window][Gaia Inputs]
+Pos=448,180
+Size=1024,720
+Collapsed=0
 
 [Window][Highlighting modified entities...]
 Pos=699,516
 Size=521,48
 Collapsed=0
 
-[Window][Mcp]
-Pos=0,56
-Size=288,509
+[Window][Entity deletion confirmation...]
+Pos=365,293
+Size=550,134
 Collapsed=0
-DockId=0x00000009,1
-
-[Window][Chat]
-Pos=290,484
-Size=345,236
-Collapsed=0
-DockId=0x0000000E,4
 
 [Docking][Data]
 DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=Y
   DockNode          ID=0x0000000F Parent=0x7C6B3D9B SizeRef=1920,54 HiddenTabBar=1 Selected=0x48908BE7
   DockNode          ID=0x00000010 Parent=0x7C6B3D9B SizeRef=1920,1024 Split=X
-    DockNode        ID=0x0000000C Parent=0x00000010 SizeRef=983,1080 Split=X
-      DockNode      ID=0x00000004 Parent=0x0000000C SizeRef=288,1080 Split=Y
+    DockNode        ID=0x0000000C Parent=0x00000010 SizeRef=1553,1080 Split=X
+      DockNode      ID=0x00000004 Parent=0x0000000C SizeRef=350,1080 Split=Y
         DockNode    ID=0x00000009 Parent=0x00000004 SizeRef=284,786 Selected=0xAE464409
         DockNode    ID=0x0000000A Parent=0x00000004 SizeRef=284,236 Selected=0x0F18B61B
-      DockNode      ID=0x0000000B Parent=0x0000000C SizeRef=693,1080 Split=Y
-        DockNode    ID=0x0000000D Parent=0x0000000B SizeRef=1327,426 CentralNode=1 Selected=0xB80FFB58
-        DockNode    ID=0x00000003 Parent=0x0000000B SizeRef=1327,236 Split=X Selected=0xB205577F
-          DockNode  ID=0x0000000E Parent=0x00000003 SizeRef=345,205 Selected=0x9CF3CB04
-          DockNode  ID=0x00000002 Parent=0x00000003 SizeRef=346,205 Selected=0xD92922EC
-    DockNode        ID=0x00000001 Parent=0x00000010 SizeRef=295,1080 Selected=0xD5116FF8
+      DockNode      ID=0x0000000B Parent=0x0000000C SizeRef=1201,1080 Split=Y
+        DockNode    ID=0x0000000D Parent=0x0000000B SizeRef=1327,376 CentralNode=1 Selected=0xB80FFB58
+        DockNode    ID=0x00000003 Parent=0x0000000B SizeRef=1327,286 Split=X Selected=0xB205577F
+          DockNode  ID=0x0000000E Parent=0x00000003 SizeRef=603,205 Selected=0x9CF3CB04
+          DockNode  ID=0x00000002 Parent=0x00000003 SizeRef=596,205 Selected=0xD92922EC
+    DockNode        ID=0x00000001 Parent=0x00000010 SizeRef=365,1080 Selected=0xD5116FF8
 
 """
 
@@ -757,32 +793,37 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                     with exn -> Log.warn ("Failed to delete cache file '" + filePath + "' due to: " + scstring exn)
             | None -> ()
 
+    let private duplicateEntity propagate entityNameOpt (parent : Simulant) (entity : Entity) world =
+        let entityDescriptor = World.writeEntity false false EntityDescriptor.empty entity world
+        let entityName =
+            match entityNameOpt with
+            | Some entityName -> entityName
+            | None -> World.generateEntitySequentialName entityDescriptor.EntityDispatcherName entity.Group world
+        let duplicate = World.readEntity false false entityDescriptor (Some entityName) parent world
+        if not propagate then
+            duplicate.SetPropagationSourceOpt None world
+        elif Option.isNone (duplicate.GetPropagationSourceOpt world) then
+            duplicate.SetPropagationSourceOpt (Some entity) world
+        let rec getDescendantPairs source entity world =
+            [for child in World.getEntityChildren entity world do
+                let childSource = source / child.Name
+                yield (childSource, child)
+                yield! getDescendantPairs childSource child world]
+        for (descendantSource, descendantDuplicate) in getDescendantPairs entity duplicate world do
+            if descendantDuplicate.GetExists world then
+                descendantDuplicate.SetPropagatedDescriptorOpt None world
+                if descendantSource.GetExists world && descendantSource.HasPropagationTargets world then
+                    descendantDuplicate.SetPropagationSourceOpt (Some descendantSource) world
+        if duplicate.Has<Freezer3dFacet> world then duplicate.SetFrozen false world
+        duplicate
+
     let private duplicateEntities propagate (parentOpt : Simulant option) (entities : Entity list) world =
         [for entity in entities do
-            let entityDescriptor = World.writeEntity false false EntityDescriptor.empty entity world
-            let dispatcherName = entityDescriptor.EntityDispatcherName
-            let entityName = World.generateEntitySequentialName dispatcherName entity.Group world
             let parent =
                 match parentOpt with
                 | Some parent -> parent
                 | None -> NewEntityParentOpt |> Option.map cast<Simulant> |> Option.defaultValue entity.Group
-            let duplicate = World.readEntity false false entityDescriptor (Some entityName) parent world
-            if not propagate then
-                duplicate.SetPropagationSourceOpt None world
-            elif Option.isNone (duplicate.GetPropagationSourceOpt world) then
-                duplicate.SetPropagationSourceOpt (Some entity) world
-            let rec getDescendantPairs source entity world =
-                [for child in World.getEntityChildren entity world do
-                    let childSource = source / child.Name
-                    yield (childSource, child)
-                    yield! getDescendantPairs childSource child world]
-            for (descendantSource, descendantDuplicate) in getDescendantPairs entity duplicate world do
-                if descendantDuplicate.GetExists world then
-                    descendantDuplicate.SetPropagatedDescriptorOpt None world
-                    if descendantSource.GetExists world && descendantSource.HasPropagationTargets world then
-                        descendantDuplicate.SetPropagationSourceOpt (Some descendantSource) world
-            if duplicate.Has<Freezer3dFacet> world then duplicate.SetFrozen false world
-            (entity, duplicate)]
+            (entity, duplicateEntity propagate None parent entity world)]
 
     let private getReplacement (entity : Entity) (replacements : (Entity * Entity) list) =
         replacements
@@ -2244,53 +2285,100 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
         | None -> Left ("'" + getAddressStr simulant + "' has no property '" + propertyName + "'.")
 
     let private tryCreateEntityOfCreation (creation : McpArguments.EntityCreation) world =
-        if (World.getEntityDispatchers world).ContainsKey creation.Dispatcher then
-            let parentEir =
-                match creation.Parent with
-                | Some address -> tryDeriveSimulant address world
-                | None -> Right (SelectedGroup :> Simulant)
-            match parentEir with
-            | Right parent ->
-                let groupOpt =
+        let sourceEir =
+            match (creation.Dispatcher, creation.Template) with
+            | (Some dispatcherName, None) ->
+                if (World.getEntityDispatchers world).ContainsKey dispatcherName
+                then Right (Left dispatcherName)
+                else Left ("No entity dispatcher '" + dispatcherName + "' exists; list_dispatchers lists them.")
+            | (None, Some templateAddress) -> tryDeriveEntity templateAddress world |> Either.mapRight Right
+            | (Some _, Some _) | (None, None) -> Left "Give either a dispatcher or a template."
+        let parentEir =
+            match creation.Parent with
+            | Some address -> tryDeriveSimulant address world
+            | None -> Right (SelectedGroup :> Simulant)
+        let rotationOptEir =
+            match (creation.Rotation, creation.Turns) with
+            | (Some _, Some _) -> Left "Give either a rotation or turns, not both."
+            | (Some rotation, None) -> Right (Some rotation.Normalized)
+            | (None, Some turns) ->
+                if List.forall (fun (turn : McpArguments.Turn) -> turn.Axis.MagnitudeSquared > 0.0f) turns then
+                    turns
+                    |> List.fold (fun rotation (turn : McpArguments.Turn) ->
+                        Quaternion.Concatenate (rotation, Quaternion.CreateFromAxisAngle (turn.Axis.Normalized, turn.Angle))) // the turn after the rotation
+                        quatIdentity
+                    |> Some
+                    |> Right
+                else Left "A turn's axis can't be zero."
+            | (None, None) -> Right None
+        match (sourceEir, parentEir, rotationOptEir) with
+        | (Right source, Right parent, Right rotationOpt) ->
+            let groupOpt =
+                match parent with
+                | :? Entity as entity -> Some entity.Group
+                | :? Group as group -> Some group
+                | _ -> None
+            match groupOpt with
+            | Some group ->
+                let name =
+                    match (creation.Name, source) with
+                    | (Some name, _) -> name
+                    | (None, Left dispatcherName) -> World.generateEntitySequentialName dispatcherName group world
+                    | (None, Right template) -> World.generateEntitySequentialName (getDispatcherName template world) group world
+                let surnames =
                     match parent with
-                    | :? Entity as entity -> Some entity.Group
-                    | :? Group as group -> Some group
-                    | _ -> None
-                match groupOpt with
-                | Some group ->
-                    let name =
-                        match creation.Name with
-                        | Some name -> name
-                        | None -> World.generateEntitySequentialName creation.Dispatcher group world
-                    let surnames =
-                        match parent with
-                        | :? Entity as parent -> Array.add name parent.Surnames
-                        | _ -> [|name|]
-                    if String.IsNullOrEmpty name || not (Address.validateIdentifierName name) || name.Contains '"' then
-                        Left ("'" + name + "' isn't a valid entity name.")
-                    elif (Nu.Entity (Array.append group.GroupAddress.Names surnames)).GetExists world then
-                        Left ("An entity named '" + name + "' already exists there.")
-                    else
-                        let overlayNameDescriptor =
-                            match creation.Overlay with
-                            | Some "" -> NoOverlay
-                            | Some overlayName -> ExplicitOverlay overlayName
-                            | None -> DefaultOverlay
-                        let entity = World.createEntity7 false creation.Dispatcher (Some Address.parent) overlayNameDescriptor (Some surnames) group world
-                        if entity.Has<LightProbeFacet> world then // cache when the group has a file
-                            entity.SetGroupFilePathOpt (tryGetGroupFilePath group) world
-                        inductEntity false entity world
-                        let errors =
-                            [for property in Option.defaultValue [] creation.Properties do
-                                match trySetPropertyValueStr property.PropertyName property.Value entity world with
-                                | Right () -> ()
-                                | Left error -> error]
-                        match errors with
-                        | [] -> Right entity
-                        | _ :: _ -> Left (String.join "\n" errors)
-                | None -> Left ("'" + getAddressStr parent + "' is neither a group nor an entity.")
-            | Left error -> Left error
-        else Left ("No entity dispatcher '" + creation.Dispatcher + "' exists; list_dispatchers lists them.")
+                    | :? Entity as parent -> Array.add name parent.Surnames
+                    | _ -> [|name|]
+                if String.IsNullOrEmpty name || not (Address.validateIdentifierName name) || name.Contains '"' then
+                    Left ("'" + name + "' isn't a valid entity name.")
+                elif (Nu.Entity (Array.append group.GroupAddress.Names surnames)).GetExists world then
+                    Left ("An entity named '" + name + "' already exists there.")
+                else
+
+                    // create the entity from its dispatcher, placed as gaia places new entities, or copy its template
+                    let entity =
+                        match source with
+                        | Left dispatcherName ->
+                            let overlayNameDescriptor =
+                                match creation.Overlay with
+                                | Some "" -> NoOverlay
+                                | Some overlayName -> ExplicitOverlay overlayName
+                                | None -> DefaultOverlay
+                            let entity = World.createEntity7 false dispatcherName (Some Address.parent) overlayNameDescriptor (Some surnames) group world
+                            if entity.Has<LightProbeFacet> world then // cache when the group has a file
+                                entity.SetGroupFilePathOpt (tryGetGroupFilePath group) world
+                            inductEntity false entity world
+                            entity
+                        | Right template ->
+                            let entity = duplicateEntity false (Some name) parent template world
+                            prepareCopiedCachingEntities [entity] world
+                            if  entity.Surnames.Length > 1 &&
+                                Option.isNone (entity.GetMountOpt world) &&
+                                World.getEntityAllowedToMount entity world then
+                                entity.SetMountOptWithAdjustment true (Some Address.parent) world
+                            entity
+
+                    // place the entity relative to what it's mounted to, if anything
+                    let mounted = Option.isSome (entity.GetMountOpt world)
+                    match creation.Position with
+                    | Some position -> if mounted then entity.SetPositionLocal position world else entity.SetPosition position world
+                    | None -> ()
+                    match rotationOpt with
+                    | Some rotation -> if mounted then entity.SetRotationLocal rotation world else entity.SetRotation rotation world
+                    | None -> ()
+
+                    // set the given properties
+                    let errors =
+                        [for property in Option.defaultValue [] creation.Properties do
+                            match trySetPropertyValueStr property.PropertyName property.Value entity world with
+                            | Right () -> ()
+                            | Left error -> error]
+                    match errors with
+                    | [] -> Right entity
+                    | _ :: _ -> Left (String.join "\n" errors)
+
+            | None -> Left ("'" + getAddressStr parent + "' is neither a group nor an entity.")
+        | (Left error, _, _) | (_, Left error, _) | (_, _, Left error) -> Left error
 
     let private tryDeleteEntities addresses wipePropagationTargetsOpt world =
         match tryDeriveEntities addresses world with
@@ -3184,6 +3272,16 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
         | Some (_, entity) -> McpText (getAddressStr entity + " [" + getDispatcherName entity world + "]")
         | None -> McpText ("No entity of the selected group (" + getAddressStr SelectedGroup + ") is at that position.")
 
+    let private getMetadataKind metadata =
+        match metadata with
+        | RawMetadata -> "Raw"
+        | TextureMetadata _ -> "Image"
+        | TileMapMetadata _ -> "TileMap"
+        | StaticModelMetadata _ -> "StaticModel"
+        | AnimatedModelMetadata _ -> "AnimatedModel"
+        | SoundMetadata -> "Sound"
+        | SongMetadata -> "Song"
+
     let private listAssets (args : McpArguments.ListAssets) =
         let packages = Metadata.getMetadataPackagesLoaded () |> Array.sortWith (fun a b -> String.Compare (a.Key, b.Key, true))
         match args.PackageName with
@@ -3192,21 +3290,50 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             | Some package ->
                 package.Value
                 |> Array.sortWith (fun a b -> String.Compare (a.Key, b.Key, true))
-                |> Array.map (fun assetEntry ->
-                    let kind =
-                        match __c assetEntry.Value with
-                        | RawMetadata -> "Raw"
-                        | TextureMetadata _ -> "Image"
-                        | TileMapMetadata _ -> "TileMap"
-                        | StaticModelMetadata _ -> "StaticModel"
-                        | AnimatedModelMetadata _ -> "AnimatedModel"
-                        | SoundMetadata -> "Sound"
-                        | SongMetadata -> "Song"
-                    packageName + "/" + assetEntry.Key + " [" + kind + "]")
+                |> Array.map (fun assetEntry -> packageName + "/" + assetEntry.Key + " [" + getMetadataKind (__c assetEntry.Value) + "]")
                 |> String.join "\n"
                 |> McpText
             | None -> McpError ("No package '" + packageName + "' is loaded.")
         | None -> packages |> Array.map _.Key |> String.join "\n" |> McpText
+
+    let private getAssetMetadata (args : McpArguments.GetAssetMetadata) =
+        let packages = Metadata.getMetadataPackagesLoaded ()
+        match Array.tryFind (fun (package : KeyValuePair<_, _>) -> package.Key = args.PackageName) packages with
+        | Some package ->
+            match Array.tryFind (fun (assetEntry : KeyValuePair<_, _>) -> assetEntry.Key = args.AssetName) package.Value with
+            | Some assetEntry ->
+                let metadata = __c assetEntry.Value
+                let header = args.PackageName + "/" + args.AssetName + " [" + getMetadataKind metadata + "]"
+                let details =
+                    match metadata with
+                    | TextureMetadata texture ->
+                        ["Size: " + string texture.TextureWidth + " x " + string texture.TextureHeight + (if texture.TextureDepth > 1 then " x " + string texture.TextureDepth else "")]
+                    | TileMapMetadata tileMap ->
+                        let map = tileMap.TileMap
+                        ["Size: " + string map.Width + " x " + string map.Height + " tiles"
+                         "TileSize: " + string map.TileWidth + " x " + string map.TileHeight
+                         "Layers: " + (map.Layers |> Seq.map _.Name |> String.join ", ")
+                         "Tilesets: " + (map.Tilesets |> Seq.map _.Name |> String.join ", ")]
+                    | StaticModelMetadata model | AnimatedModelMetadata model ->
+                        ["Bounds: " + scstring model.Bounds
+                         "Surfaces:"
+                         for surfaceIndex in 0 .. dec model.Surfaces.Length do
+                            let surface = model.Surfaces[surfaceIndex]
+                            "  " + string surfaceIndex + ": " + (surface.SurfaceNames |> String.join "/") +
+                            " | MaterialIndex " + string surface.SurfaceMaterialIndex +
+                            " | Bounds " + scstring (if surface.SurfaceMatrixIsIdentity then surface.SurfaceBounds else surface.SurfaceBounds.Transform surface.SurfaceMatrix)
+                         match model.SceneOpt with
+                         | Some scene when scene.Animations.Count > 0 ->
+                            "Animations:"
+                            for animation in Seq.rev scene.Animations do // NOTE: Assimp seems to store animations in reverse order.
+                                match scene.TryGetClipDuration animation.Name with
+                                | ValueSome duration -> "  " + animation.Name + " | " + duration.ToString "0.###" + " s"
+                                | ValueNone -> "  " + animation.Name
+                         | Some _ | None -> ()]
+                    | RawMetadata | SoundMetadata | SongMetadata -> []
+                McpText (header :: details |> String.join "\n")
+            | None -> McpError ("No asset '" + args.AssetName + "' is in package '" + args.PackageName + "'.")
+        | None -> McpError ("No package '" + args.PackageName + "' is loaded.")
 
     let private getMetrics (world : World) =
         let fps =
@@ -3230,7 +3357,15 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
          "  Update: " + String.Format ("{0:f3}", updateMilliseconds)
          "  Render messages: " + String.Format ("{0:f3}", timers.RenderMessagesTimer.Elapsed.TotalMilliseconds)
          "  ImGui: " + String.Format ("{0:f3}", timers.ImGuiTime.TotalMilliseconds)
-         "  Main thread: " + String.Format ("{0:f3}", timers.MainThreadTime.TotalMilliseconds)]
+         "  Main thread: " + String.Format ("{0:f3}", timers.MainThreadTime.TotalMilliseconds)
+         match Vulkan.Hl.getGpuTimings () with
+         | [||] -> "Last frame gpu milliseconds: unavailable (measured only when RenderDebug is enabled)"
+         | gpuTimings ->
+            "Last frame gpu milliseconds:\n" +
+            (gpuTimings
+             |> Array.map (fun gpuTiming ->
+                String (' ', 2 + gpuTiming.Depth * 2) + gpuTiming.Name + ": " + String.Format ("{0:f3}", gpuTiming.Milliseconds))
+             |> String.join "\n")]
         |> String.join "\n"
 
     let private captureViewport (args : McpArguments.CaptureViewport) world =
@@ -3354,9 +3489,11 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             McpText (World.getOverlayNames world |> Seq.sort |> String.join "\n")), false)
          (McpTool.make<McpArguments.ListAssets> "list_assets" "List the loaded asset packages, or a package's assets with their kinds, as Package/Asset." McpRead (fun args _ ->
             listAssets args), false)
+         (McpTool.make<McpArguments.GetAssetMetadata> "get_asset_metadata" "Get an asset's metadata: an image's size; a tile map's size, tile size, layers and tilesets; a model's bounds and its surfaces' indices, names, material indices and bounds in model space (as [min size]), along with an animated model's animations and their durations." McpRead (fun args _ ->
+            getAssetMetadata args), false)
          (McpTool.make<McpArguments.ReadLog> "read_log" "Read Gaia's log since a cursor, getting a cursor to read on from." McpRead (fun args _ ->
             McpText (getLogSince (Option.defaultValue 0L args.Cursor) + "\n[Cursor: " + string LogCharactersTotal + "]")), false)
-         (McpTool.make<unit> "get_metrics" "Get the frame rate, draw counts and the last frame's timings, as Gaia's Metrics window shows them." McpRead (fun () world ->
+         (McpTool.make<unit> "get_metrics" "Get the frame rate, draw counts and the last frame's timings, as Gaia's Metrics and Gpu Timings windows show them." McpRead (fun () world ->
             McpText (getMetrics world)), false)
          (McpTool.make<McpArguments.CaptureViewport> "capture_viewport" "Capture the viewport, or the whole window, as a PNG image." McpRead (fun args world ->
             captureViewport args world), false)
@@ -3369,7 +3506,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             | Left error -> McpError error), true)
          (McpTool.make<McpArguments.Edits> "apply_edits" "Create entities, set properties and delete entities as one undo step, applying none if any fails." McpWrite (fun args world ->
             applyEdits args world), true)
-         (McpTool.make<McpArguments.EntityCreation> "create_entity" "Create an entity from a dispatcher, placed as Gaia places new entities, with optional properties." McpWrite (fun args world ->
+         (McpTool.make<McpArguments.EntityCreation> "create_entity" "Create an entity from a dispatcher or by copying a template entity with its children, optionally at a position and rotation (a quaternion or turns about axes) relative to the parent entity it's mounted to, and with properties set." McpWrite (fun args world ->
             match tryCreateEntityOfCreation args world with
             | Right entity ->
                 selectEntities false (Set.singleton entity) world
@@ -3577,11 +3714,23 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
          (McpTool.make<unit> "frame_selection" "Move the eye to look at the selected entities." McpWrite (fun () world ->
             frameEntities (List.ofSeq SelectedEntities) world
             McpText ("Eye 3d center: " + scstring world.Eye3dCenter + ", eye 2d center: " + scstring world.Eye2dCenter + ".")), false)
-         (McpTool.make<McpArguments.SetEye> "set_eye" "Set the 2d eye's center, or the 3d eye's center and rotation." McpWrite (fun args world ->
-            match args.Center2d with Some center -> World.setEye2dCenter center world | None -> ()
-            match args.Center3d with Some center -> World.setEye3dCenter center world | None -> ()
-            match args.Rotation3d with Some rotation -> World.setEye3dRotation rotation world | None -> ()
-            McpText "Set the eye."), false)
+         (McpTool.make<McpArguments.SetEye> "set_eye" "Set the 2d eye's center, or the 3d eye's center and either its rotation or a point for it to face." McpWrite (fun args world ->
+            match (args.Rotation3d, args.LookAt3d) with
+            | (Some _, Some _) -> McpError "Give either a 3d rotation or a point to face, not both."
+            | (_, _) ->
+                match args.Center2d with Some center -> World.setEye2dCenter center world | None -> ()
+                match args.Center3d with Some center -> World.setEye3dCenter center world | None -> ()
+                match args.Rotation3d with Some rotation -> World.setEye3dRotation rotation world | None -> ()
+                match args.LookAt3d with
+                | Some target ->
+                    let direction = target - world.Eye3dCenter
+                    if direction.MagnitudeSquared > 0.0f then
+                        let direction = direction.Normalized
+                        let pitch = MathF.Asin (Math.Clamp (direction.Y, -1.0f, 1.0f))
+                        let yaw = MathF.Atan2 (-direction.X, -direction.Z) // the eye's unrotated forward being -z
+                        World.setEye3dRotation (v3 pitch yaw 0.0f).YawPitchRoll world
+                | None -> ()
+                McpText "Set the eye."), false)
          (McpTool.make<McpArguments.SetTimeAdvancing> "set_time_advancing" "Advance or halt time, as Gaia's Advance and Halt buttons do." McpWrite (fun args world ->
             if world.TimeAdvancing <> args.Advancing then toggleTimeAdvancing world
             McpFrameEnded <- true // NOTE: time advancing changes at the frame's end, so later calls await the next.
@@ -4601,6 +4750,38 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                         | nameof Entity.ElevationLocal
                         | nameof Entity.EnabledLocal
                         | nameof Entity.VisibleLocal -> mountActive
+                        | nameof Entity.CharacterProperties ->
+                            match simulant with
+                            | :? Entity as entity ->
+                                match entity.TryGetProperty (nameof Entity.BodyType) world with
+                                | Some property when (property.PropertyValue :? BodyType) -> (property.PropertyValue :?> BodyType).IsCharacter
+                                | Some _ | None -> true
+                            | _ -> true
+                        | nameof Entity.VehicleProperties ->
+                            match simulant with
+                            | :? Entity as entity ->
+                                match entity.TryGetProperty (nameof Entity.BodyType) world with
+                                | Some property when (property.PropertyValue :? BodyType) -> (property.PropertyValue :?> BodyType) = Vehicle
+                                | Some _ | None -> true
+                            | _ -> true
+                        | nameof Entity.AttenuationLinear
+                        | nameof Entity.AttenuationQuadratic
+                        | nameof Entity.AutoAttenuate ->
+                            match simulant with
+                            | :? Entity as entity ->
+                                match entity.TryGetProperty (nameof Entity.LightType) world with
+                                | Some property when (property.PropertyValue :? LightType) -> (property.PropertyValue :?> LightType).IsLocalLight
+                                | Some _ | None -> true
+                            | _ -> true
+                        | nameof Entity.Terrain
+                        | nameof Entity.VariantName
+                        | nameof Entity.VistaShadowsStale ->
+                            match simulant with
+                            | :? Entity as entity ->
+                                match entity.TryGetProperty (nameof Entity.LightType) world with
+                                | Some property when (property.PropertyValue :? LightType) -> (property.PropertyValue :?> LightType).IsCascadedLight
+                                | Some _ | None -> true
+                            | _ -> true
                         | _ -> true)
                     |> Seq.sortBy (fun pd ->
                         match pd.PropertyName with
@@ -4937,11 +5118,10 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                                     position <- ManipulationPositionStart + offsetObject.Transform rotationObject
 
                                 rotation <- rotation.Normalized // try to avoid weird angle combinations
-                                let rollPitchYaw = rotation.RollPitchYaw
-                                degrees.X <- radToDegF rollPitchYaw.X
-                                degrees.Y <- radToDegF rollPitchYaw.Y
-                                degrees.Z <- radToDegF rollPitchYaw.Z
-                                degrees <- if degrees.X = 180.0f && degrees.Z = 180.0f then v3 0.0f (180.0f - degrees.Y) 0.0f else degrees
+                                let yawPitchRoll = rotation.YawPitchRoll
+                                degrees.X <- radToDegF yawPitchRoll.X
+                                degrees.Y <- radToDegF yawPitchRoll.Y
+                                degrees.Z <- radToDegF yawPitchRoll.Z
                                 degrees <- v3 degrees.X (if degrees.Y > 180.0f then degrees.Y - 360.0f else degrees.Y) degrees.Z
                                 degrees <- v3 degrees.X (if degrees.Y < -180.0f then degrees.Y + 360.0f else degrees.Y) degrees.Z
                                 let scaling = delta.Scale
@@ -4973,12 +5153,11 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                                     // NOTE: setting local degrees directly so they're normalized the same way as world degrees.
                                     let mountRotationInverse = (mount.GetRotation world).Inverted
                                     let rotationLocal = mountRotationInverse * rotation
-                                    let rollPitchYawLocal = rotationLocal.RollPitchYaw
+                                    let yawPitchRollLocal = rotationLocal.YawPitchRoll
                                     let mutable degreesLocal = v3Zero
-                                    degreesLocal.X <- radToDegF rollPitchYawLocal.X
-                                    degreesLocal.Y <- radToDegF rollPitchYawLocal.Y
-                                    degreesLocal.Z <- radToDegF rollPitchYawLocal.Z
-                                    degreesLocal <- if degreesLocal.X = 180.0f && degreesLocal.Z = 180.0f then v3 0.0f (180.0f - degreesLocal.Y) 0.0f else degreesLocal
+                                    degreesLocal.X <- radToDegF yawPitchRollLocal.X
+                                    degreesLocal.Y <- radToDegF yawPitchRollLocal.Y
+                                    degreesLocal.Z <- radToDegF yawPitchRollLocal.Z
                                     degreesLocal <- v3 degreesLocal.X (if degreesLocal.Y > 180.0f then degreesLocal.Y - 360.0f else degreesLocal.Y) degreesLocal.Z
                                     degreesLocal <- v3 degreesLocal.X (if degreesLocal.Y < -180.0f then degreesLocal.Y + 360.0f else degreesLocal.Y) degreesLocal.Z
                                     entity.SetDegreesLocal degreesLocal world
@@ -5026,7 +5205,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                             else v2 (innerImGui.Max.X - 178.0f) (innerImGui.Min.Y + 44.0f)
                         ImGuizmo.ViewManipulate (&eyeRotationArray[0], 1.0f, position, size, uint 0x00000000)
                         let eyeRotation = Matrix4x4.CreateFromArray(eyeRotationArray).Transposed.Rotation
-                        let eyeDiv = eyeRotation.RollPitchYaw.Z / MathF.PI_OVER_2 // NOTE: this and the eyeUpright variable mitigate #932.
+                        let eyeDiv = eyeRotation.YawPitchRoll.Z / MathF.PI_OVER_2 // NOTE: this and the eyeUpright variable mitigate #932.
                         let eyeUpright = Math.ApproximatelyEqual (eyeDiv, round eyeDiv, 0.01f)
                         if ImGuizmo.IsUsingViewManipulate () then
                             if  (not io.WantCaptureMouseGlobal || ImGuizmo.IsViewManipulateHovered ()) &&
@@ -5246,7 +5425,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             if ImGui.IsItemHovered ImGuiHoveredFlags.DelayNormal && ImGui.BeginTooltip () then
                 let mutable eye2dCenter = world.Eye2dCenter
                 let mutable eye3dCenter = world.Eye3dCenter
-                let mutable eye3dDegrees = Math.RadiansToDegrees3d world.Eye3dRotation.RollPitchYaw
+                let mutable eye3dDegrees = Math.RadiansToDegrees3d world.Eye3dRotation.YawPitchRoll
                 ImGui.InputFloat2 ("Eye 2d Center", &eye2dCenter, "%3.3f", ImGuiInputTextFlags.ReadOnly) |> ignore
                 ImGui.InputFloat3 ("Eye 3d Center", &eye3dCenter, "%3.3f", ImGuiInputTextFlags.ReadOnly) |> ignore
                 ImGui.InputFloat3 ("Eye 3d Degrees", &eye3dDegrees, "%3.3f", ImGuiInputTextFlags.ReadOnly) |> ignore
@@ -5770,6 +5949,51 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             | Some _ | None -> ()
         ImGui.End ()
 
+    let private imGuiGpuTimingsWindow () =
+
+        // gpu timings window
+        let windowName = "Gpu Timings"
+        if ImGui.Begin (windowName, ImGuiWindowFlags.NoNavInputs) then
+
+            // store focus
+            if ImGui.IsWindowFocused () && SelectedWindowRestoreRequested = 0 then SelectedWindowOpt <- Some windowName
+
+            // gpu timings of the latest frame measured as a tree of regions, each expandable to the regions within it,
+            // the first levels starting expanded
+            match Vulkan.Hl.getGpuTimings () with
+            | [||] -> ImGui.TextWrapped "Gpu timings are measured only when RenderDebug is enabled."
+            | gpuTimings ->
+                if ImGui.BeginTable ("GpuTimings", 2, ImGuiTableFlags.RowBg ||| ImGuiTableFlags.SizingStretchProp) then
+                    ImGui.TableSetupColumn "Region"
+                    ImGui.TableSetupColumn "Milliseconds"
+                    ImGui.TableHeadersRow ()
+                    let mutable index = 0
+                    while index < gpuTimings.Length do
+                        let gpuTiming = gpuTimings[index]
+                        let branch = index + 1 < gpuTimings.Length && gpuTimings[index + 1].Depth > gpuTiming.Depth
+                        ImGui.TableNextRow ()
+                        ImGui.TableNextColumn () |> ignore<bool>
+                        let treeNodeFlags =
+                            (if branch then ImGuiTreeNodeFlags.None else ImGuiTreeNodeFlags.Leaf ||| ImGuiTreeNodeFlags.NoTreePushOnOpen) |||
+                            (if gpuTiming.Depth < Constants.Gaia.GpuTimingsDepthExpanded then ImGuiTreeNodeFlags.DefaultOpen else ImGuiTreeNodeFlags.None) |||
+                            ImGuiTreeNodeFlags.SpanFullWidth
+                        let expanded = ImGui.TreeNodeEx (gpuTiming.Name, treeNodeFlags)
+                        ImGui.TableNextColumn () |> ignore<bool>
+                        ImGui.Text (String.Format ("{0:f3}", gpuTiming.Milliseconds))
+                        index <- inc index
+
+                        // skip the regions within a collapsed region
+                        if branch && not expanded then
+                            while index < gpuTimings.Length && gpuTimings[index].Depth > gpuTiming.Depth do
+                                index <- inc index
+
+                        // pop the tree nodes of the expanded regions that the next region isn't within
+                        let depthOpen = if branch && expanded then inc gpuTiming.Depth else gpuTiming.Depth
+                        let depthNext = if index < gpuTimings.Length then gpuTimings[index].Depth else 0
+                        for _ in depthNext .. dec depthOpen do ImGui.TreePop ()
+                    ImGui.EndTable ()
+        ImGui.End ()
+
     let private imGuiMetricsWindow (world : World) =
 
         // metrics window
@@ -6148,7 +6372,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                 ImGui.TextWrapped Constants.Gaia.McpInstructions
 
             // activity
-            if ImGui.CollapsingHeader ("Activity", ImGuiTreeNodeFlags.DefaultOpen) then
+            if ImGui.CollapsingHeader "Activity" then
                 if ImGui.SmallButton "Clear" then GaiaMcp.clearActivities ()
                 for activity in Seq.rev (GaiaMcp.getActivities ()) do
                     let label =
@@ -6612,7 +6836,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                         Process.Start("dotnet", "new " + shortName + " --name \"" + NewProjectName + "\" --output \"" + newProjectDir + "\"").WaitForExit() // no --force because we already checked directory existence
 
                         // substitute project guid in project file
-                        Process.Start("dotnet", "sln \"" + slnDir + "\" add \"" + newProjectDir + "/" + NewProjectName + ".fsproj\"").WaitForExit()
+                        Process.Start("dotnet", "sln \"" + slnDir + "\" add --include-references false \"" + newProjectDir + "/" + NewProjectName + ".fsproj\"").WaitForExit()
                         Log.info ("Project '" + NewProjectName + "'" + " created.")
 
                         // configure editor to open new project then exit
@@ -7329,6 +7553,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                         imGuiEventTracingWindow world
                         imGuiInteractiveWindow world
                         imGuiMetricsWindow world
+                        imGuiGpuTimingsWindow ()
                         imGuiLogWindow world
                         imGuiMcpWindow world
                         imGuiChatWindow world

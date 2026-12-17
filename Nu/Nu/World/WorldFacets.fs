@@ -3513,7 +3513,7 @@ type Light3dFacet () =
     override this.Edit (op, entity, world) =
         match op with
         | AppendProperties ap ->
-            if ImGuiNET.ImGui.Button "Normalize Attenutation" then
+            if (entity.GetLightType world).IsLocalLight && ImGuiNET.ImGui.Button "Normalize Attenutation" then
                 ap.EditContext.Snapshot NormalizeAttenuation world
                 entity.NormalizeAttenuation world
             if (entity.GetLightType world).IsCascadedLight && ImGuiNET.ImGui.Button "Rerender Vista Shadows" then
@@ -4936,14 +4936,14 @@ type FoliageFacet () =
         | Some _ | None -> None
 
     // find the levels of detail of a static model, finest first, the coarser ones being named by suffixing the finest's
-    // name with .1 to .9, the finest having no suffix or .0
+    // name with +1 to +9, the finest having no suffix or +0
     static let findLods (staticModel : StaticModel AssetTag) =
         let name = staticModel.AssetName
-        let suffixed = name.Length >= 2 && name[name.Length - 2] = '.' && Char.IsDigit name[name.Length - 1]
-        if not suffixed || name.EndsWith ".0" then
+        let suffixed = name.Length >= 2 && name[name.Length - 2] = '+' && Char.IsDigit name[name.Length - 1]
+        if not suffixed || name.EndsWith "+0" then
             let stem = if suffixed then name.Substring (0, name.Length - 2) else name
             let coarser =
-                Seq.init (dec Constants.Foliage.LodsMax) (fun i -> stem + "." + string (inc i))
+                Seq.init (dec Constants.Foliage.LodsMax) (fun i -> stem + "+" + string (inc i))
                 |> Seq.map (asset<StaticModel> staticModel.PackageName)
                 |> Seq.takeWhile (Metadata.tryGetStaticModelMetadata >> ValueOption.isSome)
             Array.ofSeq (Seq.append [staticModel] coarser)
@@ -5865,7 +5865,7 @@ type FoliageFacet () =
                             Some struct (vistaOrigin, intersects, Single.PositiveInfinity, false, false, false)
                         | (_, _) -> Some struct (eyeCenter, intersects, drawDistance, true, true, true)
                     else None
-                | ObstructionPass (_, _, obstructionFrustum) ->
+                | ObstructionPass (_, _, _, obstructionFrustum) ->
                     if entity.GetCastShadow world && entity.GetShadowObstructs world then
                         let intersects (cell : FoliageCell) = obstructionFrustum.Intersects cell.Bounds
                         Some struct (eyeCenter, intersects, drawDistance, true, false, true)
@@ -6733,15 +6733,33 @@ type NavBodyFacet () =
                 if entity.GetNavEnabled world then
                     let bounds = entity.GetBounds world
                     let affineMatrix = entity.GetAffineMatrix world
-                    match (entity.TryGet (nameof Entity.StaticModel) world, entity.TryGet (nameof Entity.SurfaceIndex) world) with
-                    | (ValueSome staticModel, ValueNone) ->
-                        World.setNav3dBodyOpt (Some (bounds, affineMatrix, StaticModelNavBody staticModel, shape)) navId world
-                    | (ValueSome staticModel, ValueSome surfaceIndex) ->
-                        World.setNav3dBodyOpt (Some (bounds, affineMatrix, StaticModelSurfaceNavBody (staticModel, surfaceIndex), shape)) navId world
-                    | (_, _) ->
-                        match entity.TryGet (nameof Entity.HeightMap) world with
-                        | ValueSome heightMap -> World.setNav3dBodyOpt (Some (bounds, affineMatrix, HeightMapNavBody heightMap, shape)) navId world
-                        | ValueNone -> World.setNav3dBodyOpt None navId world
+                    match entity.TryGet<FoliageField option> (nameof Entity.FoliageFieldOpt) world with
+                    | ValueSome fieldOpt ->
+
+                        // foliage navigates by its instances' body surfaces, only while they have bodies
+                        let surfaceIndices = entity.GetFoliageBodySurfaceIndices world
+                        match fieldOpt with
+                        | Some field when entity.GetBodyEnabled world && not surfaceIndices.IsEmpty ->
+                            let struct (staticModel, _) = field.Lods[0]
+                            let instanceMatrices =
+                                [|for cell in field.Cells do
+                                    for items in cell.Items do
+                                        for item in items do
+                                            item.ModelMatrix|]
+                            let navBody = StaticModelInstancesNavBody (staticModel, surfaceIndices, instanceMatrices)
+                            World.setNav3dBodyOpt (Some (field.Bounds, m4Identity, navBody, shape)) navId world
+                        | Some _ | None -> World.setNav3dBodyOpt None navId world
+
+                    | ValueNone ->
+                        match (entity.TryGet (nameof Entity.StaticModel) world, entity.TryGet (nameof Entity.SurfaceIndex) world) with
+                        | (ValueSome staticModel, ValueNone) ->
+                            World.setNav3dBodyOpt (Some (bounds, affineMatrix, StaticModelNavBody staticModel, shape)) navId world
+                        | (ValueSome staticModel, ValueSome surfaceIndex) ->
+                            World.setNav3dBodyOpt (Some (bounds, affineMatrix, StaticModelSurfaceNavBody (staticModel, surfaceIndex), shape)) navId world
+                        | (_, _) ->
+                            match entity.TryGet (nameof Entity.HeightMap) world with
+                            | ValueSome heightMap -> World.setNav3dBodyOpt (Some (bounds, affineMatrix, HeightMapNavBody heightMap, shape)) navId world
+                            | ValueNone -> World.setNav3dBodyOpt None navId world
                 else World.setNav3dBodyOpt None navId world
 
     static let handlePropagateNavBody (evt : Event<ChangeData, Entity>) (world : World) =
@@ -6791,6 +6809,9 @@ type NavBodyFacet () =
         World.sense (nameof handlePropagateNavBody) (entity.ChangeEvent (nameof entity.StaticModel)) entity (nameof NavBodyFacet) world
         World.sense (nameof handlePropagateNavBody) (entity.ChangeEvent (nameof entity.SurfaceIndex)) entity (nameof NavBodyFacet) world
         World.sense (nameof handlePropagateNavBody) (entity.ChangeEvent (nameof entity.HeightMap)) entity (nameof NavBodyFacet) world
+        World.sense (nameof handlePropagateNavBody) (entity.ChangeEvent (nameof entity.FoliageFieldOpt)) entity (nameof NavBodyFacet) world
+        World.sense (nameof handlePropagateNavBody) (entity.ChangeEvent (nameof entity.FoliageBodySurfaceIndices)) entity (nameof NavBodyFacet) world
+        World.sense (nameof handlePropagateNavBody) (entity.ChangeEvent (nameof entity.BodyEnabled)) entity (nameof NavBodyFacet) world
         propagateNavBody entity world
 
     override this.Unregister (entity, world) =

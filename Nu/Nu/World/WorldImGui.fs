@@ -404,7 +404,7 @@ module WorldImGui =
                 | Some transform ->
                     ImGui.Indent ()
                     let mutable translation = transform.Translation
-                    let mutable degrees = Math.RadiansToDegrees3d transform.Rotation.RollPitchYaw
+                    let mutable degrees = Math.RadiansToDegrees3d transform.Rotation.YawPitchRoll
                     let mutable scale = transform.Scale
                     let translationEdited = ImGui.DragFloat3 (ImGui.LabelLeft "Translation", &translation, context.SnapDrag)
                     if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -416,7 +416,7 @@ module WorldImGui =
                     if translationEdited || degreesEdited || scaleEdited then
                         edited.Value <- true
                         // NOTE: the rotation is only rebuilt from degrees when edited so it doesn't drift through the conversion.
-                        let rotation = if degreesEdited then (Math.DegreesToRadians3d degrees).RollPitchYaw else transform.Rotation
+                        let rotation = if degreesEdited then (Math.DegreesToRadians3d degrees).YawPitchRoll else transform.Rotation
                         Some (Affine.make translation rotation scale)
                     else transformOpt
                 | None -> None
@@ -2208,6 +2208,8 @@ module WorldImGui =
                 else (false, false, lighting3dConfig)
             | :? Nav3dConfig as nav3dConfig ->
                 let mutable nav3dConfigEdited = false
+                let mutable boundsMin = nav3dConfig.Bounds.Min
+                let mutable boundsSize = nav3dConfig.Bounds.Size
                 let mutable cellSize = nav3dConfig.CellSize
                 let mutable cellHeight = nav3dConfig.CellHeight
                 let mutable agentHeight = nav3dConfig.AgentHeight
@@ -2225,6 +2227,8 @@ module WorldImGui =
                 let mutable filterLedgeSpans = nav3dConfig.FilterLedgeSpans
                 let mutable filterWalkableLowHeightSpans = nav3dConfig.FilterWalkableLowHeightSpans
                 let mutable partitionTypeStr = scstring nav3dConfig.PartitionType
+                if ImGui.DragFloat3 (ImGui.LabelLeft "BoundsMin", &boundsMin, context.SnapDrag) then nav3dConfigEdited <- true; if ImGui.IsItemFocused () then context.FocusProperty ()
+                if ImGui.DragFloat3 (ImGui.LabelLeft "BoundsSize", &boundsSize, context.SnapDrag) then nav3dConfigEdited <- true; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.SliderFloat (ImGui.LabelLeft "CellSize", &cellSize, 0.01f, 1.0f, "%.2f") then nav3dConfigEdited <- true; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.SliderFloat (ImGui.LabelLeft "CellHeight", &cellHeight, 0.01f, 1.0f, "%.2f") then nav3dConfigEdited <- true; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.SliderFloat (ImGui.LabelLeft "AgentHeight", &agentHeight, 0.1f, 5.0f, "%.2f") then nav3dConfigEdited <- true; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -2252,7 +2256,8 @@ module WorldImGui =
                 if ImGui.IsItemFocused () then context.FocusProperty ()
                 if nav3dConfigEdited then
                     let nav3dConfig =
-                        { CellSize = cellSize
+                        { Bounds = box3 boundsMin boundsSize
+                          CellSize = cellSize
                           CellHeight = cellHeight
                           AgentHeight = agentHeight
                           AgentRadius = agentRadius
