@@ -19,7 +19,7 @@ module InsertionSpotExtensions =
         member this.InteractionResult = lens (nameof this.InteractionResult) this this.GetInteractionResult this.SetInteractionResult
 
 type InsertionSpotDispatcher () =
-    inherit Entity3dDispatcherImSim (true, false, false)
+    inherit Entity3dDispatcherImSim (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>]
