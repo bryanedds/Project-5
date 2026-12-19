@@ -64,7 +64,7 @@
      [[Lighting3dConfig
        [[LightCutoffMargin 0.4]
         [LightAmbientBoostCutoff 0.3]
-        [LightAmbientBoostScalar 0.5]
+        [LightAmbientBoostIntensity 0.5]
         [LightShadowSamples 3]
         [LightShadowBias 0.015]
         [LightShadowSampleScalar 0.02]
@@ -152,7 +152,7 @@
         [SsrrEdgeHorizontalMargin 0.0333]
         [SsrrEdgeVerticalMargin 0.0333]
         [BloomEnabled True]
-        [BloomStrength 0.06]
+        [BloomIntensity 0.06]
         [BloomThreshold 0.01]
         [BloomKarisAverageEnabled True]
         [BloomFilterRadius 0.003]
@@ -171,7 +171,7 @@
       [Pickable False]]
      []]
     [WeatherDispatcher
-     [[Illuminance [0.01 0.01 0.01 1]]
+     [[CelestialLight [0.01 0.01 0.01 1]]
       [MountOpt [Some ^]]
       [Name Weather]
       [Presence Omnipresent]
@@ -185,7 +185,7 @@
       [TimeOfDay 2]
       [WeatherState
        [[CloudCoverage 0.5]
-        [CloudDiffusion 0.6]
+        [CloudDiffusionStrength 0.6]
         [CloudEvolution 0.3]
         [WindVelocity [0 0]]
         [WindStrength 0.2]
@@ -211,7 +211,7 @@
         [SkyBoxBrightness 0.7]]]
       [WeatherTarget
        [[CloudCoverage 0.5]
-        [CloudDiffusion 0.6]
+        [CloudDiffusionStrength 0.6]
         [CloudEvolution 0.3]
         [WindVelocity [0 0]]
         [WindStrength 0.2]
