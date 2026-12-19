@@ -214,11 +214,6 @@ and CharacterType =
         | Stalker -> 0.25
         | Player -> 0.5
 
-    member this.AnimationRate =
-        match this with
-        | Hunter | Stalker -> 1.0f
-        | Player -> 2.0f
-
     member this.BodyShapeTransform =
         match this with
         | Hunter | Stalker -> Affine.makeTranslation (v3 0.0f 0.8f 0.0f)

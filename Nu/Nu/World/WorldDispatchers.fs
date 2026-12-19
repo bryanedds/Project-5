@@ -12,15 +12,15 @@ open Prime
 open Nu
 
 /// A 2d entity dispatcher.
-type Entity2dDispatcher (physical, lightProbe, light) =
-    inherit EntityDispatcher (true, physical, lightProbe, light)
+type Entity2dDispatcher (physical) =
+    inherit EntityDispatcher (true, physical)
 
     static member Properties =
         [define Entity.Size Constants.Engine.Entity2dSizeDefault]
 
 /// A 2d contour dispatcher.
-type Contour2dDispatcher (physical, lightProbe, light) =
-    inherit EntityDispatcher (true, physical, lightProbe, light)
+type Contour2dDispatcher (physical) =
+    inherit EntityDispatcher (true, physical)
 
     static member Properties =
         [define Entity.OverflowAbsolute true
@@ -29,7 +29,7 @@ type Contour2dDispatcher (physical, lightProbe, light) =
 
 /// A gui entity dispatcher.
 type GuiDispatcher () =
-    inherit EntityDispatcher (true, false, false, false)
+    inherit EntityDispatcher (true, false)
 
     static member Facets =
         [typeof<LayoutFacet>]
@@ -47,15 +47,15 @@ type GuiDispatcher () =
          define Entity.GridPosition v2iZero]
 
 /// A 3d entity dispatcher.
-type Entity3dDispatcher (physical, lightProbe, light) =
-    inherit EntityDispatcher (false, physical, lightProbe, light)
+type Entity3dDispatcher (physical) =
+    inherit EntityDispatcher (false, physical)
 
     static member Properties =
         [define Entity.Size Constants.Engine.Entity3dSizeDefault]
 
 /// A vui dispatcher (gui in 3d).
 type VuiDispatcher () =
-    inherit EntityDispatcher (false, false, false, false)
+    inherit EntityDispatcher (false, false)
 
     static member Properties =
         [define Entity.Size Constants.Engine.EntityVuiSizeDefault
@@ -63,49 +63,49 @@ type VuiDispatcher () =
 
 /// Gives an entity the base behavior of a static sprite.
 type StaticSpriteDispatcher () =
-    inherit Entity2dDispatcher (false, false, false)
+    inherit Entity2dDispatcher (false)
 
     static member Facets =
         [typeof<StaticSpriteFacet>]
 
 /// Gives an entity the base behavior of an animated sprite.
 type AnimatedSpriteDispatcher () =
-    inherit Entity2dDispatcher (false, false, false)
+    inherit Entity2dDispatcher (false)
 
     static member Facets =
         [typeof<AnimatedSpriteFacet>]
 
 /// Gives an entity the base behavior of a 2d circle contour.
 type CircleContour2dDispatcher () =
-    inherit Contour2dDispatcher (false, false, false)
+    inherit Contour2dDispatcher (false)
 
     static member Facets =
         [typeof<CircleContour2dFacet>]
 
 /// Gives an entity the base behavior of a 2d rectangle contour.
 type RectangleContour2dDispatcher () =
-    inherit Contour2dDispatcher (false, false, false)
+    inherit Contour2dDispatcher (false)
 
     static member Facets =
         [typeof<RectangleContour2dFacet>]
 
 /// Gives an entity the base behavior of a 2d rounded rectangle contour.
 type RectangleRoundedContour2dDispatcher () =
-    inherit Contour2dDispatcher (false, false, false)
+    inherit Contour2dDispatcher (false)
 
     static member Facets =
         [typeof<RectangleRoundedContour2dFacet>]
 
 /// Gives an entity the base behavior of a 2d spiral contour.
 type SpiralContour2dDispatcher () =
-    inherit Contour2dDispatcher (false, false, false)
+    inherit Contour2dDispatcher (false)
 
     static member Facets =
         [typeof<SpiralContour2dFacet>]
 
 /// Gives an entity the base behavior of a 2d wedge (pie slice) contour.
 type WedgeContour2dDispatcher () =
-    inherit Contour2dDispatcher (false, false, false)
+    inherit Contour2dDispatcher (false)
 
     static member Facets =
         [typeof<WedgeContour2dFacet>]
@@ -265,7 +265,7 @@ type CursorDispatcher () =
 
 /// Gives an entity the base behavior of basic static sprite emitter.
 type BasicStaticSpriteEmitterDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<BasicStaticSpriteEmitterFacet>]
@@ -275,7 +275,7 @@ type BasicStaticSpriteEmitterDispatcher () =
 
 /// Gives an entity the base behavior of a 2d effect.
 type Effect2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<EffectFacet>]
@@ -288,15 +288,18 @@ type Effect2dDispatcher () =
 
 /// Gives an entity the base behavior of a 2d block body using Static physics.
 type BlockBody2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
          typeof<StaticSpriteFacet>]
 
+    static member Properties =
+        [define Entity.StaticImage Assets.Default.Box]
+
 /// Gives an entity the base behavior of a 2d box body using Dynamic physics.
 type BoxBody2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -305,11 +308,12 @@ type BoxBody2dDispatcher () =
     static member Properties =
         [define Entity.MountOpt None
          define Entity.BodyType Dynamic
-         define Entity.BodyShape (BoxShape { Size = v3One; TransformOpt = None; PropertiesOpt = None })]
+         define Entity.BodyShape (BoxShape { Size = v3One; TransformOpt = None; PropertiesOpt = None })
+         define Entity.StaticImage Assets.Default.Box]
 
 /// Gives an entity the base behavior of a 2d orb body using Static physics.
 type OrbBody2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -321,7 +325,7 @@ type OrbBody2dDispatcher () =
 
 /// Gives an entity the base behavior of a 2d ball body using Dynamic physics.
 type BallBody2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -351,7 +355,7 @@ module Character2dDispatcherExtensions =
 
 /// Gives an entity the base behavior of 2d physics-driven character in a platformer.
 type Character2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static let computeWalkCelInset time delay (celSize : Vector2) (celRun : int) =
         let compressedTime =
@@ -434,7 +438,7 @@ type Character2dDispatcher () =
 
 /// Gives an entity the base behavior of a physics-driven 2d joint.
 type BodyJoint2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<BodyJointFacet>]
@@ -451,7 +455,7 @@ module FluidEmitterDispatcherExtensions =
 
 /// Gives an entity the base behavior of fluid emission.
 type FluidEmitter2dDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<FluidEmitter2dFacet>]
@@ -492,47 +496,38 @@ type FluidEmitter2dDispatcher () =
 
 /// Gives an entity the base behavior of an asset-defined tile map.
 type TileMapDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<TileMapFacet>]
 
 /// Gives an entity the base behavior of a user-defined tile map.
 type TmxMapDispatcher () =
-    inherit Entity2dDispatcher (true, false, false)
+    inherit Entity2dDispatcher (true)
 
     static member Facets =
         [typeof<TmxMapFacet>]
 
 /// Gives an entity the base behavior of sky box.
 type SkyBoxDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<SkyBoxFacet>]
 
-    override this.PresenceOverride =
-        ValueSome Omnipresent
-
 /// Gives an entity the base behavior of a physically-based atmosphere.
 type AtmosphereDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<AtmosphereFacet>]
 
-    override this.PresenceOverride =
-        ValueSome Omnipresent
-
 /// Gives an entity the base behavior of weather.
 type WeatherDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<WeatherFacet>]
-
-    override this.PresenceOverride =
-        ValueSome Omnipresent
 
 [<AutoOpen>]
 module Lighting3dConfigDispatcherExtensions =
@@ -543,11 +538,24 @@ module Lighting3dConfigDispatcherExtensions =
 
 /// Gives an entity the base behavior of a 3d lighting configuration.
 type Lighting3dConfigDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
+
+    // rerender vista shadows when their exponent changes since it's baked into them when they render
+    static let handleLighting3dConfigChange (evt : Event<ChangeData, Entity>) world =
+        let config = evt.Data.Value :?> Lighting3dConfig
+        let configPrevious = evt.Data.Previous :?> Lighting3dConfig
+        if config.LightShadowExponents.W <> configPrevious.LightShadowExponents.W then
+            for light in World.getLights3dInView world do
+                if (light.GetLightType world).IsCascadedLight then
+                    light.SetVistaShadowsStale true world
+        Cascade
     
     static member Properties =
         [define Entity.Presence Omnipresent
          define Entity.Lighting3dConfig Lighting3dConfig.defaultConfig]
+
+    override this.Register (entity, world) =
+        World.monitor (nameof handleLighting3dConfigChange) entity.Lighting3dConfig.ChangeEvent entity world
 
     override this.Render (_, entity, world) =
         let config = entity.GetLighting3dConfig world
@@ -614,6 +622,9 @@ module EnvironmentDispatcherExtensions =
         member this.GetFoliages world : Entity Address list = this.Get (nameof this.Foliages) world
         member this.SetFoliages (value : Entity Address list) world = this.Set (nameof this.Foliages) value world
         member this.Foliages = lens (nameof this.Foliages) this this.GetFoliages this.SetFoliages
+        member this.GetWater world : Entity Address = this.Get (nameof this.Water) world
+        member this.SetWater (value : Entity Address) world = this.Set (nameof this.Water) value world
+        member this.Water = lens (nameof this.Water) this this.GetWater this.SetWater
 
         /// Begin transitioning from the current weather state to the given one over the given time.
         member this.TransitionWeather (target : WeatherState) (transitionTime : GameTime) world =
@@ -624,10 +635,10 @@ module EnvironmentDispatcherExtensions =
 /// time of day and the look of its sky, sun, moon, and stars into its atmosphere and sky box, its ground height into
 /// its atmosphere and fog, and its ambient lighting into its atmosphere, transitions its weather state toward a target
 /// state, and drives from its weather state the precipitation, wind, surfaces, and lightning of its weather, the clouds
-/// of its atmosphere, its fog, its sky box, and the wind of its foliages, along with the light that its weather's
-/// precipitation scatters and the ceiling that it falls from.
+/// of its atmosphere, its fog, its sky box, the wind of its foliages, and the waves of its water, along with the light
+/// that its weather's precipitation scatters and the ceiling that it falls from.
 type EnvironmentDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     // attempt to get the environment's weather
     static let tryGetWeather (entity : Entity) world =
@@ -654,6 +665,12 @@ type EnvironmentDispatcher () =
     static let tryGetSkyBox (entity : Entity) world =
         match tryResolve (entity.GetSkyBox world) entity with
         | Some skyBox when skyBox.GetExists world && skyBox.Has<SkyBoxFacet> world -> Some skyBox
+        | Some _ | None -> None
+
+    // attempt to get the environment's water
+    static let tryGetWater (entity : Entity) world =
+        match tryResolve (entity.GetWater world) entity with
+        | Some water when water.GetExists world && water.Has<WaterFacet> world -> Some water
         | Some _ | None -> None
 
     // compute the light from the sun and moon of the atmosphere, otherwise of the sky box, that precipitation and fog
@@ -771,7 +788,8 @@ type EnvironmentDispatcher () =
         | None -> ()
 
     // drive from the weather state the weather's precipitation, wind, surfaces, and lightning along with the light that
-    // its precipitation scatters and the ceiling that it falls from, then the atmosphere, fog, sky box, and foliages
+    // its precipitation scatters and the ceiling that it falls from, then the atmosphere, fog, sky box, foliages, and
+    // water
     static let driveWeather (entity : Entity) world =
 
         // drive weather
@@ -827,6 +845,14 @@ type EnvironmentDispatcher () =
                 foliage.SetWindSpeed windSpeed world
             | Some _ | None -> ()
 
+        // drive water
+        match tryGetWater entity world with
+        | Some water ->
+            if windSpeed > 0.0f then water.SetWaveDirection (wind / windSpeed) world
+            water.SetWaveHeight state.WaveHeight world
+            water.SetWaveChoppiness state.WaveChoppiness world
+        | None -> ()
+
     static let beginWeatherTransition (entity : Entity) world =
         entity.SetWeatherTransitionSource (entity.GetWeatherState world) world
         let gameTime = if entity.GetTimeScaled world then world.ScaledTime else world.UnscaledTime
@@ -872,10 +898,8 @@ type EnvironmentDispatcher () =
          define Entity.AtmosphereAmbientBrightness 0.5f // scales the atmosphere's light map where no probe applies
          define Entity.Lighting3dConfigEntity (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Lighting3dConfig"|])
          define Entity.SkyBox (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "SkyBox"|])
-         define Entity.Foliages ([] : Entity Address list)]
-
-    override this.PresenceOverride =
-        ValueSome Omnipresent
+         define Entity.Foliages ([] : Entity Address list)
+         define Entity.Water (Address.makeFromArray<Entity> [|Constants.Address.ParentName; "Water"|])]
 
     override this.Register (entity, world) =
 
@@ -908,6 +932,7 @@ type EnvironmentDispatcher () =
         World.monitor (nameof handleWeatherDriveChange) entity.Lighting3dConfigEntity.ChangeEvent entity world
         World.monitor (nameof handleWeatherDriveChange) entity.SkyBox.ChangeEvent entity world
         World.monitor (nameof handleWeatherDriveChange) entity.Foliages.ChangeEvent entity world
+        World.monitor (nameof handleWeatherDriveChange) entity.Water.ChangeEvent entity world
 
         // begin transitioning and drive once the frame's entities have registered since what this controls and drives
         // may register after this entity, starting the weather's accumulations at the state's rather than accumulating
@@ -983,7 +1008,7 @@ type EnvironmentDispatcher () =
         | AppendProperties append ->
 
             // apply a preset as the target
-            if ImGui.BeginCombo ("Apply Weather Preset", "Select...", ImGuiComboFlags.HeightRegular) then
+            if ImGui.BeginCombo (ImGui.LabelLeft "Apply Weather Preset", "Select...", ImGuiComboFlags.HeightRegular) then
                 for (presetName, preset) in WeatherState.presets do
                     if ImGui.Selectable presetName then
                         append.EditContext.Snapshot (ChangeProperty (None, nameof Entity.WeatherTarget)) world
@@ -1008,34 +1033,51 @@ type EnvironmentDispatcher () =
 
 /// Gives an entity the base behavior of a light probe.
 type LightProbeDispatcher () =
-    inherit Entity3dDispatcher (false, true, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<LightProbeFacet>]
+
+    static member Properties =
+        [define Entity.CastShadow false]
 
     override this.GetAttributesInferred (_, _) =
         AttributesInferred.important (v3Dup 0.25f) v3Zero
 
 /// Gives an entity the base behavior of a 3d light.
 type Light3dDispatcher () =
-    inherit Entity3dDispatcher (false, false, true)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<Light3dFacet>]
+
+    static member Properties =
+        [define Entity.CastShadow false]
 
     override this.GetAttributesInferred (_, _) =
         AttributesInferred.important (v3Dup 0.25f) v3Zero
 
 /// Gives an entity the base behavior of a static billboard.
 type StaticBillboardDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<StaticBillboardFacet>]
 
+/// Gives an entity the base behavior of a decal.
+type DecalDispatcher () =
+    inherit Entity3dDispatcher (false)
+
+    static member Properties =
+        [define Entity.CastShadow false
+         define Entity.ShadowObstructs false]
+
+    static member Facets =
+        [typeof<DecalFacet>]
+
 /// Gives an entity the base behavior of an animated billboard.
 type AnimatedBillboardDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Properties =
         [define Entity.ShadowObstructs false]
@@ -1045,14 +1087,45 @@ type AnimatedBillboardDispatcher () =
 
 /// Gives an entity the base behavior of a static model.
 type StaticModelDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
+
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber : Entity
+        let staticModelPrevious = evt.Data.Previous :?> StaticModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata -> (staticModelMetadata.Bounds.Size, staticModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
 
     static member Facets =
         [typeof<StaticModelFacet>]
 
+    override this.Register (entity, world) =
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+
 /// Gives an entity the base behavior of an animated model.
 type AnimatedModelDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
+
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber : Entity
+        let animatedModelPrevious = evt.Data.Previous :?> AnimatedModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetAnimatedModelMetadata animatedModelPrevious with
+            | ValueSome animatedModelMetadata -> (animatedModelMetadata.Bounds.Size, animatedModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
 
     static member Properties =
         [define Entity.ShadowObstructs false]
@@ -1060,12 +1133,28 @@ type AnimatedModelDispatcher () =
     static member Facets =
         [typeof<AnimatedModelFacet>]
 
+    override this.Register (entity, world) =
+        World.monitor (nameof updateBounds) entity.AnimatedModel.ChangeEvent entity world
+
 /// Gives an entity the base behavior of physics-driven sensor model.
 type SensorModelDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let staticModelPrevious = evt.Data.Previous :?> StaticModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata -> (staticModelMetadata.Bounds.Size, staticModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         match bodyShape with
@@ -1078,6 +1167,9 @@ type SensorModelDispatcher () =
                       PropertiesOpt = staticModelShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static member Facets =
@@ -1091,15 +1183,33 @@ type SensorModelDispatcher () =
          define Entity.NavShape EmptyNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelShape staticModelShape when staticModelShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.BodyShape.ChangeEvent entity world
 
 /// Gives an entity the base behavior of physics-driven rigid model.
 type RigidModelDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let staticModelPrevious = evt.Data.Previous :?> StaticModel AssetTag
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata -> (staticModelMetadata.Bounds.Size, staticModelMetadata.Bounds.Center)
+            | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         match bodyShape with
@@ -1112,6 +1222,9 @@ type RigidModelDispatcher () =
                       PropertiesOpt = staticModelShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static let updateNavShape (evt : Event<ChangeData, Entity>) (world : World) =
@@ -1131,23 +1244,69 @@ type RigidModelDispatcher () =
          define Entity.NavShape ContourNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelShape staticModelShape when staticModelShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.BodyShape.ChangeEvent entity world
         World.monitor (nameof updateNavShape) entity.BodyType.ChangeEvent entity world
 
 /// Gives an entity the base behavior of an indexed static model.
 type StaticModelSurfaceDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
+
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
+        let entity = evt.Subscriber : Entity
+        let (staticModelPrevious, surfaceIndexPrevious) =
+            if evt.Data.Name = nameof Entity.StaticModel
+            then (evt.Data.Previous :?> StaticModel AssetTag, entity.GetSurfaceIndex world)
+            else (entity.GetStaticModel world, evt.Data.Previous :?> int)
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata when surfaceIndexPrevious > -1 && surfaceIndexPrevious < staticModelMetadata.Surfaces.Length ->
+                let bounds = staticModelMetadata.Surfaces[surfaceIndexPrevious].SurfaceBounds
+                (bounds.Size, bounds.Center)
+            | ValueSome _ | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
 
     static member Facets =
         [typeof<StaticModelSurfaceFacet>]
 
+    override this.Register (entity, world) =
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+        World.monitor (nameof updateBounds) entity.SurfaceIndex.ChangeEvent entity world
+
 /// Gives an entity the base behavior of an indexed, physics-driven sensor model.
 type SensorModelSurfaceDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let (staticModelPrevious, surfaceIndexPrevious) =
+            if evt.Data.Name = nameof Entity.StaticModel
+            then (evt.Data.Previous :?> StaticModel AssetTag, entity.GetSurfaceIndex world)
+            else (entity.GetStaticModel world, evt.Data.Previous :?> int)
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata when surfaceIndexPrevious > -1 && surfaceIndexPrevious < staticModelMetadata.Surfaces.Length ->
+                let bounds = staticModelMetadata.Surfaces[surfaceIndexPrevious].SurfaceBounds
+                (bounds.Size, bounds.Center)
+            | ValueSome _ | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         let surfaceIndex = entity.GetSurfaceIndex world
@@ -1162,6 +1321,9 @@ type SensorModelSurfaceDispatcher () =
                       PropertiesOpt = staticModelSurfaceShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelSurfaceShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static member Facets =
@@ -1175,15 +1337,39 @@ type SensorModelSurfaceDispatcher () =
          define Entity.NavShape EmptyNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelSurfaceShape staticModelSurfaceShape when staticModelSurfaceShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+        World.monitor (nameof updateBounds) entity.SurfaceIndex.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.SurfaceIndex.ChangeEvent entity world
 
 /// Gives an entity the base behavior of an indexed, physics-driven rigid model.
 type RigidModelSurfaceDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
-    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+    static let updateBounds (evt : Event<ChangeData, Entity>) (world : World) =
         let entity = evt.Subscriber : Entity
+        let (staticModelPrevious, surfaceIndexPrevious) =
+            if evt.Data.Name = nameof Entity.StaticModel
+            then (evt.Data.Previous :?> StaticModel AssetTag, entity.GetSurfaceIndex world)
+            else (entity.GetStaticModel world, evt.Data.Previous :?> int)
+        let (sizePrevious, offsetPrevious) =
+            match Metadata.tryGetStaticModelMetadata staticModelPrevious with
+            | ValueSome staticModelMetadata when surfaceIndexPrevious > -1 && surfaceIndexPrevious < staticModelMetadata.Surfaces.Length ->
+                let bounds = staticModelMetadata.Surfaces[surfaceIndexPrevious].SurfaceBounds
+                (bounds.Size, bounds.Center)
+            | ValueSome _ | ValueNone -> (Constants.Engine.Entity3dSizeDefault, v3Zero)
+        let size = entity.GetSize world
+        let offset = entity.GetOffset world
+        let boundsPrevious = size = sizePrevious && offset = offsetPrevious // NOTE: bounds that still fit the previous model weren't set by hand.
+        let boundsDefault = size = Constants.Engine.Entity3dSizeDefault && offset = v3Zero
+        if boundsPrevious || boundsDefault then entity.AutoBounds world
+        Cascade
+
+    static let synchronizeBodyShape (entity : Entity) world =
         let bodyShape = entity.GetBodyShape world
         let staticModel = entity.GetStaticModel world
         let surfaceIndex = entity.GetSurfaceIndex world
@@ -1198,6 +1384,9 @@ type RigidModelSurfaceDispatcher () =
                       PropertiesOpt = staticModelSurfaceShape.PropertiesOpt }
                 entity.SetBodyShape (StaticModelSurfaceShape staticModelShape) world
         | _ -> ()
+
+    static let updateBodyShape (evt : Event<ChangeData, Entity>) (world : World) =
+        synchronizeBodyShape evt.Subscriber world
         Cascade
 
     static member Facets =
@@ -1210,13 +1399,19 @@ type RigidModelSurfaceDispatcher () =
          define Entity.NavShape ContourNavShape]
 
     override this.Register (entity, world) =
+        match entity.GetBodyShape world with
+        | StaticModelSurfaceShape staticModelSurfaceShape when staticModelSurfaceShape.StaticModel = Assets.Default.StaticModel ->
+            synchronizeBodyShape entity world // HACK: a default body shape, as from changing dispatchers, takes the model.
+        | _ -> ()
+        World.monitor (nameof updateBounds) entity.StaticModel.ChangeEvent entity world
+        World.monitor (nameof updateBounds) entity.SurfaceIndex.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.StaticModel.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.SurfaceIndex.ChangeEvent entity world
         World.monitor (nameof updateBodyShape) entity.BodyShape.ChangeEvent entity world
 
 /// Gives an entity the base behavior of basic static billboard emitter.
 type BasicStaticBillboardEmitterDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<BasicStaticBillboardEmitterFacet>]
@@ -1226,7 +1421,7 @@ type BasicStaticBillboardEmitterDispatcher () =
 
 /// Gives an entity the base behavior of a 3d effect.
 type Effect3dDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static member Facets =
         [typeof<EffectFacet>]
@@ -1239,16 +1434,19 @@ type Effect3dDispatcher () =
 
 /// Gives an entity the base behavior of a 3d block body using Static physics.
 type BlockBody3dDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
          typeof<StaticModelFacet>
          typeof<NavBodyFacet>]
 
+    static member Properties =
+        [define Entity.StaticModel Assets.Default.BoxModel]
+
 /// Gives an entity the base behavior of a 3d box body using Dynamic physics.
 type BoxBody3dDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -1257,11 +1455,12 @@ type BoxBody3dDispatcher () =
 
     static member Properties =
         [define Entity.MountOpt None
-         define Entity.BodyType Dynamic]
+         define Entity.BodyType Dynamic
+         define Entity.StaticModel Assets.Default.BoxModel]
 
 /// Gives an entity the base behavior of a 3d orb body using Static physics.
 type OrbBody3dDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -1274,7 +1473,7 @@ type OrbBody3dDispatcher () =
 
 /// Gives an entity the base behavior of a 3d ball body using Dynamic physics.
 type BallBody3dDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -1289,7 +1488,7 @@ type BallBody3dDispatcher () =
 
 /// Gives an entity the base behavior of a 3d character.
 type Character3dDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>
@@ -1310,25 +1509,20 @@ type Character3dDispatcher () =
         let leftness = linearVelocity.Dot -rotation.Right
         let turnRightness = if angularVelocity.Y < 0.0f then -angularVelocity.Y * 0.5f else 0.0f
         let turnLeftness = if angularVelocity.Y > 0.0f then angularVelocity.Y * 0.5f else 0.0f
-        let animations =
-            [Animation.make GameTime.zero None "Idle" Loop 1.0f 1.0f None]
-        let animations =
-            if forwardness >= 0.01f then Animation.make GameTime.zero None "WalkForward" Loop 1.0f (max 0.025f forwardness) None :: animations
-            elif backness >= 0.01f then Animation.make GameTime.zero None "WalkBack" Loop 1.0f (max 0.025f backness) None :: animations
-            else animations
-        let animations =
-            if rightness >= 0.01f then Animation.make GameTime.zero None "WalkRight" Loop 1.0f (max 0.025f rightness) None :: animations
-            elif leftness >= 0.01f then Animation.make GameTime.zero None "WalkLeft" Loop 1.0f (max 0.025f leftness) None :: animations
-            else animations
-        let animations =
-            if turnRightness >= 0.01f then Animation.make GameTime.zero None "TurnRight" Loop 1.0f (max 0.025f turnRightness) None :: animations
-            elif turnLeftness >= 0.01f then Animation.make GameTime.zero None "TurnLeft" Loop 1.0f (max 0.025f turnLeftness) None :: animations
-            else animations
-        entity.SetAnimations (List.toArray animations) world
+        let animation =
+            Animation.makeMix
+                [|(1.0f, Animation.loop GameTime.zero None "Idle")
+                  if forwardness >= 0.01f then (max 0.025f forwardness, Animation.loop GameTime.zero None "WalkForward")
+                  elif backness >= 0.01f then (max 0.025f backness, Animation.loop GameTime.zero None "WalkBack")
+                  if rightness >= 0.01f then (max 0.025f rightness, Animation.loop GameTime.zero None "WalkRight")
+                  elif leftness >= 0.01f then (max 0.025f leftness, Animation.loop GameTime.zero None "WalkLeft")
+                  if turnRightness >= 0.01f then (max 0.025f turnRightness, Animation.loop GameTime.zero None "TurnRight")
+                  elif turnLeftness >= 0.01f then (max 0.025f turnLeftness, Animation.loop GameTime.zero None "TurnLeft")|]
+        entity.SetAnimation animation world
 
 /// Gives an entity the base behavior of a physics-driven 3d joint.
 type BodyJoint3dDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<BodyJointFacet>]
@@ -1342,17 +1536,33 @@ type BodyJoint3dDispatcher () =
 
 /// Gives an entity the base behavior of a 3d terrain body.
 type TerrainDispatcher () =
-    inherit Entity3dDispatcher (true, false, false)
+    inherit Entity3dDispatcher (true)
 
     static member Facets =
         [typeof<TerrainFacet>]
 
+    override this.GetAttributesInferred (_, _) =
+        AttributesInferred.unimportant
+
 /// Gives an entity the base behavior of wind-blown foliage covering a terrain.
 type FoliageDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
+
+    static member Properties =
+        [define Entity.CastShadow false]
 
     static member Facets =
         [typeof<FoliageFacet>]
+
+/// Gives an entity the base behavior of a body of water surrounding a terrain.
+type WaterDispatcher () =
+    inherit Entity3dDispatcher (false)
+
+    static member Properties =
+        [define Entity.CastShadow false]
+
+    static member Facets =
+        [typeof<WaterFacet>]
 
 [<AutoOpen>]
 module Nav3dConfigDispatcherExtensions =
@@ -1363,7 +1573,7 @@ module Nav3dConfigDispatcherExtensions =
 
 /// Gives an entity the base behavior of a navigation mesh.
 type Nav3dConfigDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
+    inherit Entity3dDispatcher (false)
 
     static let propagateNav3dConfig (entity : Entity) world =
         let config = entity.GetNav3dConfig world
@@ -1384,25 +1594,8 @@ type Nav3dConfigDispatcher () =
         | ViewportOverlay _ ->
             let nav3d = World.getScreenNav3d entity.Screen world
             match nav3d.Nav3dMeshOpt with
-            | Some (_, nbrData, _, _) ->
-
-                // edge color compute lambda
-                let computeEdgeColor (edge : Segment3) =
-                    let middleY = (edge.A.Y + edge.B.Y) * 0.5f
-                    let height = Math.Lerp (0.0f, 1.0f, (middleY - nbrData.NavEdgesMinY) / (nbrData.NavEdgesMaxY - nbrData.NavEdgesMinY))
-                    Color (1.0f, 1.0f - height, height, 1.0f)
-
-                // draw edges and points
-                World.imGuiSegments3dPlus nbrData.NavInteriorEdges 1.0f computeEdgeColor world
-                World.imGuiSegments3dPlus nbrData.NavExteriorEdges 1.0f computeEdgeColor world
-
+            | Some (_, navDataCached, _, _) ->
+                World.renderTriangles3d navDataCached.NavTriangles world
+                World.renderSegments3d navDataCached.NavBorders world
             | None -> ()
         | _ -> ()
-
-/// Enables common operations on 3D entities that intersect this entity's bounds.
-/// TODO: P1: implement EditAreaDispatcher for 2D entities.
-type EditVolumeDispatcher () =
-    inherit Entity3dDispatcher (false, false, false)
-
-    static member Facets =
-        [typeof<EditVolumeFacet>]

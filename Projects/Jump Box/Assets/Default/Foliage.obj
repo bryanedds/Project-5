@@ -1,4 +1,4 @@
-# Default foliage model, a clump of grass. Base at y = 0, height <= 1. Double-sided; cull back faces.
+# Default foliage model, a clump of grass. Base at y = 0, height <= 1. Double-sided; cull back faces. Level of detail 0.
 mtllib Foliage.mtl
 o Foliage
 v 0.08480 0.00000 -0.02569 0.5500 0.5500 0.5500

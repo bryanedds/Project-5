@@ -175,13 +175,13 @@ module Metadata =
                 |> Array.definitize
                 |> Map.ofArray
                 |> Array.ofSeq
-                |> fun assets -> ConcurrentDictionary (-1, assets, HashIdentity.Structural)
+                |> fun assets -> ConcurrentDictionary (-1, assets, StringComparer.Ordinal)
             package
 
         // log error and return empty dictionary
         | Left error ->
             Log.info ("Could not load asset metadata for package '" + packageName + "' due to: " + error)
-            ConcurrentDictionary (-1, Seq.empty, HashIdentity.Structural)
+            ConcurrentDictionary (-1, Seq.empty, StringComparer.Ordinal)
 
     /// Attempt to load the given metadata package.
     /// Thread-safe.
@@ -203,8 +203,9 @@ module Metadata =
     /// Thread-safe.
     let reloadMetadata () =
 
-        // reload outdated metadata from collected package
+        // reload outdated metadata from collected package, keeping the reloaded asset graph for packages loaded later
         let assetGraph = AssetGraph.makeFromFileOpt Assets.Global.AssetGraphFilePath
+        AssetGraphOpt <- Some assetGraph
         for packageEntry in assetGraph.PackageDescriptors do
             let metadataPackageName = packageEntry.Key
             match MetadataPackagesLoaded.TryGetValue metadataPackageName with

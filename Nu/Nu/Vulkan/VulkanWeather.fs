@@ -39,12 +39,14 @@ type PrecipitationStruct =
     [<FieldOffset(128)>] val mutable obstructionMatrix : Matrix4x4
     [<FieldOffset(192)>] val mutable obstructionDepth : single
     [<FieldOffset(196)>] val mutable obstructionEnabled : int
+    [<FieldOffset(200)>] val mutable precipitationType : int // 0 for rain, 1 for snow
 
 /// Describes the pipeline that renders rain and snow around the eye.
 type PrecipitationPipeline =
     { Eye3dUniform : VulkanBuffer
       PrecipitationUniform : VulkanBuffer
       Light3dsUniform : VulkanBuffer
+      ShadowMatricesUniform : VulkanBuffer
       Pipeline : Pipeline }
 
 /// A lightning bolt's uniform values, laid out as the lightning shaders' LightningStruct.
@@ -103,9 +105,10 @@ module Weather =
 
     /// Create the pipeline that renders rain and snow.
     let createPrecipitationPipeline colorAttachmentFormat depthAttachmentFormat context : PrecipitationPipeline =
-        let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
-        let precipitationUniform = VulkanBuffer.create Uniform sizeof<PrecipitationStruct> context
-        let lightsUniform = VulkanBuffer.create Uniform (Constants.Render.LightsMaxDeferred * sizeof<Light3dStruct>) context
+        let eyeUniform = VulkanBuffer.create "Precipitation Eye Uniform" Uniform sizeof<Eye3dStruct> context
+        let precipitationUniform = VulkanBuffer.create "Precipitation Uniform" Uniform sizeof<PrecipitationStruct> context
+        let lightsUniform = VulkanBuffer.create "Precipitation Lights Uniform" Uniform (Constants.Render.LightsMaxDeferred * sizeof<Light3dStruct>) context
+        let shadowMatricesUniform = VulkanBuffer.create "Precipitation Shadow Matrices Uniform" Uniform (Constants.Render.ShadowMatricesMax * sizeof<Matrix4x4>) context
         let pipeline =
             Pipeline.create
                 Constants.Paths.PrecipitationShaderFilePath
@@ -117,14 +120,18 @@ module Weather =
                     [|Pipeline.descriptor 0 UniformBuffer VertexStage 1 // eye
                       Pipeline.descriptor 1 UniformBuffer VertexAndFragmentStage 1 // precipitation
                       Pipeline.descriptor 2 SampledImage VertexStage 1 // obstructionTexture
-                      Pipeline.descriptor 3 UniformBuffer VertexStage 1|] // lights
+                      Pipeline.descriptor 3 UniformBuffer VertexStage 1 // lights
+                      Pipeline.descriptor 4 UniformBuffer VertexStage 1 // shadowMatrices
+                      Pipeline.descriptor 5 SampledImage VertexStage 1 // shadowTextures
+                      Pipeline.descriptor 6 SampledImage VertexStage 1|] // shadowMaps
                   Pipeline.descriptorSet<Unit>
                     [|Pipeline.descriptor 0 Sampler VertexStage 1|]|] // unfilteredSampler
-                [|Pipeline.pushConstant 0 sizeof<int> VertexAndFragmentStage|] [|colorAttachmentFormat|] (Some depthAttachmentFormat)
-                [|eyeUniform; precipitationUniform; lightsUniform|]
+                [||] [|colorAttachmentFormat|] (Some depthAttachmentFormat)
+                [|eyeUniform; precipitationUniform; lightsUniform; shadowMatricesUniform|]
         { Eye3dUniform = eyeUniform
           PrecipitationUniform = precipitationUniform
           Light3dsUniform = lightsUniform
+          ShadowMatricesUniform = shadowMatricesUniform
           Pipeline = pipeline }
 
     /// Destroy the pipeline that renders rain and snow.
@@ -159,21 +166,24 @@ module Weather =
         (lightTypes : int array)
         (lightConeInners : single array)
         (lightConeOuters : single array)
+        (lightShadowIndices : int array)
         (lightsCount : int)
+        (shadowMatrices : Matrix4x4 array)
         (obstructionOpt : struct (Matrix4x4 * single) voption)
         (obstructionTexture : Texture)
+        (shadowTextureArray : Texture)
+        (shadowMapArray : Texture)
         (unfilteredSampler : Sampler)
         (colorAttachment : Texture)
         (depthAttachment : Texture)
         (resolution : Vector2i)
-        (renderPassIndex : int)
         (geometry : PhysicallyBasedGeometry)
         (pipeline : PrecipitationPipeline)
         (context : VulkanContext) =
 
-        // compute vulkan-appropriate matrices
+        // compute vulkan-appropriate matrices, reversing depth as the geometry passes do
         let viewInverse = view.Inverted
-        let projection = projectionUnflipped.Flipped
+        let projection = projectionUnflipped.FlippedReversed
         let projectionInverse = projection.Inverted
         let viewProjection = view * projection
 
@@ -183,62 +193,6 @@ module Weather =
         match Pipeline.tryGetVkPipeline VulkanTransmissive CullNone pipeline.Pipeline with
         | Some vkPipeline when rainCount > 0 || snowCount > 0 ->
 
-            // specify uniforms and textures
-            let mutable uniformsDescriptorSet = Pipeline.specifyDescriptorSet 0 renderPassIndex pipeline.Pipeline $ fun vkSet ->
-                let eye = Eye3dStruct (center = eyeCenter, view = view, viewInverse = viewInverse, projection = projection, projectionInverse = projectionInverse, viewProjection = viewProjection)
-                VulkanBuffer.uploadValue eye pipeline.Eye3dUniform context
-                Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.Eye3dUniform vkSet
-                let ceiling =
-                    match ceilingOpt with
-                    | Some ceiling -> ceiling
-                    | None -> Constants.Environment.PrecipitationCeilingUnreachable
-                let struct (obstructionMatrix, obstructionDepth, obstructionEnabled) = unpackObstruction obstructionOpt
-                let precipitation =
-                    PrecipitationStruct
-                        (rainColor = rainColor.V4,
-                         rainWidth = rainWidth,
-                         rainFallSpeed = Constants.Environment.PrecipitationRainFallSpeed,
-                         rainFallOffset = fallOffsets.X,
-                         snowColor = snowColor.V4,
-                         snowSize = snowSize,
-                         snowFallSpeed = Constants.Environment.PrecipitationSnowFallSpeed,
-                         snowFallOffset = fallOffsets.Y,
-                         swayTime = swayTime,
-                         wind = wind,
-                         windOffset = windOffset,
-                         lightsCount = lightsCount,
-                         lightCutoffMargin = lightCutoffMargin,
-                         illuminance = illuminance.V3,
-                         lightScalar = Constants.Environment.WeatherLightScalar,
-                         ceilingBegin = ceiling.X,
-                         ceilingEnd = ceiling.Y,
-                         obstructionMatrix = obstructionMatrix,
-                         obstructionDepth = obstructionDepth,
-                         obstructionEnabled = obstructionEnabled)
-                VulkanBuffer.uploadValue precipitation pipeline.PrecipitationUniform context
-                Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.PrecipitationUniform vkSet
-                Pipeline.writeDescriptorSampledTexture 2 0 obstructionTexture vkSet
-
-                // specify the lights sorted around the eye, those the shaders scatter individually
-                let mutable light = Light3dStruct ()
-                use lightPtr = fixed &light
-                for i in 0 .. dec Constants.Render.LightsMaxDeferred do
-                    if i < lightOrigins.Length then
-                        light.origin <- lightOrigins[i]
-                        light.direction <- lightDirections[i]
-                        light.color <- lightColors[i].V3
-                        light.brightness <- lightBrightnesses[i]
-                        light.attenuationLinear <- lightAttenuationLinears[i]
-                        light.attenuationQuadratic <- lightAttenuationQuadratics[i]
-                        light.cutoff <- lightCutoffs[i]
-                        light.lightType <- lightTypes[i]
-                        light.coneInner <- lightConeInners[i]
-                        light.coneOuter <- lightConeOuters[i]
-                    else light <- Unchecked.defaultof<_>
-                    VulkanBuffer.writeSubdata (i * sizeof<Light3dStruct>) 0 sizeof<Light3dStruct> 1 (NativeInterop.NativePtr.toNativeInt lightPtr) pipeline.Light3dsUniform context
-                VulkanBuffer.flushSubdata 0 0 sizeof<Light3dStruct> Constants.Render.LightsMaxDeferred pipeline.Light3dsUniform context
-                Pipeline.writeDescriptorUniformBuffer 3 0 pipeline.Light3dsUniform vkSet
-
             // specify samplers
             let mutable samplersDescriptorSet = Pipeline.specifyDescriptorSet 1 Unit pipeline.Pipeline $ fun vkSet ->
                 Pipeline.writeDescriptorSampler 0 0 unfilteredSampler vkSet
@@ -246,7 +200,7 @@ module Weather =
             // set up render, testing against the scene's depth without writing it
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] (Some depthAttachment.ImageView) renderArea LoadAttachments $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] (Some depthAttachment.ImageView) renderArea LoadAttachments true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -254,7 +208,7 @@ module Weather =
             DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
             DeviceApi.vkCmdSetDepthTestEnable (context.RenderCommandBuffer, true)
             DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, false)
-            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, VkCompareOp.LessOrEqual)
+            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, VkCompareOp.GreaterOrEqual)
 
             // bind the quad's vertices alone since each particle is derived from its instance index
             let mutable vertexBuffer = geometry.VertexBuffer.VkBuffer
@@ -262,24 +216,87 @@ module Weather =
             DeviceApi.vkCmdBindVertexBuffers (context.RenderCommandBuffer, 0u, 1u, &&vertexBuffer, &&vertexOffset)
             DeviceApi.vkCmdBindIndexBuffer (context.RenderCommandBuffer, geometry.IndexBuffer.VkBuffer, 0UL, VkIndexType.Uint32)
 
-            // bind descriptor sets
-            DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformsDescriptorSet, 0u, nullPtr)
+            // bind samplers
             DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 1u, 1u, &&samplersDescriptorSet, 0u, nullPtr)
 
             // draw rain then snow, each as instances of the quad
-            for (kind, count) in [|(0, rainCount); (1, snowCount)|] do
+            for (precipitationType, count) in [|(0, rainCount); (1, snowCount)|] do
                 if count > 0 then
-                    let mutable kind = kind
-                    DeviceApi.vkCmdPushConstants
-                        (context.RenderCommandBuffer, pipeline.Pipeline.PipelineLayout, VertexAndFragmentStage.VkShaderStageFlags,
-                         0u, uint sizeof<int>, NativeInterop.NativePtr.toVoidPtr &&kind)
+
+                    // specify uniforms and textures, the precipitation type among them
+                    let mutable uniformsDescriptorSet = Pipeline.specifyDescriptorSet 0 pipeline.Pipeline.DrawIndex pipeline.Pipeline $ fun vkSet ->
+                        let eye = Eye3dStruct (center = eyeCenter, view = view, viewInverse = viewInverse, projection = projection, projectionInverse = projectionInverse, viewProjection = viewProjection)
+                        VulkanBuffer.uploadValue eye pipeline.Eye3dUniform context
+                        Pipeline.writeDescriptorUniformBuffer 0 0 pipeline.Eye3dUniform vkSet
+                        let ceiling =
+                            match ceilingOpt with
+                            | Some ceiling -> ceiling
+                            | None -> Constants.Environment.PrecipitationCeilingUnreachable
+                        let struct (obstructionMatrix, obstructionDepth, obstructionEnabled) = unpackObstruction obstructionOpt
+                        let precipitation =
+                            PrecipitationStruct
+                                (rainColor = rainColor.V4,
+                                 rainWidth = rainWidth,
+                                 rainFallSpeed = Constants.Environment.PrecipitationRainFallSpeed,
+                                 rainFallOffset = fallOffsets.X,
+                                 snowColor = snowColor.V4,
+                                 snowSize = snowSize,
+                                 snowFallSpeed = Constants.Environment.PrecipitationSnowFallSpeed,
+                                 snowFallOffset = fallOffsets.Y,
+                                 swayTime = swayTime,
+                                 wind = wind,
+                                 windOffset = windOffset,
+                                 lightsCount = lightsCount,
+                                 lightCutoffMargin = lightCutoffMargin,
+                                 illuminance = illuminance.V3,
+                                 lightScalar = Constants.Environment.WeatherLightScalar,
+                                 ceilingBegin = ceiling.X,
+                                 ceilingEnd = ceiling.Y,
+                                 obstructionMatrix = obstructionMatrix,
+                                 obstructionDepth = obstructionDepth,
+                                 obstructionEnabled = obstructionEnabled,
+                                 precipitationType = precipitationType)
+                        VulkanBuffer.uploadValue precipitation pipeline.PrecipitationUniform context
+                        Pipeline.writeDescriptorUniformBuffer 1 0 pipeline.PrecipitationUniform vkSet
+                        Pipeline.writeDescriptorSampledTexture 2 0 obstructionTexture vkSet
+
+                        // specify the lights sorted around the eye, those the shaders scatter individually
+                        let mutable light = Light3dStruct ()
+                        use lightPtr = fixed &light
+                        for i in 0 .. dec Constants.Render.LightsMaxDeferred do
+                            if i < lightOrigins.Length then
+                                light.origin <- lightOrigins[i]
+                                light.direction <- lightDirections[i]
+                                light.color <- lightColors[i].V3
+                                light.brightness <- lightBrightnesses[i]
+                                light.attenuationLinear <- lightAttenuationLinears[i]
+                                light.attenuationQuadratic <- lightAttenuationQuadratics[i]
+                                light.cutoff <- lightCutoffs[i]
+                                light.lightType <- lightTypes[i]
+                                light.coneInner <- lightConeInners[i]
+                                light.coneOuter <- lightConeOuters[i]
+                                light.shadowIndex <- lightShadowIndices[i]
+                            else light <- Unchecked.defaultof<_>
+                            VulkanBuffer.writeSubdata (i * sizeof<Light3dStruct>) 0 sizeof<Light3dStruct> 1 (NativeInterop.NativePtr.toNativeInt lightPtr) pipeline.Light3dsUniform context
+                        VulkanBuffer.flushSubdata 0 0 sizeof<Light3dStruct> Constants.Render.LightsMaxDeferred pipeline.Light3dsUniform context
+                        Pipeline.writeDescriptorUniformBuffer 3 0 pipeline.Light3dsUniform vkSet
+
+                        // specify the shadows that the lights cast
+                        use shadowMatricesPin = new ArrayPin<_> (shadowMatrices)
+                        let shadowMatricesCount = min shadowMatrices.Length Constants.Render.ShadowMatricesMax
+                        VulkanBuffer.uploadData sizeof<Matrix4x4> shadowMatricesCount shadowMatricesPin.NativeInt pipeline.ShadowMatricesUniform context
+                        Pipeline.writeDescriptorUniformBuffer 4 0 pipeline.ShadowMatricesUniform vkSet
+                        Pipeline.writeDescriptorSampledTexture 5 0 shadowTextureArray vkSet
+                        Pipeline.writeDescriptorSampledTexture 6 0 shadowMapArray vkSet
+
+                    // draw
+                    DeviceApi.vkCmdBindDescriptorSets (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, pipeline.Pipeline.PipelineLayout, 0u, 1u, &&uniformsDescriptorSet, 0u, nullPtr)
                     DeviceApi.vkCmdDrawIndexed (context.RenderCommandBuffer, uint geometry.ElementCount, uint count, 0u, 0, 0u)
                     Hl.reportDrawCall count true
+                    Pipeline.advance pipeline.Pipeline
 
             // tear down render
             DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
-            Pipeline.advance pipeline.Pipeline
-            VulkanContext.advanceRenderCommandBuffer context
 
         // nothing to draw
         | Some _ -> ()
@@ -289,8 +306,8 @@ module Weather =
 
     /// Create the pipeline that renders lightning bolts.
     let createLightningPipeline colorAttachmentFormat depthAttachmentFormat context : LightningPipeline =
-        let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
-        let lightningUniform = VulkanBuffer.create Uniform sizeof<LightningStruct> context
+        let eyeUniform = VulkanBuffer.create "Lightning Eye Uniform" Uniform sizeof<Eye3dStruct> context
+        let lightningUniform = VulkanBuffer.create "Lightning Uniform" Uniform sizeof<LightningStruct> context
         let pipeline =
             Pipeline.create
                 Constants.Paths.LightningShaderFilePath
@@ -329,9 +346,9 @@ module Weather =
         (pipeline : LightningPipeline)
         (context : VulkanContext) =
 
-        // compute vulkan-appropriate matrices
+        // compute vulkan-appropriate matrices, reversing depth as the geometry passes do
         let viewInverse = view.Inverted
-        let projection = projectionUnflipped.Flipped
+        let projection = projectionUnflipped.FlippedReversed
         let projectionInverse = projection.Inverted
         let viewProjection = view * projection
 
@@ -351,7 +368,7 @@ module Weather =
             // set up render, testing against the scene's depth without writing it
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo [|colorAttachment.ImageView|] (Some depthAttachment.ImageView) renderArea LoadAttachments $ fun renderingInfo ->
+            Hl.withRenderingInfo [|colorAttachment.ImageView|] (Some depthAttachment.ImageView) renderArea LoadAttachments true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -359,7 +376,7 @@ module Weather =
             DeviceApi.vkCmdBindPipeline (context.RenderCommandBuffer, VkPipelineBindPoint.Graphics, vkPipeline)
             DeviceApi.vkCmdSetDepthTestEnable (context.RenderCommandBuffer, true)
             DeviceApi.vkCmdSetDepthWriteEnable (context.RenderCommandBuffer, false)
-            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, VkCompareOp.LessOrEqual)
+            DeviceApi.vkCmdSetDepthCompareOp (context.RenderCommandBuffer, VkCompareOp.GreaterOrEqual)
 
             // bind the quad's vertices alone since each segment is derived from its instance index
             let mutable vertexBuffer = geometry.VertexBuffer.VkBuffer
@@ -378,7 +395,6 @@ module Weather =
             // tear down render
             DeviceApi.vkCmdEndRendering context.RenderCommandBuffer
             Pipeline.advance pipeline.Pipeline
-            VulkanContext.advanceRenderCommandBuffer context
 
         // nothing to draw
         | Some _ -> ()
@@ -388,10 +404,10 @@ module Weather =
 
     /// Create the geometry buffers that weathered surfaces are written to, matching the formats of the originals.
     let createSurfaceWeatherAttachments resolutionX resolutionY context : SurfaceWeatherAttachments =
-        { WeatheredAlbedoPlusTexture = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba8 Rgba resolutionX resolutionY context
-          WeatheredMaterialTexture = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba8 Rgba resolutionX resolutionY context
-          WeatheredNormalPlusTexture = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba resolutionX resolutionY context
-          WeatheredClearCoatPlusTexture = Attachment.createColorAttachment Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba resolutionX resolutionY context }
+        { WeatheredAlbedoPlusTexture = Attachment.createColorAttachment "Weathered Albedo Plus" Texture2d VkImageUsageFlags.Sampled Rgba8 Rgba resolutionX resolutionY context
+          WeatheredMaterialTexture = Attachment.createColorAttachment "Weathered Material" Texture2d VkImageUsageFlags.Sampled Rgba8 Rgba resolutionX resolutionY context
+          WeatheredNormalPlusTexture = Attachment.createColorAttachment "Weathered Normal Plus" Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba resolutionX resolutionY context
+          WeatheredClearCoatPlusTexture = Attachment.createColorAttachment "Weathered Clear Coat Plus" Texture2d VkImageUsageFlags.Sampled Rgba16f Rgba resolutionX resolutionY context }
 
     /// Update the size of the geometry buffers that weathered surfaces are written to.
     let updateSurfaceWeatherAttachmentsSize resolutionX resolutionY (attachments : SurfaceWeatherAttachments) context =
@@ -409,8 +425,8 @@ module Weather =
 
     /// Create the pipeline that wets surfaces and covers them in snow.
     let createSurfaceWeatherPipeline (attachments : SurfaceWeatherAttachments) context : SurfaceWeatherPipeline =
-        let eyeUniform = VulkanBuffer.create Uniform sizeof<Eye3dStruct> context
-        let surfaceWeatherUniform = VulkanBuffer.create Uniform sizeof<SurfaceWeatherStruct> context
+        let eyeUniform = VulkanBuffer.create "Surface Weather Eye Uniform" Uniform sizeof<Eye3dStruct> context
+        let surfaceWeatherUniform = VulkanBuffer.create "Surface Weather Uniform" Uniform sizeof<SurfaceWeatherStruct> context
         let pipeline =
             Pipeline.create
                 Constants.Paths.SurfaceWeatherShaderFilePath
@@ -512,7 +528,7 @@ module Weather =
                 Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite texture context.RenderCommandBuffer
             let mutable renderArea = VkRect2D (0, 0, uint resolution.X, uint resolution.Y)
             let mutable vkViewport = Hl.makeViewport false renderArea
-            Hl.withRenderingInfo (weatheredTextures |> Array.map _.ImageView) None renderArea DontCareAttachments $ fun renderingInfo ->
+            Hl.withRenderingInfo (weatheredTextures |> Array.map _.ImageView) None renderArea DontCareAttachments true $ fun renderingInfo ->
                 let mutable renderingInfo = renderingInfo
                 DeviceApi.vkCmdBeginRendering (context.RenderCommandBuffer, &&renderingInfo)
             DeviceApi.vkCmdSetViewport (context.RenderCommandBuffer, 0u, 1u, &&vkViewport)
@@ -542,7 +558,6 @@ module Weather =
             for texture in weatheredTextures do
                 Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead texture context.RenderCommandBuffer
             Pipeline.advance pipeline.Pipeline
-            VulkanContext.advanceRenderCommandBuffer context
 
         // abort
         | None -> Log.warnOnce ("Cannot draw " + getTypeName pipeline + " because VkPipeline does not exist.")

@@ -144,7 +144,7 @@ module Vector3 =
         member inline this.Cross that = Vector3.Cross (this, that)
         member inline this.Transform (m : Matrix4x4) = Vector3.Transform (this, m)
         member inline this.Transform (q : Quaternion) = Vector3.Transform (this, q)
-        member inline this.RollPitchYaw = Math.RollPitchYaw &this
+        member inline this.YawPitchRoll = Math.YawPitchRoll &this
 
         /// Compute an up vector that is orthonormal to this.
         member this.OrthonormalUp =
@@ -674,9 +674,9 @@ module Quaternion =
         member inline this.RightUpForward =
             (this.Right, this.Up, this.Forward)
 
-        /// Decompose the quaternion into roll, pitch, and yaw angles.
-        member this.RollPitchYaw =
-            Math.RollPitchYaw &this
+        /// Decompose the quaternion into angles about [x, y, z] as built by Vector3.YawPitchRoll.
+        member this.YawPitchRoll =
+            Math.YawPitchRoll &this
 
         /// Derive an axis angle from the quaternion.
         member this.AxisAngle =
@@ -892,6 +892,11 @@ module Box3 =
 
         member this.Translate translation =
             Box3 (this.Min + translation, this.Size)
+
+        /// The squared distance from the given point to the nearest point of the box, zero when it's inside the box.
+        member this.DistanceSquared (point : Vector3) =
+            let nearest = Vector3.Clamp (point, this.Min, this.Max)
+            (point - nearest).MagnitudeSquared
 
         member this.Transform (transformation : Matrix4x4) =
             if not transformation.IsIdentity then
@@ -1258,6 +1263,16 @@ module Matrix4x4 =
         member inline this.Flipped =
             let mutable result = this
             result.M22 <- -result.M22 // vulkan clip space has an inverted Y axis compared to the projection matrix produced by CreatePerspectiveFieldOfView
+            result
+
+        /// The vulkan-flipped value of a projection matrix with its depth reversed, mapping its near plane to a depth
+        /// of 1 and its far plane to 0 so that a floating-point depth buffer keeps its precision out to the far plane.
+        member inline this.FlippedReversed =
+            let mutable result = this.Flipped
+            result.M13 <- this.M14 - this.M13 // clip z becomes clip w minus clip z
+            result.M23 <- this.M24 - this.M23
+            result.M33 <- this.M34 - this.M33
+            result.M43 <- this.M44 - this.M43
             result
 
         /// The transposed value of a matrix.
@@ -1940,8 +1955,8 @@ type Pipeline3dType =
     | ForwardStaticPipeline
     | ForwardAnimatedPipeline
     | FoliagePipeline
-    | FoliageClippedPipeline
     | TerrainPipeline
+    | WaterPipeline
 
 /// Describes a user-defined 3d rendering pipeline.
 type UserDefinedPipeline3dDescriptor =
