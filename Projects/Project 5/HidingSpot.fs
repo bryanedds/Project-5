@@ -13,7 +13,7 @@ module HidingSpotExtensions =
         member this.HidingSpotOpt = lens (nameof this.HidingSpotOpt) this this.GetHidingSpotOpt this.SetHidingSpotOpt
 
 type HidingSpotDispatcher () =
-    inherit Entity3dDispatcherImSim (true, false, false)
+    inherit Entity3dDispatcherImSim (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>]

@@ -43,7 +43,7 @@ module CharacterExtensions =
         member this.DeathEvent = Events.DeathEvent --> this
 
 type [<AbstractClass>] CharacterDispatcher () =
-    inherit Entity3dDispatcherImSim (true, false, false)
+    inherit Entity3dDispatcherImSim (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>

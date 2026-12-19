@@ -16,7 +16,7 @@ module InvestigationSpotExtensions =
         member this.InvestigationPhase = lens (nameof this.InvestigationPhase) this this.GetInvestigationPhase this.SetInvestigationPhase
 
 type InvestigationSpotDispatcher () =
-    inherit Entity3dDispatcherImSim (true, false, false)
+    inherit Entity3dDispatcherImSim (true)
 
     static member Facets =
         [typeof<RigidBodyFacet>]
