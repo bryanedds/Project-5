@@ -114,6 +114,7 @@ module Gaia =
     let private McpFrameTimes = Queue<DateTimeOffset> ()
     let mutable private ChatInputStr = ""
     let mutable private ChatServersShown = false
+    let mutable private ChatResumeAttempted = false
     let mutable private ChatEntryCount = 0 // the transcript entries last shown, for scrolling to new ones
     let private ChatEntriesWrapped = Dictionary<int, single * string * string * string> () // width, text, wrapped and unwrapped text by entry
     let private EntityHierarchyIndexed = List<Entity> () // indexed lookup of hierarchy's displayed entities
@@ -244,8 +245,8 @@ Collapsed=0
 DockId=0x0000000F,0
 
 [Window][Chat]
-Pos=352,434
-Size=281,286
+Pos=290,484
+Size=345,236
 Collapsed=0
 DockId=0x0000000E,4
 
@@ -256,74 +257,74 @@ Collapsed=0
 DockId=0x0000000E,4
 
 [Window][Propagation Sources]
-Pos=352,434
-Size=281,286
+Pos=290,484
+Size=345,236
 Collapsed=0
 DockId=0x0000000E,3
 
 [Window][Edit Overlayer]
-Pos=352,434
-Size=281,286
+Pos=290,484
+Size=345,236
 Collapsed=0
 DockId=0x0000000E,2
 
 [Window][Edit Asset Graph]
-Pos=352,434
-Size=281,286
+Pos=290,484
+Size=345,236
 Collapsed=0
 DockId=0x0000000E,1
 
 [Window][Edit Property]
-Pos=352,434
-Size=281,286
+Pos=290,484
+Size=345,236
 Collapsed=0
 DockId=0x0000000E,0
 
 [Window][Log]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,7
 
 [Window][Metrics]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,6
 
 [Window][Interactive]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,5
 
 [Window][Event Tracing]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,4
 
 [Window][Renderer]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,3
 
 [Window][Audio Player]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,2
 
 [Window][Editor]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,1
 
 [Window][Asset Viewer]
-Pos=635,434
-Size=278,286
+Pos=637,484
+Size=346,236
 Collapsed=0
 DockId=0x00000002,0
 
@@ -343,7 +344,7 @@ Size=694,406
 Collapsed=0
 
 [Window][Are you okay with exiting Gaia?]
-Pos=516,324
+Pos=836,504
 Size=247,71
 Collapsed=0
 
@@ -359,25 +360,25 @@ Collapsed=0
 
 [Window][Mcp]
 Pos=0,56
-Size=350,509
+Size=288,509
 Collapsed=0
 DockId=0x00000009,2
 
 [Window][Gpu Timings]
 Pos=0,56
-Size=350,509
+Size=288,509
 Collapsed=0
 DockId=0x00000009,1
 
 [Window][Entity Hierarchy]
 Pos=0,56
-Size=350,509
+Size=288,509
 Collapsed=0
 DockId=0x00000009,0
 
 [Window][Timeline]
 Pos=0,567
-Size=350,153
+Size=288,153
 Collapsed=0
 DockId=0x0000000A,0
 
@@ -427,8 +428,8 @@ Size=747,398
 Collapsed=0
 
 [Window][Save a nugroup file...]
-Pos=190,110
-Size=900,500
+Pos=613,358
+Size=664,399
 Collapsed=0
 
 [Window][Choose an Asset...]
@@ -462,8 +463,8 @@ Size=520,110
 Collapsed=0
 
 [Window][Reloading code...]
-Pos=699,516
-Size=521,48
+Pos=700,500
+Size=520,110
 Collapsed=0
 
 [Window][Reloading assets and code...]
@@ -501,26 +502,26 @@ Size=280,323
 Collapsed=0
 
 [Window][Entity Properties]
-Pos=915,56
-Size=365,664
+Pos=985,56
+Size=295,664
 Collapsed=0
 DockId=0x00000001,3
 
 [Window][Group Properties]
-Pos=915,56
-Size=365,664
+Pos=985,56
+Size=295,664
 Collapsed=0
 DockId=0x00000001,2
 
 [Window][Screen Properties]
-Pos=915,56
-Size=365,664
+Pos=985,56
+Size=295,664
 Collapsed=0
 DockId=0x00000001,1
 
 [Window][Game Properties]
-Pos=915,56
-Size=365,664
+Pos=985,56
+Size=295,664
 Collapsed=0
 DockId=0x00000001,0
 
@@ -548,16 +549,16 @@ Collapsed=0
 DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=Y
   DockNode          ID=0x0000000F Parent=0x7C6B3D9B SizeRef=1920,54 HiddenTabBar=1 Selected=0x48908BE7
   DockNode          ID=0x00000010 Parent=0x7C6B3D9B SizeRef=1920,1024 Split=X
-    DockNode        ID=0x0000000C Parent=0x00000010 SizeRef=1553,1080 Split=X
-      DockNode      ID=0x00000004 Parent=0x0000000C SizeRef=350,1080 Split=Y
+    DockNode        ID=0x0000000C Parent=0x00000010 SizeRef=983,1080 Split=X
+      DockNode      ID=0x00000004 Parent=0x0000000C SizeRef=288,1080 Split=Y
         DockNode    ID=0x00000009 Parent=0x00000004 SizeRef=284,786 Selected=0xAE464409
         DockNode    ID=0x0000000A Parent=0x00000004 SizeRef=284,236 Selected=0x0F18B61B
-      DockNode      ID=0x0000000B Parent=0x0000000C SizeRef=1201,1080 Split=Y
-        DockNode    ID=0x0000000D Parent=0x0000000B SizeRef=1327,376 CentralNode=1 Selected=0xB80FFB58
-        DockNode    ID=0x00000003 Parent=0x0000000B SizeRef=1327,286 Split=X Selected=0xB205577F
-          DockNode  ID=0x0000000E Parent=0x00000003 SizeRef=603,205 Selected=0x9CF3CB04
-          DockNode  ID=0x00000002 Parent=0x00000003 SizeRef=596,205 Selected=0xD92922EC
-    DockNode        ID=0x00000001 Parent=0x00000010 SizeRef=365,1080 Selected=0xD5116FF8
+      DockNode      ID=0x0000000B Parent=0x0000000C SizeRef=693,1080 Split=Y
+        DockNode    ID=0x0000000D Parent=0x0000000B SizeRef=1327,426 CentralNode=1 Selected=0xB80FFB58
+        DockNode    ID=0x00000003 Parent=0x0000000B SizeRef=1327,236 Split=X Selected=0xB205577F
+          DockNode  ID=0x0000000E Parent=0x00000003 SizeRef=345,205 Selected=0x9CF3CB04
+          DockNode  ID=0x00000002 Parent=0x00000003 SizeRef=346,205 Selected=0xD92922EC
+    DockNode        ID=0x00000001 Parent=0x00000010 SizeRef=295,1080 Selected=0xD5116FF8
 
 """
 
@@ -1128,12 +1129,13 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                 entity.SetVistaShadowsStale true world
         World.requestVistaShadowRender world // requested directly since their vista shadows may already be stale
 
-    let private rerenderLighting world =
+    let private rerenderLighting rerenderLightMaps world =
 
-        // set light probes and the vista shadows of cascaded lights to stale
-        for entity in getSelectedScreenEntities world do
-            if entity.Has<LightProbeFacet> world then
-                entity.SetProbeStale true world
+        // set light probes, when desired, and the vista shadows of cascaded lights to stale
+        if rerenderLightMaps then
+            for entity in getSelectedScreenEntities world do
+                if entity.Has<LightProbeFacet> world then
+                    entity.SetProbeStale true world
         setVistaShadowsStale world
 
         // request atmosphere light map render
@@ -1167,13 +1169,12 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
         entitiesInGroup
 
     let private getPickCandidates3d world =
-        let elements = HashSet (OctelementEqualityComparer ())
-        World.getEntities3dInView elements world |> ignore<_>
-        World.getLightProbesInFrustum world.Eye3dFrustumView elements world |> ignore<_>
-        World.getLights3dInFrustum world.Eye3dFrustumView elements world |> ignore<_>
+        let entities = World.getEntities3dInView (HashSet (OctelementEqualityComparer ())) world
+        let lightProbes = World.getLightProbesInFrustum world.Eye3dFrustumView world
+        let lights = World.getLights3dInFrustum world.Eye3dFrustumView world
         let entitiesInGroup =
-            elements
-            |> Seq.map (fun element -> element.Entry)
+            Seq.concat [entities; lightProbes; lights]
+            |> Seq.distinct
             |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world)
             |> Seq.toArray
         entitiesInGroup
@@ -3487,6 +3488,28 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             McpText ((World.getFacets world).Keys |> Seq.sort |> String.join "\n")), false)
          (McpTool.make<unit> "list_overlays" "List the overlays that entities can use." McpRead (fun () world ->
             McpText (World.getOverlayNames world |> Seq.sort |> String.join "\n")), false)
+         (McpTool.make<unit> "list_chat_services" "List the services (MCP servers such as for 3D asset generation like Meshy) that the user added in Gaia Chat's Add'l Services, with whether Chat's current conversation has each attached. An attached service's tools are your own, under the service's name as their MCP server, and use the key the user entered there. Call this when the user mentions a service, Meshy, or a tool you don't see." McpRead (fun () _ ->
+            let settings = GaiaMcp.getSettings ()
+            let sessionServersOpt = GaiaChat.tryGetSessionServers ()
+            let servers = settings.ChatServers |> List.filter (fun server -> String.notEmpty server.ServerTarget)
+            if List.isEmpty servers then McpText "No services were added in Gaia Chat's Add'l Services."
+            else
+                let describe (server : ChatServer) =
+                    let kindStr = if server.Remote then "remote at " else "local, run by "
+                    let keyStr = if String.notEmpty server.ServerKeyProtected then ", with a key" else ", without a key"
+                    let statusStr =
+                        if settings.ChatViaApi then
+                            "not attached, as Chat sends through the Anthropic API, which attaches no services; switch Chat to Claude Code to use it."
+                        else
+                            match sessionServersOpt with
+                            | Some sessionServers when List.contains server sessionServers ->
+                                "attached to Chat's current conversation as the MCP server '" + server.ChatServerName + "'."
+                            | Some _ ->
+                                "not attached to Chat's current conversation, since services are attached when a conversation starts; Chat's New button starts one that has it."
+                            | None ->
+                                "attached when Chat's next conversation starts."
+                    server.ChatServerName + " (" + kindStr + server.ServerTarget + keyStr + "): " + statusStr
+                McpText (servers |> List.map describe |> String.join "\n")), false)
          (McpTool.make<McpArguments.ListAssets> "list_assets" "List the loaded asset packages, or a package's assets with their kinds, as Package/Asset." McpRead (fun args _ ->
             listAssets args), false)
          (McpTool.make<McpArguments.GetAssetMetadata> "get_asset_metadata" "Get an asset's metadata: an image's size; a tile map's size, tile size, layers and tilesets; a model's bounds and its surfaces' indices, names, material indices and bounds in model space (as [min size]), along with an animated model's animations and their durations." McpRead (fun args _ ->
@@ -3620,7 +3643,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             synchronizeNav world
             McpText ("Rebuilt the navigation of " + getAddressStr SelectedScreen + ".")), false)
          (McpTool.make<unit> "rerender_lighting" "Rerender the selected screen's light probes, vista shadows, atmosphere light map and static shadows, as Gaia's Relight does; needed after moving lights or static geometry. Not an undo step." McpWrite (fun () world ->
-            rerenderLighting world
+            rerenderLighting true world
             McpText ("Requested rerendering the lighting of " + getAddressStr SelectedScreen + ".")), false)
          (McpTool.make<McpArguments.Addresses> "recenter_in_probe_bounds" "Move light probes to the centers of their probe bounds, keeping the bounds." McpWrite (fun args world ->
             match tryDeriveEntitiesWhere (fun entity -> entity.Has<LightProbeFacet> world) "a light probe" args.Addresses world with
@@ -4399,7 +4422,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             elif ImGui.IsKeyPressed ImGuiKey.F && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then freezeEntities world
             elif ImGui.IsKeyPressed ImGuiKey.T && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then thawEntities world
             elif ImGui.IsKeyPressed ImGuiKey.N && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then synchronizeNav world
-            elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then rerenderLighting world
+            elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlDown () && ImGui.IsShiftUp () && ImGui.IsAltUp () then rerenderLighting false world
+            elif ImGui.IsKeyPressed ImGuiKey.L && ImGui.IsCtrlDown () && ImGui.IsShiftDown () && ImGui.IsAltUp () then rerenderLighting true world
             elif ImGui.IsKeyPressed ImGuiKey.I && ImGui.IsCtrlDown () && ImGui.IsShiftUp () && ImGui.IsAltUp () then tryMoveSelectedEntityToOrigin false world |> ignore<bool>
             elif ImGui.IsKeyPressed ImGuiKey.Escape && SelectedWindowOpt = Some "Edit Property" && not (String.IsNullOrWhiteSpace PropertyValueSearchStr) then
                 PropertyValueSearchStr <- ""
@@ -5301,7 +5325,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                     if ImGui.MenuItem ("Thaw Entities", "Ctrl+Shift+T") then thawEntities world
                     if ImGui.MenuItem ("Freeze Entities", "Ctrl+Shift+F") then freezeEntities world
                     if ImGui.MenuItem ("Rebuild Navigation", "Ctrl+Shift+N") then synchronizeNav world
-                    if ImGui.MenuItem ("Rerender Lighting", "Ctrl+Shift+L") then rerenderLighting world
+                    if ImGui.MenuItem ("Rerender Light Shadows", "Ctrl+L") then rerenderLighting false world
+                    if ImGui.MenuItem ("Rerender Light Shadows / Maps", "Ctrl+Shift+L") then rerenderLighting true world
                     ImGui.EndMenu ()
 
                 // group menu
@@ -5469,9 +5494,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                 ImGui.Text "Rebuild navigation mesh. (Ctrl+Shift+N)"
                 ImGui.EndTooltip ()
             ImGui.SameLine ()
-            if ImGui.Button "Relight" then rerenderLighting world
+            if ImGui.Button "Relight" then rerenderLighting true world
             if ImGui.IsItemHovered ImGuiHoveredFlags.DelayNormal && ImGui.BeginTooltip () then
-                ImGui.Text "Rerender all light maps and vista shadows. (Ctrl+Shift+L)"
+                ImGui.Text "Rerender light shadows and light maps. (Ctrl+Shift+L)"
                 ImGui.EndTooltip ()
             ImGui.SameLine ()
             ImGui.Text "|"
@@ -6387,6 +6412,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                         ImGui.TreePop ()
         ImGui.End ()
 
+    let private getChatCwd () =
+        if File.Exists ProjectDllPath then Path.GetFullPath (TargetDir + "/../../..") else Directory.GetCurrentDirectory ()
+
     let private imGuiChatServers () =
         let settings = GaiaMcp.getSettings ()
         let setServers servers = GaiaMcp.setSettings { settings with ChatServers = servers }
@@ -6466,6 +6494,17 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                 let settings = GaiaMcp.getSettings ()
                 let busy = GaiaChat.getBusy ()
 
+                // resume the project's conversation from an earlier run, once, as soon as the chat shows
+                if not ChatResumeAttempted && not settings.ChatViaApi then
+                    ChatResumeAttempted <- true
+                    let cwd = getChatCwd ()
+                    if GaiaChat.getResumable cwd then
+                        if not (GaiaMcp.getRunning ()) then // NOTE: the agent reaches Gaia's tools through its mcp server.
+                            GaiaMcp.tryStart ()
+                            publishMcpTools world
+                        if GaiaMcp.getRunning () then
+                            GaiaChat.resumeViaAgent settings.ChatAgentCommand cwd (GaiaMcp.getUrl ()) (GaiaMcp.getChatToken ()) settings.ChatServers
+
                 // agent, or model and api key, each combo only as wide as its text so what follows shows in narrow docks
                 let getComboWidth (texts : string seq) =
                     Seq.max (Seq.map (fun (text : string) -> ImGui.CalcTextSize(text).X) texts) +
@@ -6518,7 +6557,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                             ImGui.TextColored (Color.Yellow.V4, "Sign-in needed")
                     ImGui.SameLine ()
                     ImGui.BeginDisabled busy
-                    if ImGui.Button "New" then GaiaChat.clear ()
+                    if ImGui.Button "New" then GaiaChat.clear (getChatCwd ())
                     ImGui.EndDisabled ()
                     if ImGui.IsItemHovered (ImGuiHoveredFlags.DelayNormal ||| ImGuiHoveredFlags.AllowWhenDisabled) && ImGui.BeginTooltip () then
                         ImGui.Text "Start a new conversation."
@@ -6540,9 +6579,27 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                         // selected and copied
                         let style = ImGui.GetStyle ()
                         let width = ImGui.GetContentRegionAvail().X - style.FramePadding.X * 2.0f - style.ScrollbarSize
+
+
+                        // show only the latest entries that fit within the transcript's character limit, always at
+                        // least the last, so that a long conversation doesn't slow the window down, forgetting the
+                        // wrapping of the entries left out
+                        let getEntryText entry = getSpeaker entry + " (" + entry.ChatEntryTime.ToString "HH:mm:ss" + "):\n" + entry.ChatEntryText
+                        let mutable entriesShownStart = entries.Length
+                        let mutable charactersShown = 0
+                        while entriesShownStart > 0 &&
+                              (entriesShownStart = entries.Length ||
+                               charactersShown + (getEntryText entries[dec entriesShownStart]).Length + 2 <= Constants.Gaia.ChatTranscriptCharactersMax) do
+                            entriesShownStart <- dec entriesShownStart
+                            charactersShown <- charactersShown + (getEntryText entries[entriesShownStart]).Length + 2
+                        if ChatEntriesWrapped.Count > entries.Length - entriesShownStart then
+                            for entry in Seq.take entriesShownStart entries do
+                                ChatEntriesWrapped.Remove entry.ChatEntryIndex |> ignore<bool>
+                        if entriesShownStart > 0 then
+                            ImGui.TextColored (Color.Gray.V4, string entriesShownStart + " earlier entries are left out to keep the window fast.")
                         let entriesWrapped =
-                            [|for entry in entries do
-                                let entryText = getSpeaker entry + " (" + entry.ChatEntryTime.ToString "HH:mm:ss" + "):\n" + entry.ChatEntryText
+                            [|for entry in Seq.skip entriesShownStart entries do
+                                let entryText = getEntryText entry
                                 match ChatEntriesWrapped.TryGetValue entry.ChatEntryIndex with
                                 | (true, (widthWrapped, text, wrapped, unwrapped)) when widthWrapped = width && text = entryText -> (wrapped, unwrapped)
                                 | (_, _) ->
@@ -6622,7 +6679,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                                 GaiaMcp.tryStart ()
                                 publishMcpTools world
                             if GaiaMcp.getRunning () then
-                                let cwd = if File.Exists ProjectDllPath then Path.GetFullPath (TargetDir + "/../../..") else Directory.GetCurrentDirectory ()
+                                let cwd = getChatCwd ()
                                 GaiaChat.sendViaAgent (ChatInputStr.Trim ()) settings.ChatAgentCommand cwd (GaiaMcp.getUrl ()) (GaiaMcp.getChatToken ()) settings.ChatServers
                                 ChatInputStr <- ""
                             else GaiaChat.noteError ("Claude Code needs Gaia's MCP server, which " + GaiaMcp.getStatus () + ".")
@@ -7187,9 +7244,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                    [|("Double click a propagation source", "Move the eye to it.")
                      ("Ctrl+Enter / Ctrl+Shift+Enter", "Eval / enter, in the interactive window.")|])
                   ("Keyboard Shortcuts",
-                   [|("I", "Show or hide this list.")
-                     ("H", "Highlight modified entities.")
-                     ("Shift+H", "Clear the highlighting of modified entities.")
+                   [|("H / Shift+H", "Highlight modified entities / clear highlighting.")
+                     ("I", "Show or hide this list.")
                      ("M", "Toggle manipulation between world and object space.")
                      ("Delete", "Delete the selected entity.")
                      ("Escape", "Clear search / deselect.")
@@ -7208,7 +7264,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                      ("Ctrl+F", "Search the entity hierarchy, or property values when the property editor is focused.")
                      ("Ctrl+Shift+F / Ctrl+Shift+T", "Freeze / thaw all entities.")
                      ("Ctrl+Shift+N", "Rebuild navigation.")
-                     ("Ctrl+Shift+L", "Rerender lighting (light maps and vista shadows).")
+                     ("Ctrl+L / Ctrl+Shift+L", "Rerender light shadows / rerender all lighting.")
                      ("Ctrl+Z / Ctrl+Y", "Undo / redo.")
                      ("Ctrl+X / Ctrl+C", "Cut / copy the selected entity.")
                      ("Ctrl+V", "Paste an entity where the eye looks.")
@@ -7681,7 +7737,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
 
             // render light probes of the selected group in view
             let eyeFrustum = world.Eye3dFrustumView
-            let entities = World.getLightProbesInFrustum eyeFrustum (HashSet ()) world
+            let entities = World.getLightProbesInFrustum eyeFrustum world
             let lightProbeModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
@@ -7697,7 +7753,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                     world
 
             // render lights of the selected group in play
-            let entities = World.getLights3dInFrustum eyeFrustum (HashSet ()) world
+            let entities = World.getLights3dInFrustum eyeFrustum world
             let lightModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))

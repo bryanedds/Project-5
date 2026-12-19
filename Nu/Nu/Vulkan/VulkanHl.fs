@@ -438,6 +438,11 @@ module Hl =
         if EmptyTextureOpt_.IsNone then
             EmptyTextureOpt_ <- Some emptyTexture
 
+    /// Clean=up the empty texture value.
+    let internal cleanUpEmptyTexture () =
+        if EmptyTextureOpt_.IsSome then
+            EmptyTextureOpt_ <- None
+
     /// Set the window properties coming in from SDL.
     let internal setWindowProperties windowProperties =
         WindowProperties_ <- windowProperties
