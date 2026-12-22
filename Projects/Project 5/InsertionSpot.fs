@@ -17,6 +17,10 @@ module InsertionSpotExtensions =
         member this.GetInteractionResult world : InteractionResult = this.Get (nameof this.InteractionResult) world
         member this.SetInteractionResult (value : InteractionResult) world = this.Set (nameof this.InteractionResult) value world
         member this.InteractionResult = lens (nameof this.InteractionResult) this this.GetInteractionResult this.SetInteractionResult
+        member this.GetInsertionSpotTime world : GameTime = this.Get (nameof this.InsertionSpotTime) world
+        member this.SetInsertionSpotTime (value : GameTime) world = this.Set (nameof this.InsertionSpotTime) value world
+        member this.InsertionSpotTime = lens (nameof this.InsertionSpotTime) this this.GetInsertionSpotTime this.SetInsertionSpotTime
+        member this.GetInsertionSpotDelta (world : World) = if this.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
 
 type InsertionSpotDispatcher () =
     inherit Entity3dDispatcherImSim (true)
@@ -29,13 +33,17 @@ type InsertionSpotDispatcher () =
          define Entity.Sensor true
          define Entity.InsertionPhase InsertionNotStarted
          define Entity.InsertionKey BlackKey
-         define Entity.InteractionResult Nothing]
+         define Entity.InteractionResult Nothing
+         define Entity.InsertionSpotTime GameTime.zero]
+
+    override this.PreUpdate (entity, world) =
+        entity.SetInsertionSpotTime (entity.GetInsertionSpotTime world + entity.GetInsertionSpotDelta world) world
 
     override this.Process (entity, world) =
         match entity.GetInsertionPhase world with
         | InsertionNotStarted -> ()
         | InsertionStarted startTime ->
-            let localTime = world.ScaledTime - startTime
+            let localTime = entity.GetInsertionSpotTime world - startTime
             if localTime > 4.0 then entity.SetInsertionPhase InsertionFinished world
         | InsertionFinished -> ()
 

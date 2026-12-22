@@ -17,6 +17,10 @@ module DoorSpotExtensions =
         member this.GetClosable world : bool = this.Get (nameof this.Closable) world
         member this.SetClosable (value : bool) world = this.Set (nameof this.Closable) value world
         member this.Closable = lens (nameof this.Closable) this this.GetClosable this.SetClosable
+        member this.GetDoorSpotTime world : GameTime = this.Get (nameof this.DoorSpotTime) world
+        member this.SetDoorSpotTime (value : GameTime) world = this.Set (nameof this.DoorSpotTime) value world
+        member this.DoorSpotTime = lens (nameof this.DoorSpotTime) this this.GetDoorSpotTime this.SetDoorSpotTime
+        member this.GetDoorSpotDelta (world : World) = if this.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
 
 type DoorSpotDispatcher () =
     inherit Entity3dDispatcherImSim (true)
@@ -29,12 +33,16 @@ type DoorSpotDispatcher () =
          define Entity.Sensor true
          define Entity.DoorState DoorClosed
          define Entity.RotationInitial quatIdentity
-         define Entity.Closable true]
+         define Entity.Closable true
+         define Entity.DoorSpotTime GameTime.zero]
 
     override this.Register (entity, world) =
         match entity.Parent with
         | :? Entity as parent -> entity.SetRotationInitial (parent.GetRotation world) world
         | _ -> Log.warn "Door parent not an entity as intended."
+
+    override this.PreUpdate (entity, world) =
+        entity.SetDoorSpotTime (entity.GetDoorSpotTime world + entity.GetDoorSpotDelta world) world
 
     override this.Process (entity, world) =
         match entity.Parent with
@@ -44,14 +52,14 @@ type DoorSpotDispatcher () =
             | DoorClosed ->
                 parent.SetRotationLocal rotationInitial world
             | DoorOpening startTime ->
-                let progress = GameTime.progressF startTime world.ScaledTime 1.25
+                let progress = GameTime.progressF startTime (entity.GetDoorSpotTime world) 1.25
                 let openness = progress * 2.0f
                 parent.SetRotation (Quaternion.CreateFromAxisAngle (v3Down, openness) * rotationInitial) world
                 if progress = 1.0f then entity.SetDoorState DoorOpened world
             | DoorOpened ->
                 parent.SetRotation (Quaternion.CreateFromAxisAngle (v3Down, 2.0f) * rotationInitial) world
             | DoorClosing startTime ->
-                let progress = GameTime.progressF startTime world.ScaledTime 1.25
+                let progress = GameTime.progressF startTime (entity.GetDoorSpotTime world) 1.25
                 let openness = (1.0f - progress) * 2.0f
                 parent.SetRotation (Quaternion.CreateFromAxisAngle (v3Down, openness) * rotationInitial) world
                 if progress = 1.0f then entity.SetDoorState DoorClosed world

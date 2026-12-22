@@ -31,8 +31,8 @@ module Algorithm =
                     | Some _ | None -> () }
         Seq.notEmpty targetSightings
 
-    let computeEyeDistanceScalar position (rotation : Quaternion) actionState (entity : Entity) (world : World) =
-        let eyeDistanceScalarA = ActionState.computeEyeDistanceScalar world.ScaledTime actionState
+    let computeEyeDistanceScalar time position (rotation : Quaternion) actionState (entity : Entity) (world : World) =
+        let eyeDistanceScalarA = ActionState.computeEyeDistanceScalar time actionState
         let positionEyeLevel = position + v3Up * Constants.Gameplay.PlayerEyeLevel
         let ray = Ray3 (positionEyeLevel, rotation.Back * Constants.Gameplay.PlayerEyeDistance)
         let entityEhs = entity / Constants.Gameplay.CharacterExpandedHideSensorName
@@ -50,8 +50,8 @@ module Algorithm =
         | Some eyeDistanceScalarB -> min eyeDistanceScalarA eyeDistanceScalarB
         | None -> eyeDistanceScalarA
 
-    let computePlayerVisibilityScalar position rotation actionState entity world =
-        let eyeDistanceScalar = computeEyeDistanceScalar position rotation actionState entity world
+    let computePlayerVisibilityScalar time position rotation actionState entity world =
+        let eyeDistanceScalar = computeEyeDistanceScalar time position rotation actionState entity world
         let eyeDistance = eyeDistanceScalar * Constants.Gameplay.PlayerEyeDistance
         if eyeDistance > Constants.Gameplay.PlayerVisibilityDistanceMin then
             (eyeDistance - Constants.Gameplay.PlayerVisibilityDistanceMin) /

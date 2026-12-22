@@ -34,6 +34,10 @@ module GameplayExtensions =
         member this.GetDanger world : single = this.Get (nameof Screen.Danger) world
         member this.SetDanger (value : single) world = this.Set (nameof Screen.Danger) value world
         member this.Danger = lens (nameof Screen.Danger) this this.GetDanger this.SetDanger
+        member this.GetGameplayTime world : GameTime = this.Get (nameof Screen.GameplayTime) world
+        member this.SetGameplayTime (value : GameTime) world = this.Set (nameof Screen.GameplayTime) value world
+        member this.GameplayTime = lens (nameof Screen.GameplayTime) this this.GetGameplayTime this.SetGameplayTime
+        member this.GetGameplayDelta (world : World) = world.ScaledDelta
 
 // this is the dispatcher that defines the behavior of the screen where gameplay takes place.
 type GameplayDispatcher () =
@@ -43,17 +47,17 @@ type GameplayDispatcher () =
         match player.GetActionState world with
         | NormalState ->
             if World.doButton "Hide" [Entity.Text .= "Hide"; Entity.Position .= v3 232.0f -104.0f 0.0f] world then
-                player.SetActionState (HideState { HideTime = world.ScaledTime; HidePhase = HideEntering }) world
+                player.SetActionState (HideState { HideTime = player.GetCharacterTime world; HidePhase = HideEntering }) world
                 match doorSpotCollisionOpt with
-                | Some doorSpot -> doorSpot.SetDoorState (DoorClosing world.ScaledTime) world
+                | Some doorSpot -> doorSpot.SetDoorState (DoorClosing (doorSpot.GetDoorSpotTime world)) world
                 | None -> ()
         | HideState hide ->
             match hide.HidePhase with
             | HideWaiting ->
                 if World.doButton "Emerge" [Entity.Text .= "Emerge"; Entity.Position .= v3 232.0f -104.0f 0.0f] world then
-                    player.SetActionState (HideState { HideTime = world.ScaledTime; HidePhase = HideEmerging }) world
+                    player.SetActionState (HideState { HideTime = player.GetCharacterTime world; HidePhase = HideEmerging }) world
                     match doorSpotCollisionOpt with
-                    | Some doorSpot -> doorSpot.SetDoorState (DoorOpening world.ScaledTime) world
+                    | Some doorSpot -> doorSpot.SetDoorState (DoorOpening (doorSpot.GetDoorSpotTime world)) world
                     | None -> ()
             | _ -> ()
         | _ -> ()
@@ -78,7 +82,7 @@ type GameplayDispatcher () =
                          Entity.Size .= v3 32.0f 32.0f 0.0f] world
                 if clicked && itemType = insertionKey then
                     player.SetActionState (InsertionState { InsertionSpot = insertionSpot }) world
-                    insertionSpot.SetInsertionPhase (InsertionStarted world.ScaledTime) world
+                    insertionSpot.SetInsertionPhase (InsertionStarted (insertionSpot.GetInsertionSpotTime world)) world
                     screen.Inventory.Map (fun inv ->
                         match inv.TryGetValue insertionKey with
                         | (true, count) -> if count > 1 then Map.add insertionKey (dec count) inv else Map.remove insertionKey inv
@@ -132,11 +136,11 @@ type GameplayDispatcher () =
             match doorSpot.GetDoorState world with
             | DoorClosed ->
                 if World.doButton "OpenDoor" [Entity.Text .= "Open"; Entity.Position .= v3 232.0f -104.0f 0.0f] world then
-                    doorSpot.SetDoorState (DoorOpening world.ScaledTime) world
+                    doorSpot.SetDoorState (DoorOpening (doorSpot.GetDoorSpotTime world)) world
             | DoorOpened ->
                 if  doorSpot.GetClosable world &&
                     World.doButton "CloseDoor" [Entity.Text .= "Close"; Entity.Position .= v3 232.0f -104.0f 0.0f] world then
-                    doorSpot.SetDoorState (DoorClosing world.ScaledTime) world
+                    doorSpot.SetDoorState (DoorClosing (doorSpot.GetDoorSpotTime world)) world
             | DoorClosing _ | DoorOpening _ -> ()
         | _ -> ()
 
@@ -144,20 +148,20 @@ type GameplayDispatcher () =
         match player.GetActionState world with
         | NormalState ->
             if World.doButton "Investigate" [Entity.Text .= "Investigate"; Entity.Position .= v3 232.0f -104.0f 0.0f] world then
-                investigationSpot.SetInvestigationPhase (InvestigationStarted world.ScaledTime) world
+                investigationSpot.SetInvestigationPhase (InvestigationStarted (investigationSpot.GetInvestigationSpotTime world)) world
                 player.SetActionState (InvestigationState { InvestigationSpot = investigationSpot }) world
         | InvestigationState investigation ->
             match investigation.InvestigationSpot.GetInvestigationPhase world with
             | InvestigationNotStarted ->
                 player.SetActionState NormalState world
             | InvestigationStarted startTime ->
-                let localTime = world.ScaledTime - startTime
+                let localTime = investigationSpot.GetInvestigationSpotTime world - startTime
                 if  localTime < 8.0 &&
                     World.doButton "Abandon" [Entity.Text .= "Abandon"; Entity.Position .= v3 232.0f -104.0f 0.0f] world then
                     investigationSpot.SetInvestigationPhase InvestigationNotStarted world
-                else investigationSpot.SetInvestigationPhase (InvestigationFinished world.ScaledTime) world
+                else investigationSpot.SetInvestigationPhase (InvestigationFinished (investigationSpot.GetInvestigationSpotTime world)) world
             | InvestigationFinished startTime ->
-                let localTime = world.ScaledTime - startTime
+                let localTime = investigationSpot.GetInvestigationSpotTime world - startTime
                 if localTime < 2.0 then
                     match investigationSpot.GetInteractionResult world with
                     | Description description ->
@@ -197,7 +201,12 @@ type GameplayDispatcher () =
          define Screen.HuntedTimeOpt None
          define Screen.StalkerSpawnAllowed true
          define Screen.StalkerSpawnState StalkerSpawnState.initial
-         define Screen.Danger 0.0f]
+         define Screen.Danger 0.0f
+         define Screen.GameplayTime GameTime.zero]
+
+    // here we advance the gameplay's clock before anything this frame reads it
+    override this.PreUpdate (screen, world) =
+        screen.SetGameplayTime (screen.GetGameplayTime world + screen.GetGameplayDelta world) world
 
     // here we define the behavior of our gameplay
     override this.Process (screenResults, screen, world) =
@@ -209,7 +218,7 @@ type GameplayDispatcher () =
             let selecting = FQueue.contains Select screenResults
             if selecting then
                 World.setEye3dFieldOfView 1.13446f world // ~65 degrees in radians
-                screen.SetStalkerSpawnState (StalkerUnspawned world.ScaledTime) world
+                screen.SetStalkerSpawnState (StalkerUnspawned (screen.GetGameplayTime world)) world
 
             // begin scene declaration
             let sceneFilePath = "Assets/ClassicMansion/ClassicMansion"
@@ -284,16 +293,16 @@ type GameplayDispatcher () =
             if screen.GetStalkerSpawnAllowed world then
                 match screen.GetStalkerSpawnState world with
                 | StalkerUnspawned unspawnTime ->
-                    let unspawnDuration = world.ScaledTime - unspawnTime
+                    let unspawnDuration = screen.GetGameplayTime world - unspawnTime
                     let spawnPoints =
                         world
                         |> World.getEntitiesAs<SpawnPointDispatcher> Simulants.GameplayScene 
                         |> Seq.filter (fun entity -> entity.Surnames.[0] <> "Palettes")
                     if unspawnDuration >= Constants.Gameplay.StalkDelay && Seq.notEmpty spawnPoints then
                         let spawnPoint = Gen.randomChoice spawnPoints
-                        screen.SetStalkerSpawnState (StalkerStalking (false, spawnPoint, world.ScaledTime)) world
+                        screen.SetStalkerSpawnState (StalkerStalking (false, spawnPoint, screen.GetGameplayTime world)) world
                 | StalkerStalking (caughtTargetHiding, spawnPoint, spawnTime) ->
-                    let spawnDuration = world.ScaledTime - spawnTime
+                    let spawnDuration = screen.GetGameplayTime world - spawnTime
                     if spawnDuration >= Constants.Gameplay.StalkDuration && not caughtTargetHiding then
                         screen.SetStalkerSpawnState (StalkerLeaving (spawnPoint, spawnTime)) world
                 | StalkerLeaving (_, _) -> ()
@@ -310,13 +319,17 @@ type GameplayDispatcher () =
                 // declare stalker in spawned state
                 let spawnPosition = spawnPoint.GetPosition world
                 let stalkState =
+                    let stalkerTime =
+                        if Simulants.GameplayStalker.GetExists world
+                        then Simulants.GameplayStalker.GetCharacterTime world
+                        else GameTime.zero
                     let awareness =
                         if caughtTargetHiding
-                        then AwareOfTargetHiding world.ScaledTime
-                        else AwareOfTargetTraversing world.ScaledTime
+                        then AwareOfTargetHiding stalkerTime
+                        else AwareOfTargetTraversing stalkerTime
                     StalkingState { SpawnPosition = spawnPosition; Awareness = awareness }
                 World.doEntity<StalkerDispatcher> Simulants.GameplayStalker.Name
-                    [if spawnTime = world.ScaledTime then
+                    [if spawnTime = screen.GetGameplayTime world then
                         Entity.Position @= spawnPosition
                         Entity.StalkState @= stalkState] world
                 let stalker = world.DeclaredEntity
@@ -329,7 +342,7 @@ type GameplayDispatcher () =
                 let playerBodyIds = Set.ofList [player.GetBodyId world; playerEhs.GetBodyId world]                    
                 if Algorithm.getTargetInSight Constants.Gameplay.EnemySightDistance position rotation bodyId playerBodyIds world then
                     let caughtTargetHiding = match player.GetActionState world with HideState hide -> hide.HidePhase.IsHideEntering | _ -> false
-                    let resetTime = max spawnTime (world.ScaledTime - (Constants.Gameplay.StalkDuration - GameTime.ofSeconds 10.0))
+                    let resetTime = max spawnTime (screen.GetGameplayTime world - (Constants.Gameplay.StalkDuration - GameTime.ofSeconds 10.0))
                     screen.SetStalkerSpawnState (StalkerStalking (caughtTargetHiding, spawnPoint, resetTime)) world
 
             | StalkerLeaving (unspawnPoint, _) ->
@@ -348,10 +361,10 @@ type GameplayDispatcher () =
                 let playerBodyIds = Set.ofList [player.GetBodyId world; playerEhs.GetBodyId world]                    
                 if Algorithm.getTargetInSight Constants.Gameplay.EnemySightDistance position rotation bodyId playerBodyIds world then
                     let caughtTargetHiding = match player.GetActionState world with HideState hide -> hide.HidePhase.IsHideEntering | _ -> false
-                    let resetTime = world.ScaledTime - (Constants.Gameplay.StalkDuration - GameTime.ofSeconds 10.0)
+                    let resetTime = screen.GetGameplayTime world - (Constants.Gameplay.StalkDuration - GameTime.ofSeconds 10.0)
                     screen.SetStalkerSpawnState (StalkerStalking (caughtTargetHiding, unspawnPoint, resetTime)) world
                 elif (stalker.GetPosition world).Distance unspawnPosition < 0.5f then
-                    screen.SetStalkerSpawnState (StalkerUnspawned world.ScaledTime) world
+                    screen.SetStalkerSpawnState (StalkerUnspawned (screen.GetGameplayTime world)) world
 
             | StalkerUnspawned _ -> ()
 
@@ -372,14 +385,14 @@ type GameplayDispatcher () =
                     | _ -> false)
                     characters
             match (hunted, screen.GetHuntedTimeOpt world) with
-            | (true, None) -> screen.SetHuntedTimeOpt (Some world.ScaledTime) world
+            | (true, None) -> screen.SetHuntedTimeOpt (Some (screen.GetGameplayTime world)) world
             | (false, _) -> screen.SetHuntedTimeOpt None world
             | (_, _) -> ()
 
             // process song playback
             let ambientSong = Assets.Gameplay.CountryNightCricketsSong
-            let huntedDurationOpt = match screen.GetHuntedTimeOpt world with Some huntedTime -> Some (world.ScaledTime - huntedTime) | None -> None
-            let stalkedDurationOpt = (screen.GetStalkerSpawnState world).SpawnDurationOpt world.ScaledTime
+            let huntedDurationOpt = match screen.GetHuntedTimeOpt world with Some huntedTime -> Some (screen.GetGameplayTime world - huntedTime) | None -> None
+            let stalkedDurationOpt = (screen.GetStalkerSpawnState world).SpawnDurationOpt (screen.GetGameplayTime world)
             match (huntedDurationOpt, stalkedDurationOpt) with
             | (_, Some _) ->
                 match World.getSongOpt world with
@@ -409,7 +422,7 @@ type GameplayDispatcher () =
             screen.Danger.Map (fun danger ->
                 match max huntedDurationOpt stalkedDurationOpt with
                 | Some dangerDuration -> min 1.0f dangerDuration.SecondsF
-                | None -> max 0.0f (danger - world.ScaledDelta.SecondsF / 7.5f))
+                | None -> max 0.0f (danger - (screen.GetGameplayDelta world).SecondsF / 7.5f))
                 world
 
             // process attacks
@@ -433,11 +446,11 @@ type GameplayDispatcher () =
                             match actionState with
                             | InvestigationState investigation -> investigation.InvestigationSpot.SetInvestigationPhase InvestigationNotStarted world
                             | _ -> ()
-                            character.SetActionState (InjuryState { InjuryTime = world.ScaledTime }) world
+                            character.SetActionState (InjuryState { InjuryTime = character.GetCharacterTime world }) world
                             character.LinearVelocity.Map ((*) v3Up) world // zero out horizontal velocity on injury
                             World.playSound 0.0f 0.0f 1.0f Assets.Gameplay.InjureSound world
                     elif not actionState.IsWoundState then
-                        character.SetActionState (WoundState { WoundTime = world.ScaledTime; WoundEventPublished = false }) world
+                        character.SetActionState (WoundState { WoundTime = character.GetCharacterTime world; WoundEventPublished = false }) world
                         character.LinearVelocity.Map ((*) v3Up) world // zero out horizontal velocity on injury
                         World.playSound 0.0f 0.0f 1.0f Assets.Gameplay.InjureSound world
 
@@ -458,7 +471,7 @@ type GameplayDispatcher () =
                     rotation *
                     Quaternion.CreateFromAxisAngle (v3Up, Constants.Gameplay.PlayerEyeShiftAngle * if player.GetViewFlip world then -1.0f else 1.0f) *
                     Quaternion.CreateFromAxisAngle (v3Right, -0.25f)
-                let eyeDistanceScalar = Algorithm.computeEyeDistanceScalar position eyeDistanceRotation actionState player world
+                let eyeDistanceScalar = Algorithm.computeEyeDistanceScalar (player.GetCharacterTime world) position eyeDistanceRotation actionState player world
                 let eyeOrigin = position + v3Up * Constants.Gameplay.PlayerEyeLevel
                 let eyeDistancing = eyeDistanceRotation.Forward * Constants.Gameplay.PlayerEyeDistance * eyeDistanceScalar
                 let eyeCenter = eyeOrigin - eyeDistancing
