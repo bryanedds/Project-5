@@ -14,6 +14,10 @@ module InvestigationSpotExtensions =
         member this.GetInvestigationPhase world : InvestigationPhase = this.Get (nameof this.InvestigationPhase) world
         member this.SetInvestigationPhase (value : InvestigationPhase) world = this.Set (nameof this.InvestigationPhase) value world
         member this.InvestigationPhase = lens (nameof this.InvestigationPhase) this this.GetInvestigationPhase this.SetInvestigationPhase
+        member this.GetInvestigationSpotTime world : GameTime = this.Get (nameof this.InvestigationSpotTime) world
+        member this.SetInvestigationSpotTime (value : GameTime) world = this.Set (nameof this.InvestigationSpotTime) value world
+        member this.InvestigationSpotTime = lens (nameof this.InvestigationSpotTime) this this.GetInvestigationSpotTime this.SetInvestigationSpotTime
+        member this.GetInvestigationSpotDelta (world : World) = if this.GetTimeScaled world then world.ScaledDelta else world.UnscaledDelta
 
 type InvestigationSpotDispatcher () =
     inherit Entity3dDispatcherImSim (true)
@@ -26,7 +30,11 @@ type InvestigationSpotDispatcher () =
          define Entity.Sensor true
          define Entity.ViewDistance 5.0f
          define Entity.InvestigationPhase InvestigationNotStarted
-         define Entity.InteractionResult Nothing]
+         define Entity.InteractionResult Nothing
+         define Entity.InvestigationSpotTime GameTime.zero]
+
+    override this.PreUpdate (entity, world) =
+        entity.SetInvestigationSpotTime (entity.GetInvestigationSpotTime world + entity.GetInvestigationSpotDelta world) world
 
     override this.Process (entity, world) =
 
@@ -39,7 +47,7 @@ type InvestigationSpotDispatcher () =
             if playerDistance < dec viewDistance then 1.0f
             elif playerDistance > viewDistance then 0.0f
             else (viewDistance - playerDistance) / viewDistance
-        let visibility = single (inc world.ScaledTime.Seconds % 2.0 * double distanceScalar / 2.0)
+        let visibility = single (inc (entity.GetInvestigationSpotTime world).Seconds % 2.0 * double distanceScalar / 2.0)
         let albedoImage =
             match phase with
             | InvestigationNotStarted -> Assets.Gameplay.InvestigationPendingIconAlbedoImage
