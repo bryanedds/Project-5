@@ -393,7 +393,7 @@ module Render =
     let [<Literal>] SsaoRadiusDefault = 0.2f
     let [<Literal>] SsaoDistanceMaxDefault = 0.05f
     let [<Literal>] SsgiEnabledGlobalDefault = true
-    let [<Literal>] SsgiEnabledLocalDefault = true
+    let [<Literal>] SsgiEnabledLocalDefault = false
     let [<Literal>] SsgiSampleCountDefault = 4
     let [<Literal>] SsgiSampleCountMax = 32 // NOTE: remember to update SSGI_SAMPLES_MAX in shaders when changing this!
     let [<Literal>] SsgiFilterPasses = 5 // a-trous passes filtering ssgi, widest first, each halving tap spacing
@@ -690,7 +690,7 @@ module Water =
 [<RequireQualifiedAccess>]
 module Effects =
 
-    let [<Literal>] EffectHistoryMaxDefault = 60 // 1 second of effect history @ 60 fps
+    let [<Literal>] EffectHistoryMaxSecondsDefault = 1.0 // how far back an effect's history goes
 
 [<RequireQualifiedAccess>]
 module Paths =
