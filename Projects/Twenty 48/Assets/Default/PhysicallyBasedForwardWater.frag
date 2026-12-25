@@ -36,7 +36,7 @@ const float WAVE_SHARPNESS_MAX = 1.0; // most that a wave's crest sharpens, keep
 const float WAVE_GREEN_MAX = 1.6; // most that a wave grows as it shoals
 const float WAVE_BREAKING = 0.78; // ratio of height to depth at which waves break
 const float WAVE_RUN_UP = 0.32; // how high waves a meter high raise the water's edge, by the root of their height
-const float WAVE_RUN_UP_SKEW = 0.576; // power of a wave's progress that peaks its run-up 0.3 of the way through it
+const float WAVE_RUN_UP_SKEW = 0.576; // power of a wave's phase that peaks its run-up 0.3 of the way through it
 const float GRID_WAVE_CELLS_MIN = 4.0; // cells across a wavelength beneath which the grid can't carry a wave
 const float SHORE_DEPTH_DEEP = 1000.0; // depth assumed where there's no shore map
 const float SHORE_DEEP_DEPTH = 20.0; // depth beyond which the shore doesn't slow waves (Constants.Water.ShoreDeepDepth)
@@ -123,7 +123,7 @@ float computeShorePeriod(float arrivalTime, vec4 shoreWave)
 // periods have passed since the wave arriving there left, before its period's change and after it. As the shorter
 // waves have broken further out, it comes ashore alone, one crest at a time at a regular interval, since the foam and
 // run-up of others would arrive over its own.
-float computeShoreWaveProgress(float arrivalTime, vec4 shoreWave)
+float computeShoreWavePhase(float arrivalTime, vec4 shoreWave)
 {
     float leaving = -arrivalTime;
     float before = max(min(0.0, shoreWave.x) - leaving, 0.0) / shoreWave.y;
@@ -135,11 +135,11 @@ float computeShoreWaveProgress(float arrivalTime, vec4 shoreWave)
 // of the wave's period after its crest passes
 float computeBoreFoam(float arrivalTime, vec4 shoreWave, float trail)
 {
-    return exp(-computeShoreWaveProgress(arrivalTime, shoreWave) / trail);
+    return exp(-computeShoreWavePhase(arrivalTime, shoreWave) / trail);
 }
 
 // compute the water's surface at a horizontal position of the grid, whose cells there are of the given size, where the
-// wave that comes ashore is given by its change of period, its periods, and its phase (see computeShoreWaveProgress)
+// wave that comes ashore is given by its change of period, its periods, and its phase (see computeShoreWavePhase)
 WaterPoint computeWater(
     texture2D shoreTexture, sampler shoreSampler, vec4 shoreBounds,
     vec2 positionHorizontal, float cellSize, vec4 waveSettings, vec4 shoreWave)
@@ -241,8 +241,8 @@ WaterPoint computeWater(
     }
 
     // add the wave that comes ashore, its phase from when it arrives there, traveling shoreward
-    float progress = max(computeShoreWaveProgress(arrivalTime, shoreWave), 1.0e-4);
-    float thetaShore = PI * 0.5 - TAU * progress;
+    float phase = max(computeShoreWavePhase(arrivalTime, shoreWave), 1.0e-4);
+    float thetaShore = PI * 0.5 - TAU * phase;
     float weightShore = amplitudeShore * carryingShore * holding * shoring;
     float sinThetaShore = sin(thetaShore);
     float cosThetaShore = cos(thetaShore);
@@ -257,9 +257,9 @@ WaterPoint computeWater(
 
     // raise the water behind the crest of the wave that comes ashore where it's broken, quickly as its foam arrives and
     // then slowly falling back to rest as the next crest nears
-    float runUpAngle = TAU * pow(progress, WAVE_RUN_UP_SKEW);
+    float runUpAngle = TAU * pow(phase, WAVE_RUN_UP_SKEW);
     float runUp = runUpHeight * breaking;
-    float runUpRate = runUp * 0.5 * sin(runUpAngle) * runUpAngle * WAVE_RUN_UP_SKEW / progress;
+    float runUpRate = runUp * 0.5 * sin(runUpAngle) * runUpAngle * WAVE_RUN_UP_SKEW / phase;
     point.displacement.y += runUp * (0.5 - 0.5 * cos(runUpAngle));
     point.normal.xz += arrivalSlope * runUpRate / periodShore;
     point.breaking = breaking;
@@ -344,17 +344,17 @@ struct Lighting3dStruct
     float lightShadowSampleScalar;
     float lightShadowExponent;
     float lightShadowDensity;
-    int fogEnabled;
-    int fogType;
-    float fogStart;
-    float fogFinish;
-    float fogDensity;
-    vec4 fogColor;
-    vec3 fogVarianceOffset;
-    float fogVariance;
-    float fogVarianceScale;
-    float fogBaseHeight;
-    float fogHeightFalloff;
+    vec3 foggingVarianceOffset;
+    float foggingVariance;
+    float foggingVarianceScale;
+    float foggingBaseHeight;
+    float foggingHeightFalloff;
+    int distanceFogEnabled;
+    int distanceFogType;
+    float distanceFogStart;
+    float distanceFogFinish;
+    float distanceFogDensity;
+    vec4 distanceFogColor;
     int ssvfEnabled;
     float ssvfIntensity;
     int ssvfSteps;
@@ -780,16 +780,16 @@ float computeShadowScalarCascaded(vec4 position, float shadowCutoff, int shadowI
 float computeFogHeightDensityAt(float height)
 {
     // compute the density of fog that thins exponentially above its base height, relative to its density at its base
-    if (lighting.fogHeightFalloff <= 0.0) return 1.0;
-    return exp(-clamp((height - lighting.fogBaseHeight) * lighting.fogHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX));
+    if (lighting.foggingHeightFalloff <= 0.0) return 1.0;
+    return exp(-clamp((height - lighting.foggingBaseHeight) * lighting.foggingHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX));
 }
 
 float computeFogHeightDensity(float heightBegin, float heightEnd)
 {
     // average the density of fog that thins exponentially above its base height between two heights along a ray
-    if (lighting.fogHeightFalloff <= 0.0) return 1.0;
-    float exponentBegin = clamp((heightBegin - lighting.fogBaseHeight) * lighting.fogHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
-    float exponentEnd = clamp((heightEnd - lighting.fogBaseHeight) * lighting.fogHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
+    if (lighting.foggingHeightFalloff <= 0.0) return 1.0;
+    float exponentBegin = clamp((heightBegin - lighting.foggingBaseHeight) * lighting.foggingHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
+    float exponentEnd = clamp((heightEnd - lighting.foggingBaseHeight) * lighting.foggingHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
     float delta = exponentEnd - exponentBegin;
     return abs(delta) < 0.0001 ? exp(-exponentBegin) : (exp(-exponentBegin) - exp(-exponentEnd)) / delta;
 }
@@ -1625,32 +1625,32 @@ void main()
     }
 
     // compute and apply distance fog when enabled
-    if (lighting.fogEnabled == 1)
+    if (lighting.distanceFogEnabled == 1)
     {
         // stretch the distance through fog by how dense it is along the way as it thins with height, from where linear
         // fog begins since there's none before it
-        float fogBegin = lighting.fogType == 0 ? min(lighting.fogStart, distance) : 0.0;
+        float fogBegin = lighting.distanceFogType == 0 ? min(lighting.distanceFogStart, distance) : 0.0;
         float fogHeightBegin = eye.center.y + (position.y - eye.center.y) * (fogBegin / max(distance, 0.0001));
         float fogDistance = fogBegin + (distance - fogBegin) * computeFogHeightDensity(fogHeightBegin, position.y);
 
-        switch (lighting.fogType)
+        switch (lighting.distanceFogType)
         {
             case 0: // linear
             {
-                float fogFactor = smoothstep(lighting.fogStart / lighting.fogFinish, 1.0, min(1.0, fogDistance / lighting.fogFinish)) * lighting.fogColor.a;
-                color = color * (1.0 - fogFactor) + lighting.fogColor.rgb * fogFactor;
+                float fogFactor = smoothstep(lighting.distanceFogStart / lighting.distanceFogFinish, 1.0, min(1.0, fogDistance / lighting.distanceFogFinish)) * lighting.distanceFogColor.a;
+                color = color * (1.0 - fogFactor) + lighting.distanceFogColor.rgb * fogFactor;
                 break;
             }
             case 1: // exponential
             {
-                float fogFactor = (1.0 - exp(-lighting.fogDensity * fogDistance)) * lighting.fogColor.a;
-                color = color * (1.0 - fogFactor) + lighting.fogColor.rgb * fogFactor;
+                float fogFactor = (1.0 - exp(-lighting.distanceFogDensity * fogDistance)) * lighting.distanceFogColor.a;
+                color = color * (1.0 - fogFactor) + lighting.distanceFogColor.rgb * fogFactor;
                 break;
             }
             default: // exponential squared
             {
-                float fogFactor = (1.0 - exp(-lighting.fogDensity * lighting.fogDensity * fogDistance * fogDistance)) * lighting.fogColor.a;
-                color = color * (1.0 - fogFactor) + lighting.fogColor.rgb * fogFactor;
+                float fogFactor = (1.0 - exp(-lighting.distanceFogDensity * lighting.distanceFogDensity * fogDistance * fogDistance)) * lighting.distanceFogColor.a;
+                color = color * (1.0 - fogFactor) + lighting.distanceFogColor.rgb * fogFactor;
                 break;
             }
         }

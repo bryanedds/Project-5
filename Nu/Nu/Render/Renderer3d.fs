@@ -1143,18 +1143,18 @@ type [<SymbolicExpansion>] Lighting3dConfig =
       ToneMapWhitePoint : single
       ColorGradeStrength : single
       ColorGradeLut : Image AssetTag
-      FogEnabled : bool // TODO: P1: rename to DistanceFogEnabled and so on for others.
-      FogType : FogType
-      FogStart : single
-      FogFinish : single
-      FogDensity : single
-      FogColor : Color
-      FogVariance : single // how far the density of distance and volumetric fog varies, from 0 to 1
-      FogVarianceScale : single // the span over which fog's density varies before repeating
-      FogVarianceOffset : Vector3 // how far fog's variance has drifted
-      FogBaseHeight : single // the height at which distance fog has its full density
-      FogThickness : single // the height over which distance fog thins, 0 keeping it uniform
-      FogObstructing : bool // whether distance fog gathers only in air open to the sky, per the obstruction map
+      FoggingVariance : single // how far the density of distance and volumetric fog varies, from 0 to 1
+      FoggingVarianceScale : single // the span over which fog's density varies before repeating
+      FoggingVarianceOffset : Vector3 // how far fog's variance has drifted
+      FoggingBaseHeight : single // the height at which fog has its full density
+      FoggingThickness : single // the height over which fog thins, 0 keeping it uniform
+      DistanceFogEnabled : bool
+      DistanceFogType : DistanceFogType
+      DistanceFogStart : single
+      DistanceFogFinish : single
+      DistanceFogDensity : single
+      DistanceFogColor : Color
+      DistanceFogObstructing : bool // whether distance fog gathers only in air open to the sky, per the obstruction map
       DecalsEnabled : bool
       SssEnabled : bool
       SsaoEnabled : bool
@@ -1206,12 +1206,17 @@ type [<SymbolicExpansion>] Lighting3dConfig =
       BloomKarisAverageEnabled : bool
       BloomFilterRadius : single
       DepthOfFieldEnabled : bool
+      DepthOfFieldFocalType : FocalType
+      DepthOfFieldBlurRadius : single
+      DepthOfFieldNearStrength : single
+      DepthOfFieldFarStrength : single
       DepthOfFieldNearDistance : single
       DepthOfFieldFarDistance : single
-      DepthOfFieldRadius : single
-      DepthOfFieldFocalType : FocalType
       DepthOfFieldFocalDistance : single
+      DepthOfFieldAperture : single
       DepthOfFieldFocalPoint : Vector2
+      DepthOfFieldFocalRadius : single
+      DepthOfFieldFocalAdaptationSpeed : single
       ChromaticAberrationEnabled : bool
       ChromaticAberrationChannelOffsets : Vector3
       ChromaticAberrationFocalPoint : Vector2 }
@@ -1247,18 +1252,18 @@ type [<SymbolicExpansion>] Lighting3dConfig =
           ToneMapWhitePoint = Constants.Render.ToneMapWhitePointDefault
           ColorGradeStrength = Constants.Render.ColorGradeStrengthDefault
           ColorGradeLut = asset<Image> Assets.Default.PackageName Assets.Default.ColorGradeLutName
-          FogEnabled = Constants.Render.FogEnabledDefault
-          FogType = Constants.Render.FogTypeDefault
-          FogStart = Constants.Render.FogStartDefault
-          FogFinish = Constants.Render.FogFinishDefault
-          FogDensity = Constants.Render.FogDensityDefault
-          FogColor = Constants.Render.FogColorDefault
-          FogVariance = Constants.Render.FogVarianceDefault
-          FogVarianceScale = Constants.Render.FogVarianceScaleDefault
-          FogVarianceOffset = Constants.Render.FogVarianceOffsetDefault
-          FogBaseHeight = Constants.Render.FogBaseHeightDefault
-          FogThickness = Constants.Render.FogThicknessDefault
-          FogObstructing = Constants.Render.FogObstructingDefault
+          FoggingVariance = Constants.Render.FoggingVarianceDefault
+          FoggingVarianceScale = Constants.Render.FoggingVarianceScaleDefault
+          FoggingVarianceOffset = Constants.Render.FoggingVarianceOffsetDefault
+          FoggingBaseHeight = Constants.Render.FoggingBaseHeightDefault
+          FoggingThickness = Constants.Render.FoggingThicknessDefault
+          DistanceFogEnabled = Constants.Render.DistanceFogEnabledDefault
+          DistanceFogType = Constants.Render.DistanceFogTypeDefault
+          DistanceFogStart = Constants.Render.DistanceFogStartDefault
+          DistanceFogFinish = Constants.Render.DistanceFogFinishDefault
+          DistanceFogDensity = Constants.Render.DistanceFogDensityDefault
+          DistanceFogColor = Constants.Render.DistanceFogColorDefault
+          DistanceFogObstructing = Constants.Render.DistanceFogObstructingDefault
           DecalsEnabled = Constants.Render.DecalsEnabledLocalDefault
           SssEnabled = Constants.Render.SssEnabledLocalDefault
           SsaoEnabled = Constants.Render.SsaoEnabledLocalDefault
@@ -1310,12 +1315,17 @@ type [<SymbolicExpansion>] Lighting3dConfig =
           BloomKarisAverageEnabled = Constants.Render.BloomKarisAverageEnabledDefault
           BloomFilterRadius = Constants.Render.BloomFilterRadiusDefault
           DepthOfFieldEnabled = Constants.Render.DepthOfFieldEnabledLocalDefault
+          DepthOfFieldFocalType = Constants.Render.DepthOfFieldFocalTypeDefault
+          DepthOfFieldBlurRadius = Constants.Render.DepthOfFieldBlurRadiusDefault
+          DepthOfFieldNearStrength = Constants.Render.DepthOfFieldNearStrengthDefault
+          DepthOfFieldFarStrength = Constants.Render.DepthOfFieldFarStrengthDefault
           DepthOfFieldNearDistance = Constants.Render.DepthOfFieldNearDistanceDefault
           DepthOfFieldFarDistance = Constants.Render.DepthOfFieldFarDistanceDefault
-          DepthOfFieldRadius = Constants.Render.DepthOfFieldRadiusDefault
-          DepthOfFieldFocalType = Constants.Render.DepthOfFieldFocalTypeDefault
           DepthOfFieldFocalDistance = Constants.Render.DepthOfFieldFocalDistanceDefault
+          DepthOfFieldAperture = Constants.Render.DepthOfFieldApertureDefault
           DepthOfFieldFocalPoint = Constants.Render.DepthOfFieldFocalPointDefault
+          DepthOfFieldFocalRadius = Constants.Render.DepthOfFieldFocalRadiusDefault
+          DepthOfFieldFocalAdaptationSpeed = Constants.Render.DepthOfFieldFocalAdaptationSpeedDefault
           ChromaticAberrationEnabled = Constants.Render.ChromaticAberrationEnabledLocalDefault
           ChromaticAberrationChannelOffsets = Constants.Render.ChromaticAberrationChannelOffsetsDefault
           ChromaticAberrationFocalPoint = Constants.Render.ChromaticAberrationFocalPointDefault }
@@ -2233,6 +2243,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
           mutable LightShadowConfigChanged : bool
           mutable RendererConfig : Renderer3dConfig
           mutable RendererConfigChanged : bool
+          mutable DepthOfFieldAdaptedTimeOpt : DateTimeOffset option
           AutoExposureReadbackBuffer : VulkanBuffer
           mutable AutoExposureAdaptedTimeOpt : DateTimeOffset option
           mutable AutoExposureLuminanceAdaptedOpt : single option
@@ -3081,7 +3092,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
     static member private endTiming enabled (renderer : VulkanRenderer3d) =
         if enabled then VulkanContext.endTiming renderer.VulkanContext
 
-    static member private makeAtmosphereStruct (atmosphere : RenderAtmosphere) (lightningOpt : RenderLightning option) (fogColor : Color) (fogParams : Vector4) (fogHeight : Vector4) =
+    static member private makeAtmosphereStruct (atmosphere : RenderAtmosphere) (lightningOpt : RenderLightning option) (distanceFogColor : Color) (distanceFogParams : Vector4) (foggingHeight : Vector4) =
         let (lightningPosition, lightningBrightness, lightningColor) =
             match lightningOpt with
             | Some lightning ->
@@ -3131,9 +3142,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
              lightningPosition = lightningPosition,
              lightningColor = lightningColor,
              lightningBrightness = lightningBrightness,
-             fogColor = Vector4 (fogColor.R, fogColor.G, fogColor.B, fogColor.A),
-             fogParams = fogParams,
-             fogHeight = fogHeight)
+             distanceFogColor = Vector4 (distanceFogColor.R, distanceFogColor.G, distanceFogColor.B, distanceFogColor.A),
+             distanceFogParams = distanceFogParams,
+             foggingHeight = foggingHeight)
 
     static member private createPhysicallyBasedTerrainNormals (resolution : Vector2i) (positionsAndTexCoordses : struct (Vector3 * Vector2) array) =
         [|for y in 0 .. dec resolution.Y do
@@ -5178,11 +5189,11 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
     static member private beginPhysicallyBasedForwardSurfaces
         eyeCenter view projection lightCutoffMargin lightAmbientColor lightAmbientBrightness lightAmbientBoostCutoff lightAmbientBoostIntensity lightShadowSamples lightShadowBias lightShadowSampleScalar lightShadowExponent lightShadowExponents lightShadowDensity
-        fogEnabled fogType fogStart fogFinish fogDensity fogColor fogBaseHeight fogHeightFalloff ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
+        foggingBaseHeight foggingHeightFalloff distanceFogEnabled distanceFogType distanceFogStart distanceFogFinish distanceFogDensity distanceFogColor ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
         depthTexture colorTexture brdfTexture irradianceMap environmentFilterMap materialSamplers colorAttachments depthAttachment resolution renderPass pipeline context =
         PhysicallyBased.beginPhysicallyBasedForwardSurfaces
             eyeCenter view projection lightCutoffMargin lightAmbientColor lightAmbientBrightness lightAmbientBoostCutoff lightAmbientBoostIntensity lightShadowSamples lightShadowBias lightShadowSampleScalar lightShadowExponent lightShadowExponents lightShadowDensity
-            fogEnabled fogType fogStart fogFinish fogDensity fogColor fogBaseHeight fogHeightFalloff ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
+            foggingBaseHeight foggingHeightFalloff distanceFogEnabled distanceFogType distanceFogStart distanceFogFinish distanceFogDensity distanceFogColor ssvfEnabled ssvfIntensity ssvfSteps ssvfAsymmetry ssrrEnabled ssrrIntensity ssrrDetail ssrrRefinementsMax ssrrRayThickness ssrrDistanceCutoff ssrrDistanceCutoffMargin ssrrEdgeHorizontalMargin ssrrEdgeVerticalMargin shadowNear
             depthTexture colorTexture brdfTexture irradianceMap environmentFilterMap materialSamplers colorAttachments depthAttachment resolution renderPass pipeline context
 
     static member private renderPhysicallyBasedForwardSurfaces
@@ -7285,7 +7296,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // setup fogging textures and viewport
         VulkanRenderer3d.beginTiming "Fogging" topLevelRender renderer
         let ssvfEnabled = if renderer.RendererConfig.SsvfEnabled && renderer.LightingConfig.SsvfEnabled then 1 else 0
-        let fogHeightFalloff = if renderer.LightingConfig.FogThickness > 0.0f then 1.0f / renderer.LightingConfig.FogThickness else 0.0f
+        let foggingHeightFalloff = if renderer.LightingConfig.FoggingThickness > 0.0f then 1.0f / renderer.LightingConfig.FoggingThickness else 0.0f
         let fogAccumTexture =
 
             // but only when desired
@@ -7296,7 +7307,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite fogAccumTexture renderer.VulkanContext.RenderCommandBuffer
                 PhysicallyBased.drawPhysicallyBasedDeferredFogging3dSurface
                     eyeCenter view geometryProjection renderer.LightingConfig.LightCutoffMargin
-                    renderer.LightingConfig.FogVarianceOffset renderer.LightingConfig.FogVariance renderer.LightingConfig.FogVarianceScale renderer.LightingConfig.FogBaseHeight fogHeightFalloff
+                    renderer.LightingConfig.FoggingVarianceOffset renderer.LightingConfig.FoggingVariance renderer.LightingConfig.FoggingVarianceScale renderer.LightingConfig.FoggingBaseHeight foggingHeightFalloff
                     renderer.LightingConfig.SsvfIntensity renderer.LightingConfig.SsvfSteps renderer.LightingConfig.SsvfAsymmetry shadowNear
                     depthTexture shadowTextureArray shadowMapArray shadowCascades shadowVistas renderer.FogNoiseTexture lightMaps.Length renderer.LightingConfig.LightMapSingletonBlendMargin
                     lightOrigins lightDirections lightColors lightBrightnesses lightAttenuationLinears lightAttenuationQuadratics lightSpecularities lightCutoffs lightTypes lightRadii lightConeInners lightConeOuters lightDesireFogs lightShadowIndices (min lightIds.Length renderTasks.Lights.Count)
@@ -7422,7 +7433,6 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // run ssgi pass
         VulkanRenderer3d.beginTiming "Ssgi" topLevelRender renderer
         let ssgiEnabled = renderer.RendererConfig.SsgiEnabled && renderer.LightingConfig.SsgiEnabled
-        let ssgiTemporal = topLevelRender && ssgiEnabled && renderer.LightingConfig.SsgiTemporal
         let ssgiTexture =
 
             // but only when desired
@@ -7431,7 +7441,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 // render deferred ssgi, varying its noise by frame when it's to be accumulated over time
                 let ssgiResolution = renderer.GeometryViewport.SsgiResolution
                 let ssgiUnfilteredTexture = renderer.PhysicallyBasedAttachments.SsgiUnfilteredAttachment
-                let frameIndex = if ssgiTemporal then renderer.SsgiFrameIndex else 0
+                let frameIndex = if topLevelRender && renderer.LightingConfig.SsgiTemporal then renderer.SsgiFrameIndex else 0
                 Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite ssgiUnfilteredTexture renderer.VulkanContext.RenderCommandBuffer
                 PhysicallyBased.drawPhysicallyBasedDeferredSsgiSurface
                     eyeCenter view geometryProjection
@@ -7445,7 +7455,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
                 // accumulate unfiltered ssgi over time when desired so that history holds only traced samples
                 let ssgiAccumulatedTexture =
-                    if ssgiTemporal then
+                    if topLevelRender && renderer.LightingConfig.SsgiTemporal then
 
                         // discard history when the eye cuts to somewhere else since nothing in it would be reusable
                         let eyeForward = v3 view.M13 view.M23 view.M33
@@ -7507,13 +7517,12 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             else renderer.BlackTexture
 
         // discard ssgi history while it's not being accumulated so that stale history isn't used when it resumes
-        if topLevelRender && not ssgiTemporal then renderer.SsgiHistoryValid <- false
+        if topLevelRender && not (ssgiEnabled && renderer.LightingConfig.SsgiTemporal) then renderer.SsgiHistoryValid <- false
         VulkanRenderer3d.endTiming topLevelRender renderer
 
         // run ssrl pass
         VulkanRenderer3d.beginTiming "Ssrl" topLevelRender renderer
         let ssrlEnabled = renderer.RendererConfig.SsrlEnabled && renderer.LightingConfig.SsrlEnabled
-        let ssrlTemporal = topLevelRender && ssrlEnabled && renderer.LightingConfig.SsrlTemporal
         let ssrlTexture =
 
             // but only when desired
@@ -7521,7 +7530,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
 
                 // render deferred ssrl, jittering its march when it's to be accumulated over time
                 let (ssrlColorTexture, ssrlDistanceTexture) = renderer.PhysicallyBasedAttachments.SsrlAttachments
-                let jitterEnabled = if ssrlTemporal then 1 else 0
+                let jitterEnabled = if topLevelRender && renderer.LightingConfig.SsrlTemporal then 1 else 0
                 Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite ssrlColorTexture renderer.VulkanContext.RenderCommandBuffer
                 Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite ssrlDistanceTexture renderer.VulkanContext.RenderCommandBuffer
                 PhysicallyBased.drawPhysicallyBasedDeferredSsrlSurface
@@ -7537,7 +7546,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
                 Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead ssrlDistanceTexture renderer.VulkanContext.RenderCommandBuffer
 
                 // accumulate deferred ssrl over time when desired
-                if ssrlTemporal then
+                if topLevelRender && renderer.LightingConfig.SsrlTemporal then
 
                     // discard history when the eye cuts to somewhere else since nothing in it would be reusable
                     let eyeForward = v3 view.M13 view.M23 view.M33
@@ -7579,7 +7588,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             else renderer.BlackTexture
 
         // discard ssrl history while it's not being accumulated so that stale history isn't used when it resumes
-        if topLevelRender && not ssrlTemporal then renderer.SsrlHistoryValid <- false
+        if topLevelRender && not (ssrlEnabled && renderer.LightingConfig.SsrlTemporal) then renderer.SsrlHistoryValid <- false
         VulkanRenderer3d.endTiming topLevelRender renderer
 
         // setup coloring attachments
@@ -7615,12 +7624,12 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // deferred render composition quad to composition attachment, without the air's distance fog while the eye is
         // beneath water level
         let beneathWaterLevel = match underwaterOpt with Some water -> eyeCenter.Y < water.WaterLevel | None -> false
-        let fogEnabled = if renderer.LightingConfig.FogEnabled && not beneathWaterLevel then 1 else 0
-        let fogType = renderer.LightingConfig.FogType.Enumerate
-        let fogObstructionOpt = if renderer.LightingConfig.FogObstructing then renderer.ObstructionOpt else ValueNone
+        let distanceFogEnabled = if renderer.LightingConfig.DistanceFogEnabled && not beneathWaterLevel then 1 else 0
+        let distanceFogType = renderer.LightingConfig.DistanceFogType.Enumerate
+        let fogObstructionOpt = if renderer.LightingConfig.DistanceFogObstructing then renderer.ObstructionOpt else ValueNone
         PhysicallyBased.drawPhysicallyBasedDeferredCompositionSurface
-            eyeCenter view geometryProjection fogEnabled fogType renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity renderer.LightingConfig.FogColor
-            renderer.LightingConfig.FogVarianceOffset renderer.LightingConfig.FogVariance renderer.LightingConfig.FogVarianceScale renderer.LightingConfig.FogBaseHeight fogHeightFalloff fogObstructionOpt
+            eyeCenter view geometryProjection renderer.LightingConfig.FoggingVarianceOffset renderer.LightingConfig.FoggingVariance renderer.LightingConfig.FoggingVarianceScale renderer.LightingConfig.FoggingBaseHeight foggingHeightFalloff
+            distanceFogEnabled distanceFogType renderer.LightingConfig.DistanceFogStart renderer.LightingConfig.DistanceFogFinish renderer.LightingConfig.DistanceFogDensity renderer.LightingConfig.DistanceFogColor fogObstructionOpt
             depth2Texture userDefinedBufferTexture colorTexture fogAccumTexture renderer.FogNoiseTexture renderer.ObstructionColorTexture renderer.UnfilteredSampler renderer.NoiseSampler compositionTexture
             geometryResolution renderer.RenderPassIndex renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.DeferredCompositionPipeline renderer.VulkanContext
         VulkanRenderer3d.endTiming topLevelRender renderer
@@ -7628,9 +7637,9 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // attempt to render atmosphere, otherwise sky box, to composition attachment, fogging it as distance fog fogs
         // what's infinitely far away
         VulkanRenderer3d.beginTiming "Sky / Atmosphere" topLevelRender renderer
-        let skyFogColor = if fogEnabled = 1 then renderer.LightingConfig.FogColor else Color.Zero
-        let skyFogParams = v4 renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity (single fogType)
-        let skyFogHeight = v4 renderer.LightingConfig.FogBaseHeight fogHeightFalloff eyeCenter.Y 0.0f
+        let skyFogColor = if distanceFogEnabled = 1 then renderer.LightingConfig.DistanceFogColor else Color.Zero
+        let skyFogParams = v4 renderer.LightingConfig.DistanceFogStart renderer.LightingConfig.DistanceFogFinish renderer.LightingConfig.DistanceFogDensity (single distanceFogType)
+        let skyFogHeight = v4 renderer.LightingConfig.FoggingBaseHeight foggingHeightFalloff eyeCenter.Y 0.0f
         match VulkanRenderer3d.getLastAtmosphereOpt renderPass renderer with
         | Some atmosphere ->
             let lightningOpt = if topLevelRender then Seq.tryLast renderTasks.Lightnings else None
@@ -7661,7 +7670,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             VulkanRenderer3d.beginPhysicallyBasedForwardSurfaces
                 eyeCenter view geometryProjection renderer.LightingConfig.LightCutoffMargin lightAmbientColor lightAmbientBrightness renderer.LightingConfig.LightAmbientBoostCutoff renderer.LightingConfig.LightAmbientBoostIntensity
                 renderer.LightingConfig.LightShadowSamples renderer.LightingConfig.LightShadowBias renderer.LightingConfig.LightShadowSampleScalar renderer.LightingConfig.LightShadowExponents.X renderer.LightingConfig.LightShadowExponents renderer.LightingConfig.LightShadowDensity
-                fogEnabled fogType renderer.LightingConfig.FogStart renderer.LightingConfig.FogFinish renderer.LightingConfig.FogDensity renderer.LightingConfig.FogColor renderer.LightingConfig.FogBaseHeight fogHeightFalloff ssvfEnabled renderer.LightingConfig.SsvfIntensity forwardSsvfSteps renderer.LightingConfig.SsvfAsymmetry
+                renderer.LightingConfig.FoggingBaseHeight foggingHeightFalloff distanceFogEnabled distanceFogType renderer.LightingConfig.DistanceFogStart renderer.LightingConfig.DistanceFogFinish renderer.LightingConfig.DistanceFogDensity renderer.LightingConfig.DistanceFogColor ssvfEnabled renderer.LightingConfig.SsvfIntensity forwardSsvfSteps renderer.LightingConfig.SsvfAsymmetry
                 ssrrEnabled renderer.LightingConfig.SsrrIntensity renderer.LightingConfig.SsrrDetail renderer.LightingConfig.SsrrRefinementsMax renderer.LightingConfig.SsrrRayThickness renderer.LightingConfig.SsrrDistanceCutoff renderer.LightingConfig.SsrrDistanceCutoffMargin renderer.LightingConfig.SsrrEdgeHorizontalMargin renderer.LightingConfig.SsrrEdgeVerticalMargin shadowNear
                 depth2Texture colorTexture renderer.BrdfTexture lightMapFallback.IrradianceMap lightMapFallback.EnvironmentFilterMap renderer.MaterialSamplers [|depthTexture.ImageView; compositionTexture.ImageView|] depthBufferTexture.ImageView geometryResolution renderer.RenderPassIndex pipeline renderer.VulkanContext
 
@@ -7858,9 +7867,55 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // end bloom filter timing
         VulkanRenderer3d.endTiming topLevelRender renderer
 
-        // apply depth of field when desired
+        // apply depth of field adaptation to the top-level render when desired (step 1 of 2)
         VulkanRenderer3d.beginTiming "Depth Of Field" topLevelRender renderer
-        if topLevelRender && renderer.RendererConfig.DepthOfFieldEnabled && renderer.LightingConfig.DepthOfFieldEnabled then
+        let depthOfFieldEnabled = renderer.RendererConfig.DepthOfFieldEnabled && renderer.LightingConfig.DepthOfFieldEnabled
+        let depthOfFieldFocalDepthTexture = renderer.PhysicallyBasedAttachments.DepthOfFieldFocalDepthAttachment
+        if topLevelRender then
+
+            // adapt focal depth when desired
+            if depthOfFieldEnabled && renderer.LightingConfig.DepthOfFieldFocalType.IsDynamicFocalDistance then
+
+                // compute how far adaptation moves toward the sampled focal depth over the real time since it last
+                // adapted, so that focus adapts over time even while time is halted for editing
+                let (adaptedPreviously, focalAdaptation) =
+                    match renderer.DepthOfFieldAdaptedTimeOpt with
+                    | Some dateTimePrevious ->
+                        let timeDelta = renderer.DateTime - dateTimePrevious
+                        let timeDelta = max 0.0f (single timeDelta.TotalSeconds)
+                        let focalAdaptation = 1.0f - exp (-timeDelta * max 0.0f renderer.LightingConfig.DepthOfFieldFocalAdaptationSpeed)
+                        (true, focalAdaptation)
+                    | None -> (false, 1.0f)
+                renderer.DepthOfFieldAdaptedTimeOpt <- Some renderer.DateTime
+
+                // run depth-of-field adaptation pass from depth and focal depth textures to adaptation texture
+                let depthOfFieldAdaptationTexture = renderer.PhysicallyBasedAttachments.DepthOfFieldAdaptationAttachment
+                Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite depthOfFieldAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
+                PhysicallyBased.drawFilterDepthOfFieldAdaptationSurface
+                    renderer.LightingConfig.DepthOfFieldFocalPoint renderer.LightingConfig.DepthOfFieldFocalRadius
+                    (single geometryResolution.X / single (max geometryResolution.Y 1))
+                    adaptedPreviously focalAdaptation
+                    depthTexture depthOfFieldFocalDepthTexture renderer.UnfilteredSampler depthOfFieldAdaptationTexture v2iOne
+                    renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterDepthOfFieldAdaptationPipeline renderer.VulkanContext
+
+                // blit depth-of-field adaptation texture to focal depth texture
+                Texture.recordTransitionLayout ColorAttachmentWrite TransferSrc depthOfFieldAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
+                Texture.recordTransitionLayout ColorAttachmentRead TransferDst depthOfFieldFocalDepthTexture renderer.VulkanContext.RenderCommandBuffer
+                let bounds = VkRect2D (0, 0, 1u, 1u)
+                let mutable region = Hl.makeBlit false 0 0 0 0 bounds bounds
+                DeviceApi.vkCmdBlitImage (renderer.VulkanContext.RenderCommandBuffer, depthOfFieldAdaptationTexture.Image, TransferSrc.VkImageLayout, depthOfFieldFocalDepthTexture.Image, TransferDst.VkImageLayout, 1u, &&region, VkFilter.Nearest)
+                Texture.recordTransitionLayout TransferSrc ColorAttachmentRead depthOfFieldAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
+                Texture.recordTransitionLayout TransferDst ColorAttachmentRead depthOfFieldFocalDepthTexture renderer.VulkanContext.RenderCommandBuffer
+
+            // otherwise, forget adaptation so it starts afresh when next enabled
+            else renderer.DepthOfFieldAdaptedTimeOpt <- None
+
+        // end depth of field timing
+        VulkanRenderer3d.endTiming topLevelRender renderer
+
+        // apply depth of field when desired (step 2 of 2)
+        VulkanRenderer3d.beginTiming "Depth Of Field" topLevelRender renderer
+        if topLevelRender && depthOfFieldEnabled then
 
             // blit composition texture to color half filter 0 texture
             let colorHalf0Texture = renderer.PhysicallyBasedAttachments.ColorHalf0Attachment
@@ -7877,7 +7932,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             let colorHalf1Texture = renderer.PhysicallyBasedAttachments.ColorHalf1Attachment
             Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite colorHalf1Texture renderer.VulkanContext.RenderCommandBuffer
             PhysicallyBased.drawFilterGaussianDofSurface
-                (v2 (1.0f / single geometryResolution.X / 2.0f) 0.0f) renderer.LightingConfig.DepthOfFieldRadius
+                (v2 (1.0f / single geometryResolution.X / 2.0f) 0.0f) renderer.LightingConfig.DepthOfFieldBlurRadius
                 colorHalf0Texture.ImageView renderer.FilteredSampler colorHalf1Texture.ImageView (geometryResolution / 2)
                 renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterGaussianDofPipeline renderer.VulkanContext
             Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead colorHalf1Texture renderer.VulkanContext.RenderCommandBuffer
@@ -7885,7 +7940,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             // render color half filter 1 on the y
             Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite colorHalf0Texture renderer.VulkanContext.RenderCommandBuffer
             PhysicallyBased.drawFilterGaussianDofSurface
-                (v2 0.0f (1.0f / single geometryResolution.Y / 2.0f)) renderer.LightingConfig.DepthOfFieldRadius
+                (v2 0.0f (1.0f / single geometryResolution.Y / 2.0f)) renderer.LightingConfig.DepthOfFieldBlurRadius
                 colorHalf1Texture.ImageView renderer.FilteredSampler colorHalf0Texture.ImageView (geometryResolution / 2)
                 renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterGaussianDofPipeline renderer.VulkanContext
             Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead colorHalf0Texture renderer.VulkanContext.RenderCommandBuffer
@@ -7894,9 +7949,11 @@ type [<ReferenceEquality>] VulkanRenderer3d =
             let colorFull0Texture = renderer.PhysicallyBasedAttachments.ColorFull0Attachment
             Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite colorFull0Texture renderer.VulkanContext.RenderCommandBuffer
             PhysicallyBased.drawFilterDepthOfFieldSurface
-                eyeCenter view geometryProjection
-                renderer.LightingConfig.DepthOfFieldNearDistance renderer.LightingConfig.DepthOfFieldFarDistance renderer.LightingConfig.DepthOfFieldFocalType.Enumerate renderer.LightingConfig.DepthOfFieldFocalDistance renderer.LightingConfig.DepthOfFieldFocalPoint
-                depthTexture colorHalf0Texture compositionTexture renderer.UnfilteredSampler renderer.FilteredSampler colorFull0Texture geometryResolution
+                renderer.LightingConfig.DepthOfFieldFocalType.Enumerate
+                renderer.LightingConfig.DepthOfFieldNearStrength renderer.LightingConfig.DepthOfFieldFarStrength
+                renderer.LightingConfig.DepthOfFieldNearDistance renderer.LightingConfig.DepthOfFieldFarDistance renderer.LightingConfig.DepthOfFieldFocalDistance
+                renderer.LightingConfig.DepthOfFieldAperture
+                depthTexture depthOfFieldFocalDepthTexture colorHalf0Texture compositionTexture renderer.UnfilteredSampler renderer.FilteredSampler colorFull0Texture geometryResolution
                 renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterDepthOfFieldPipeline renderer.VulkanContext
             Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead colorFull0Texture renderer.VulkanContext.RenderCommandBuffer
 
@@ -7912,70 +7969,75 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         // end depth of field timing
         VulkanRenderer3d.endTiming topLevelRender renderer
 
-        // apply auto-exposure adaptation when desired
+        // apply auto-exposure adaptation to the top-level render when desired
         VulkanRenderer3d.beginTiming "Auto Exposure" topLevelRender renderer
-        let autoExposureEnabled = topLevelRender && renderer.RendererConfig.AutoExposureEnabled && renderer.LightingConfig.AutoExposureEnabled
+        let autoExposureEnabled = renderer.RendererConfig.AutoExposureEnabled && renderer.LightingConfig.AutoExposureEnabled
         let autoExposureLuminanceTexture = renderer.PhysicallyBasedAttachments.AutoExposureLuminanceAttachment
-        if autoExposureEnabled then
+        if topLevelRender then
 
-            // run auto-exposure metering pass from composition texture to auto-exposure metering texture
-            let autoExposureMeteringTexture = renderer.PhysicallyBasedAttachments.AutoExposureMeteringAttachment
-            let autoExposureMeteringResolution = v2iDup Constants.Render.AutoExposureMeteringResolution
-            Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite autoExposureMeteringTexture renderer.VulkanContext.RenderCommandBuffer
-            PhysicallyBased.drawFilterAutoExposureMeteringSurface
-                compositionTexture renderer.FilteredSampler autoExposureMeteringTexture autoExposureMeteringResolution
-                renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterAutoExposureMeteringPipeline renderer.VulkanContext
-            Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead autoExposureMeteringTexture renderer.VulkanContext.RenderCommandBuffer
+            // adapt luminance when desired
+            if autoExposureEnabled then
 
-            // read back the adapted and metered luminances copied when this frame in flight was last rendered, which the
-            // device has finished writing since this frame began by awaiting it
-            if renderer.AutoExposureAdaptedTimeOpt.IsSome then
-                let logLuminances = VulkanBuffer.downloadValue<Vector2> renderer.AutoExposureReadbackBuffer renderer.VulkanContext
-                renderer.AutoExposureLuminanceAdaptedOpt <- Some (MathF.Pow (2.0f, logLuminances.X))
-                renderer.AutoExposureLuminanceOpt <- Some (MathF.Pow (2.0f, logLuminances.Y))
+                // run auto-exposure metering pass from composition texture to auto-exposure metering texture
+                let autoExposureMeteringTexture = renderer.PhysicallyBasedAttachments.AutoExposureMeteringAttachment
+                let autoExposureMeteringResolution = v2iDup Constants.Render.AutoExposureMeteringResolution
+                Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite autoExposureMeteringTexture renderer.VulkanContext.RenderCommandBuffer
+                PhysicallyBased.drawFilterAutoExposureMeteringSurface
+                    compositionTexture renderer.FilteredSampler autoExposureMeteringTexture autoExposureMeteringResolution
+                    renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterAutoExposureMeteringPipeline renderer.VulkanContext
+                Texture.recordTransitionLayout ColorAttachmentWrite ColorAttachmentRead autoExposureMeteringTexture renderer.VulkanContext.RenderCommandBuffer
 
-            // compute how far adaptation moves toward the metered luminance over the real time since it last adapted,
-            // so that what's shown adapts over time even while time is halted for editing
-            let (adaptedPreviously, lightAdaptation, darkAdaptation) =
-                match renderer.AutoExposureAdaptedTimeOpt with
-                | Some dateTimePrevious ->
-                    let timeDelta = renderer.DateTime - dateTimePrevious
-                    let timeDelta = max 0.0f (single timeDelta.TotalSeconds)
-                    let lightAdaptation = 1.0f - exp (-timeDelta * max 0.0f renderer.LightingConfig.AutoExposureLightAdaptationSpeed)
-                    let darkAdaptation = 1.0f - exp (-timeDelta * max 0.0f renderer.LightingConfig.AutoExposureDarkAdaptationSpeed)
-                    (true, lightAdaptation, darkAdaptation)
-                | None -> (false, 1.0f, 1.0f)
-            renderer.AutoExposureAdaptedTimeOpt <- Some renderer.DateTime
+                // read back the adapted and metered luminances copied when this frame in flight was last rendered,
+                // which the device has finished writing since this frame began by awaiting it
+                if renderer.AutoExposureAdaptedTimeOpt.IsSome then
+                    let logLuminances = VulkanBuffer.downloadValue<Vector2> renderer.AutoExposureReadbackBuffer renderer.VulkanContext
+                    renderer.AutoExposureLuminanceAdaptedOpt <- Some (MathF.Pow (2.0f, logLuminances.X))
+                    renderer.AutoExposureLuminanceOpt <- Some (MathF.Pow (2.0f, logLuminances.Y))
 
-            // run auto-exposure adaptation pass from metering and luminance textures to adaptation texture
-            let autoExposureAdaptationTexture = renderer.PhysicallyBasedAttachments.AutoExposureAdaptationAttachment
-            Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite autoExposureAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
-            PhysicallyBased.drawFilterAutoExposureAdaptationSurface
-                renderer.LightingConfig.AutoExposureCenterWeighted (single geometryResolution.X / single (max geometryResolution.Y 1))
-                renderer.LightingConfig.AutoExposurePercentileMin renderer.LightingConfig.AutoExposurePercentileMax
-                adaptedPreviously lightAdaptation darkAdaptation
-                autoExposureMeteringTexture autoExposureLuminanceTexture renderer.UnfilteredSampler autoExposureAdaptationTexture v2iOne
-                renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterAutoExposureAdaptationPipeline renderer.VulkanContext
+                // compute how far adaptation moves toward the metered luminance over the real time since it last
+                // adapted, so that what's shown adapts over time even while time is halted for editing
+                let (adaptedPreviously, lightAdaptation, darkAdaptation) =
+                    match renderer.AutoExposureAdaptedTimeOpt with
+                    | Some dateTimePrevious ->
+                        let timeDelta = renderer.DateTime - dateTimePrevious
+                        let timeDelta = max 0.0f (single timeDelta.TotalSeconds)
+                        let lightAdaptation = 1.0f - exp (-timeDelta * max 0.0f renderer.LightingConfig.AutoExposureLightAdaptationSpeed)
+                        let darkAdaptation = 1.0f - exp (-timeDelta * max 0.0f renderer.LightingConfig.AutoExposureDarkAdaptationSpeed)
+                        (true, lightAdaptation, darkAdaptation)
+                    | None -> (false, 1.0f, 1.0f)
+                renderer.AutoExposureAdaptedTimeOpt <- Some renderer.DateTime
 
-            // blit auto-exposure adaptation texture to luminance texture
-            Texture.recordTransitionLayout ColorAttachmentWrite TransferSrc autoExposureAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
-            Texture.recordTransitionLayout ColorAttachmentRead TransferDst autoExposureLuminanceTexture renderer.VulkanContext.RenderCommandBuffer
-            let bounds = VkRect2D (0, 0, 1u, 1u)
-            let mutable region = Hl.makeBlit false 0 0 0 0 bounds bounds
-            DeviceApi.vkCmdBlitImage (renderer.VulkanContext.RenderCommandBuffer, autoExposureAdaptationTexture.Image, TransferSrc.VkImageLayout, autoExposureLuminanceTexture.Image, TransferDst.VkImageLayout, 1u, &&region, VkFilter.Nearest)
+                // run auto-exposure adaptation pass from metering and luminance textures to adaptation texture
+                let autoExposureAdaptationTexture = renderer.PhysicallyBasedAttachments.AutoExposureAdaptationAttachment
+                Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite autoExposureAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
+                PhysicallyBased.drawFilterAutoExposureAdaptationSurface
+                    renderer.LightingConfig.AutoExposureCenterWeighted (single geometryResolution.X / single (max geometryResolution.Y 1))
+                    renderer.LightingConfig.AutoExposurePercentileMin renderer.LightingConfig.AutoExposurePercentileMax
+                    adaptedPreviously lightAdaptation darkAdaptation
+                    autoExposureMeteringTexture autoExposureLuminanceTexture renderer.UnfilteredSampler autoExposureAdaptationTexture v2iOne
+                    renderer.FullScreenGeometry renderer.PhysicallyBasedPipelines.FilterAutoExposureAdaptationPipeline renderer.VulkanContext
 
-            // copy auto-exposure adaptation texture to readback buffer for reading back next frame
-            Hl.recordCopyImageToBuffer
-                renderer.VulkanContext.RenderCommandBuffer 1 1 0 0
-                autoExposureAdaptationTexture.Image 0UL renderer.AutoExposureReadbackBuffer.VkBuffer
-            Texture.recordTransitionLayout TransferSrc ColorAttachmentRead autoExposureAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
-            Texture.recordTransitionLayout TransferDst ColorAttachmentRead autoExposureLuminanceTexture renderer.VulkanContext.RenderCommandBuffer
+                // blit auto-exposure adaptation texture to luminance texture
+                Texture.recordTransitionLayout ColorAttachmentWrite TransferSrc autoExposureAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
+                Texture.recordTransitionLayout ColorAttachmentRead TransferDst autoExposureLuminanceTexture renderer.VulkanContext.RenderCommandBuffer
+                let bounds = VkRect2D (0, 0, 1u, 1u)
+                let mutable region = Hl.makeBlit false 0 0 0 0 bounds bounds
+                DeviceApi.vkCmdBlitImage (renderer.VulkanContext.RenderCommandBuffer, autoExposureAdaptationTexture.Image, TransferSrc.VkImageLayout, autoExposureLuminanceTexture.Image, TransferDst.VkImageLayout, 1u, &&region, VkFilter.Nearest)
 
-        // otherwise, forget adaptation in the top-level render so it starts afresh when next enabled
-        elif topLevelRender then
-            renderer.AutoExposureAdaptedTimeOpt <- None
-            renderer.AutoExposureLuminanceAdaptedOpt <- None
-            renderer.AutoExposureLuminanceOpt <- None
+                // copy auto-exposure adaptation texture to readback buffer for reading back next frame
+                Hl.recordCopyImageToBuffer
+                    renderer.VulkanContext.RenderCommandBuffer 1 1 0 0
+                    autoExposureAdaptationTexture.Image 0UL renderer.AutoExposureReadbackBuffer.VkBuffer
+                Texture.recordTransitionLayout TransferSrc ColorAttachmentRead autoExposureAdaptationTexture renderer.VulkanContext.RenderCommandBuffer
+                Texture.recordTransitionLayout TransferDst ColorAttachmentRead autoExposureLuminanceTexture renderer.VulkanContext.RenderCommandBuffer
+
+            // otherwise, forget adaptation so it starts afresh when next enabled
+            else
+                renderer.AutoExposureAdaptedTimeOpt <- None
+                renderer.AutoExposureLuminanceAdaptedOpt <- None
+                renderer.AutoExposureLuminanceOpt <- None
+
+        // end auto-exposure adaptation timing
         VulkanRenderer3d.endTiming topLevelRender renderer
 
         // run tone-mapping pass
@@ -7984,7 +8046,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
         Texture.recordTransitionLayout ColorAttachmentRead ColorAttachmentWrite toneMappingTexture renderer.VulkanContext.RenderCommandBuffer
         PhysicallyBased.drawFilterToneMappingSurface
             renderer.LightingConfig.LightExposure
-            autoExposureEnabled renderer.LightingConfig.AutoExposureStrength renderer.LightingConfig.AutoExposureReference
+            (topLevelRender && autoExposureEnabled) renderer.LightingConfig.AutoExposureStrength renderer.LightingConfig.AutoExposureReference
             renderer.LightingConfig.AutoExposureScalarMin renderer.LightingConfig.AutoExposureScalarMax
             renderer.LightingConfig.ToneMapType renderer.LightingConfig.ToneMapSlope renderer.LightingConfig.ToneMapOffset
             renderer.LightingConfig.ToneMapPower renderer.LightingConfig.ToneMapSaturation renderer.LightingConfig.ToneMapWhitePoint
@@ -8700,6 +8762,7 @@ type [<ReferenceEquality>] VulkanRenderer3d =
               LightShadowConfigChanged = false
               RendererConfig = Renderer3dConfig.defaultConfig
               RendererConfigChanged = false
+              DepthOfFieldAdaptedTimeOpt = None
               AutoExposureReadbackBuffer = autoExposureReadbackBuffer
               AutoExposureAdaptedTimeOpt = None
               AutoExposureLuminanceAdaptedOpt = None

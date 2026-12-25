@@ -1679,14 +1679,14 @@ module WorldImGui =
                 let mutable cloudCoverage = weatherState.CloudCoverage
                 let mutable cloudDiffusion = weatherState.CloudDiffusion
                 let mutable cloudEvolution = weatherState.CloudEvolution
-                let mutable fogColor = let color = weatherState.FogColor in color.V4
-                let mutable fogDensity = weatherState.FogDensity
-                let mutable fogFinish = weatherState.FogFinish
-                let mutable fogStart = weatherState.FogStart
-                let mutable fogThickness = weatherState.FogThickness
-                let mutable fogType = weatherState.FogType.Enumerate
-                let mutable fogVariance = weatherState.FogVariance
-                let mutable fogVarianceScale = weatherState.FogVarianceScale
+                let mutable distanceFogColor = let color = weatherState.DistanceFogColor in color.V4
+                let mutable distanceFogDensity = weatherState.DistanceFogDensity
+                let mutable distanceFogFinish = weatherState.DistanceFogFinish
+                let mutable distanceFogStart = weatherState.DistanceFogStart
+                let mutable distanceFogType = weatherState.DistanceFogType.Enumerate
+                let mutable foggingThickness = weatherState.FoggingThickness
+                let mutable foggingVariance = weatherState.FoggingVariance
+                let mutable foggingVarianceScale = weatherState.FoggingVarianceScale
                 let mutable lightningFrequency = weatherState.LightningFrequency
                 let mutable rain = weatherState.Rain
                 let mutable shorePeriodSeconds = weatherState.ShorePeriod.SecondsF
@@ -1706,17 +1706,17 @@ module WorldImGui =
                     weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Cloud Coverage", &cloudCoverage, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Cloud Diffusion", &cloudDiffusion, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Cloud Evolution", &cloudEvolution, 0.0f, 4.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    weatherEdited <- ImGui.ColorEdit4 (ImGui.LabelLeft "Fog Color", &fogColor) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    if fogType <> LinearFog.Enumerate then
-                        weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fog Density", &fogDensity, 0.0f, 0.1f, "%.4f") || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    if fogType = LinearFog.Enumerate then
-                        weatherEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Finish", &fogFinish, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    if fogType = LinearFog.Enumerate then
-                        weatherEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Start", &fogStart, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    weatherEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Thickness", &fogThickness, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    weatherEdited <- ImGui.Combo (ImGui.LabelLeft "Fog Type", &fogType, FogType.Names, FogType.Names.Length) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fog Variance", &fogVariance, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fog Variance Scale", &fogVarianceScale, 1.0f, 512.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.ColorEdit4 (ImGui.LabelLeft "Distance Fog Color", &distanceFogColor) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if distanceFogType <> LinearFog.Enumerate then
+                        weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Distance Fog Density", &distanceFogDensity, 0.0f, 0.1f, "%.4f") || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if distanceFogType = LinearFog.Enumerate then
+                        weatherEdited <- ImGui.InputFloat (ImGui.LabelLeft "Distance Fog Finish", &distanceFogFinish, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if distanceFogType = LinearFog.Enumerate then
+                        weatherEdited <- ImGui.InputFloat (ImGui.LabelLeft "Distance Fog Start", &distanceFogStart, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.Combo (ImGui.LabelLeft "Distance Fog Type", &distanceFogType, DistanceFogType.Names, DistanceFogType.Names.Length) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fogging Thickness", &foggingThickness, 1.0f, 10.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fogging Variance", &foggingVariance, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fogging Variance Scale", &foggingVarianceScale, 1.0f, 512.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Lightning Frequency", &lightningFrequency, 0.0f, 20.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Rain", &rain, 0.0f, 1.0f) || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     weatherEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Shore Period", &shorePeriodSeconds, single Constants.Water.ShorePeriodSecondsMin, 16.0f, "%.1f") || weatherEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -1738,14 +1738,14 @@ module WorldImGui =
                         { CloudCoverage = cloudCoverage
                           CloudDiffusion = cloudDiffusion
                           CloudEvolution = cloudEvolution
-                          FogColor = Color fogColor
-                          FogDensity = fogDensity
-                          FogFinish = fogFinish
-                          FogStart = fogStart
-                          FogThickness = max fogThickness 0.0f
-                          FogType = FogType.makeFromEnumeration fogType
-                          FogVariance = fogVariance
-                          FogVarianceScale = fogVarianceScale
+                          DistanceFogColor = Color distanceFogColor
+                          DistanceFogDensity = distanceFogDensity
+                          DistanceFogFinish = distanceFogFinish
+                          DistanceFogStart = distanceFogStart
+                          DistanceFogType = DistanceFogType.makeFromEnumeration distanceFogType
+                          FoggingThickness = max foggingThickness 0.0f
+                          FoggingVariance = foggingVariance
+                          FoggingVarianceScale = foggingVarianceScale
                           LightningFrequency = lightningFrequency
                           Rain = rain
                           ShorePeriod =
@@ -1900,17 +1900,17 @@ module WorldImGui =
                 let mutable toneMapWhitePoint = lighting3dConfig.ToneMapWhitePoint
                 let mutable colorGradeStrength = lighting3dConfig.ColorGradeStrength
                 let mutable colorGradeLut = lighting3dConfig.ColorGradeLut
-                let mutable fogEnabled = lighting3dConfig.FogEnabled
-                let mutable fogType = lighting3dConfig.FogType.Enumerate
-                let mutable fogStart = lighting3dConfig.FogStart
-                let mutable fogFinish = lighting3dConfig.FogFinish
-                let mutable fogDensity = lighting3dConfig.FogDensity
-                let mutable fogColor = let color = lighting3dConfig.FogColor in color.V4
-                let mutable fogVariance = lighting3dConfig.FogVariance
-                let mutable fogVarianceScale = lighting3dConfig.FogVarianceScale
-                let mutable fogBaseHeight = lighting3dConfig.FogBaseHeight
-                let mutable fogThickness = lighting3dConfig.FogThickness
-                let mutable fogObstructing = lighting3dConfig.FogObstructing
+                let mutable foggingVariance = lighting3dConfig.FoggingVariance
+                let mutable foggingVarianceScale = lighting3dConfig.FoggingVarianceScale
+                let mutable foggingBaseHeight = lighting3dConfig.FoggingBaseHeight
+                let mutable foggingThickness = lighting3dConfig.FoggingThickness
+                let mutable distanceFogEnabled = lighting3dConfig.DistanceFogEnabled
+                let mutable distanceFogType = lighting3dConfig.DistanceFogType.Enumerate
+                let mutable distanceFogStart = lighting3dConfig.DistanceFogStart
+                let mutable distanceFogFinish = lighting3dConfig.DistanceFogFinish
+                let mutable distanceFogDensity = lighting3dConfig.DistanceFogDensity
+                let mutable distanceFogColor = let color = lighting3dConfig.DistanceFogColor in color.V4
+                let mutable distanceFogObstructing = lighting3dConfig.DistanceFogObstructing
                 let mutable decalsEnabled = lighting3dConfig.DecalsEnabled
                 let mutable sssEnabled = lighting3dConfig.SssEnabled
                 let mutable ssaoEnabled = lighting3dConfig.SsaoEnabled
@@ -1962,12 +1962,17 @@ module WorldImGui =
                 let mutable bloomKarisAverageEnabled = lighting3dConfig.BloomKarisAverageEnabled
                 let mutable bloomFilterRadius = lighting3dConfig.BloomFilterRadius
                 let mutable depthOfFieldEnabled = lighting3dConfig.DepthOfFieldEnabled
+                let mutable depthOfFieldFocalType = lighting3dConfig.DepthOfFieldFocalType.Enumerate
+                let mutable depthOfFieldBlurRadius = lighting3dConfig.DepthOfFieldBlurRadius
+                let mutable depthOfFieldNearStrength = lighting3dConfig.DepthOfFieldNearStrength
+                let mutable depthOfFieldFarStrength = lighting3dConfig.DepthOfFieldFarStrength
                 let mutable depthOfFieldNearDistance = lighting3dConfig.DepthOfFieldNearDistance
                 let mutable depthOfFieldFarDistance = lighting3dConfig.DepthOfFieldFarDistance
-                let mutable depthOfFieldRadius = lighting3dConfig.DepthOfFieldRadius
-                let mutable depthOfFieldFocalType = lighting3dConfig.DepthOfFieldFocalType.Enumerate
                 let mutable depthOfFieldFocalDistance = lighting3dConfig.DepthOfFieldFocalDistance
+                let mutable depthOfFieldAperture = lighting3dConfig.DepthOfFieldAperture
                 let mutable depthOfFieldFocalPoint = lighting3dConfig.DepthOfFieldFocalPoint
+                let mutable depthOfFieldFocalRadius = lighting3dConfig.DepthOfFieldFocalRadius
+                let mutable depthOfFieldFocalAdaptationSpeed = lighting3dConfig.DepthOfFieldFocalAdaptationSpeed
                 let mutable chromaticAberrationEnabled = lighting3dConfig.ChromaticAberrationEnabled
                 let mutable chromaticAberrationChannelOffsets = lighting3dConfig.ChromaticAberrationChannelOffsets
                 let mutable chromaticAberrationFocalPoint = lighting3dConfig.ChromaticAberrationFocalPoint
@@ -2025,20 +2030,21 @@ module WorldImGui =
                     if colorGradeLutEdited then
                         colorGradeLut <- colorGradeLut' :?> Image AssetTag
                         lighting3dEdited <- true
+                if ImGui.CollapsingHeader "Fogging" then
+                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fogging Variance", &foggingVariance, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fogging Variance Scale", &foggingVarianceScale, 1.0f, 512.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fogging Base Height", &foggingBaseHeight, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fogging Thickness", &foggingThickness, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.CollapsingHeader "Distance Fog" then
-                    lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Fog Enabled", &fogEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.Combo (ImGui.LabelLeft "Fog Type", &fogType, FogType.Names, FogType.Names.Length) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    if fogType = LinearFog.Enumerate then
-                        lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Start", &fogStart, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                        lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Finish", &fogFinish, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Distance Fog Enabled", &distanceFogEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.Combo (ImGui.LabelLeft "Distance Fog Type", &distanceFogType, DistanceFogType.Names, DistanceFogType.Names.Length) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    if distanceFogType = LinearFog.Enumerate then
+                        lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Distance Fog Start", &distanceFogStart, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Distance Fog Finish", &distanceFogFinish, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     else
-                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fog Density", &fogDensity, 0.0f, 0.1f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.ColorEdit4 (ImGui.LabelLeft "Fog Color", &fogColor) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fog Variance", &fogVariance, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Fog Variance Scale", &fogVarianceScale, 1.0f, 512.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Base Height", &fogBaseHeight, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.InputFloat (ImGui.LabelLeft "Fog Thickness", &fogThickness, 1.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Fog Obstructing", &fogObstructing) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Distance Fog Density", &distanceFogDensity, 0.0f, 0.1f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.ColorEdit4 (ImGui.LabelLeft "Distance Fog Color", &distanceFogColor) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Distance Fog Obstructing", &distanceFogObstructing) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.CollapsingHeader "Decals" then
                     lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Decals Enabled", &decalsEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.CollapsingHeader "Sub-Surface Scattering" then
@@ -2099,14 +2105,19 @@ module WorldImGui =
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Bloom Filter Radius", &bloomFilterRadius, 0.0f, 0.01f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.CollapsingHeader "Depth of Field" then
                     lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Depth of Field Enabled", &depthOfFieldEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Near Distance", &depthOfFieldNearDistance, 0.0f, 128.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Far Distance", &depthOfFieldFarDistance, 0.0f, 128.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Radius", &depthOfFieldRadius, 0.0f, 20.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.Combo (ImGui.LabelLeft "Depth of Field Focal Type", &depthOfFieldFocalType, FocalType.Names, FocalType.Names.Length) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Blur Radius", &depthOfFieldBlurRadius, 0.0f, 20.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     if depthOfFieldFocalType = StaticFocalDistance.Enumerate then
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Near Strength", &depthOfFieldNearStrength, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Far Strength", &depthOfFieldFarStrength, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Near Distance", &depthOfFieldNearDistance, 0.0f, 128.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Far Distance", &depthOfFieldFarDistance, 0.0f, 128.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                         lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Focal Distance", &depthOfFieldFocalDistance, 0.0f, 64.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     elif depthOfFieldFocalType = DynamicFocalDistance.Enumerate then
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Aperture", &depthOfFieldAperture, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                         lighting3dEdited <- ImGui.SliderFloat2 (ImGui.LabelLeft "Depth of Field Focal Point", &depthOfFieldFocalPoint, -0.5f, 0.5f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Focal Radius", &depthOfFieldFocalRadius, 0.0f, 0.5f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                        lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Depth of Field Focal Adaptation Speed", &depthOfFieldFocalAdaptationSpeed, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.CollapsingHeader "Chromatic Aberration" then
                     lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Chromatic Aberration Enabled", &chromaticAberrationEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderFloat3 (ImGui.LabelLeft "Chromatic Aberration Channel Offsets", &chromaticAberrationChannelOffsets, -0.02f, 0.02f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -2143,18 +2154,18 @@ module WorldImGui =
                           ToneMapWhitePoint = toneMapWhitePoint
                           ColorGradeStrength = colorGradeStrength
                           ColorGradeLut = colorGradeLut
-                          FogEnabled = fogEnabled
-                          FogType = FogType.makeFromEnumeration fogType
-                          FogStart = fogStart
-                          FogFinish = fogFinish
-                          FogDensity = fogDensity
-                          FogColor = Color fogColor
-                          FogVariance = fogVariance
-                          FogVarianceScale = fogVarianceScale
-                          FogVarianceOffset = lighting3dConfig.FogVarianceOffset
-                          FogBaseHeight = fogBaseHeight
-                          FogThickness = max fogThickness 0.0f
-                          FogObstructing = fogObstructing
+                          FoggingVariance = foggingVariance
+                          FoggingVarianceScale = foggingVarianceScale
+                          FoggingVarianceOffset = lighting3dConfig.FoggingVarianceOffset
+                          FoggingBaseHeight = foggingBaseHeight
+                          FoggingThickness = max foggingThickness 0.0f
+                          DistanceFogEnabled = distanceFogEnabled
+                          DistanceFogType = DistanceFogType.makeFromEnumeration distanceFogType
+                          DistanceFogStart = distanceFogStart
+                          DistanceFogFinish = distanceFogFinish
+                          DistanceFogDensity = distanceFogDensity
+                          DistanceFogColor = Color distanceFogColor
+                          DistanceFogObstructing = distanceFogObstructing
                           DecalsEnabled = decalsEnabled
                           SssEnabled = sssEnabled
                           SsaoEnabled = ssaoEnabled
@@ -2206,12 +2217,17 @@ module WorldImGui =
                           BloomKarisAverageEnabled = bloomKarisAverageEnabled
                           BloomFilterRadius = bloomFilterRadius
                           DepthOfFieldEnabled = depthOfFieldEnabled
+                          DepthOfFieldFocalType = FocalType.makeFromEnumeration depthOfFieldFocalType
+                          DepthOfFieldBlurRadius = depthOfFieldBlurRadius
+                          DepthOfFieldNearStrength = depthOfFieldNearStrength
+                          DepthOfFieldFarStrength = depthOfFieldFarStrength
                           DepthOfFieldNearDistance = depthOfFieldNearDistance
                           DepthOfFieldFarDistance = depthOfFieldFarDistance
-                          DepthOfFieldRadius = depthOfFieldRadius
-                          DepthOfFieldFocalType = FocalType.makeFromEnumeration depthOfFieldFocalType
                           DepthOfFieldFocalDistance = depthOfFieldFocalDistance
+                          DepthOfFieldAperture = depthOfFieldAperture
                           DepthOfFieldFocalPoint = depthOfFieldFocalPoint
+                          DepthOfFieldFocalRadius = depthOfFieldFocalRadius
+                          DepthOfFieldFocalAdaptationSpeed = depthOfFieldFocalAdaptationSpeed
                           ChromaticAberrationEnabled = chromaticAberrationEnabled
                           ChromaticAberrationChannelOffsets = chromaticAberrationChannelOffsets
                           ChromaticAberrationFocalPoint = chromaticAberrationFocalPoint }

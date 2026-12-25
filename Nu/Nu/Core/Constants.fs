@@ -10,7 +10,6 @@ open System.Collections.Frozen
 open System.Configuration
 open System.Diagnostics
 open System.Numerics
-open SDL
 open Prime
 open Nu
 
@@ -368,18 +367,18 @@ module Render =
     let [<Literal>] ToneMapSaturationDefault = 1.0f
     let [<Literal>] ToneMapWhitePointDefault = 4.0f
     let [<Literal>] ColorGradeStrengthDefault = 0.0f
-    let [<Literal>] FogEnabledDefault = false
-    let [<Uniform>] FogTypeDefault = LinearFog
-    let [<Literal>] FogStartDefault = 8.0f
-    let [<Literal>] FogFinishDefault = 128.0f
-    let [<Literal>] FogDensityDefault = 0.01f
-    let [<Uniform>] FogColorDefault = Color.Gray.WithA 0.5f
-    let [<Literal>] FogVarianceDefault = 0.0f // how far fog's density varies, from 0 to 1, with 0 keeping it uniform
-    let [<Literal>] FogVarianceScaleDefault = 96.0f // the span over which fog's variance repeats
-    let [<Uniform>] FogVarianceOffsetDefault = v3Zero // the offset of fog's variance in world space
-    let [<Literal>] FogBaseHeightDefault = 0.0f // the height at which distance fog has its full density
-    let [<Literal>] FogThicknessDefault = 0.0f // the height over which fog thins, 0 keeping it uniform
-    let [<Literal>] FogObstructingDefault = false // whether distance fog gathers only in air open to the sky
+    let [<Literal>] FoggingVarianceDefault = 0.0f
+    let [<Literal>] FoggingVarianceScaleDefault = 96.0f
+    let [<Uniform>] FoggingVarianceOffsetDefault = v3Zero
+    let [<Literal>] FoggingBaseHeightDefault = 0.0f
+    let [<Literal>] FoggingThicknessDefault = 0.0f
+    let [<Literal>] DistanceFogEnabledDefault = false
+    let [<Uniform>] DistanceFogTypeDefault = LinearFog
+    let [<Literal>] DistanceFogStartDefault = 8.0f
+    let [<Literal>] DistanceFogFinishDefault = 128.0f
+    let [<Literal>] DistanceFogDensityDefault = 0.01f
+    let [<Uniform>] DistanceFogColorDefault = Color.Gray.WithA 0.5f
+    let [<Literal>] DistanceFogObstructingDefault = false
     let [<Literal>] DecalsEnabledGlobalDefault = true
     let [<Literal>] DecalsEnabledLocalDefault = true
     let [<Literal>] SssEnabledGlobalDefault = true
@@ -454,12 +453,17 @@ module Render =
     let [<Literal>] BloomFilterRadiusDefault = 0.004f
     let [<Literal>] DepthOfFieldEnabledGlobalDefault = true
     let [<Literal>] DepthOfFieldEnabledLocalDefault = false
+    let [<Uniform>] DepthOfFieldFocalTypeDefault = StaticFocalDistance
+    let [<Literal>] DepthOfFieldBlurRadiusDefault = 4.0f
+    let [<Literal>] DepthOfFieldNearStrengthDefault = 2.0f
+    let [<Literal>] DepthOfFieldFarStrengthDefault = 1.0f
     let [<Literal>] DepthOfFieldNearDistanceDefault = 0.0f
     let [<Literal>] DepthOfFieldFarDistanceDefault = 64.0f
-    let [<Literal>] DepthOfFieldRadiusDefault = 8.0f
-    let [<Uniform>] DepthOfFieldFocalTypeDefault = StaticFocalDistance
     let [<Literal>] DepthOfFieldFocalDistanceDefault = 0.4f
+    let [<Literal>] DepthOfFieldApertureDefault = 0.5f
     let [<Uniform>] DepthOfFieldFocalPointDefault = Vector2.Zero
+    let [<Literal>] DepthOfFieldFocalRadiusDefault = 0.05f
+    let [<Literal>] DepthOfFieldFocalAdaptationSpeedDefault = 5.0f
     let [<Literal>] SmaaEnabledDefault = true
     let [<Uniform>] SmaaEdgeDetectionDefault = PredicatedEdgeDetection
     let [<Literal>] SmaaThresholdDefault = 0.1f // the gamma-encoded luma contrast at which a luma edge is detected
@@ -527,7 +531,7 @@ module Environment =
     let [<Literal>] LightningGroundSearch = 4000.0f // the depth below a bolt's top searched for the ground it strikes
     let [<Literal>] LightningGroundFallback = 200.0f // the depth below the eye at which a bolt ends when it finds no ground
     let [<Literal>] LightningInstanceCount = 240 // NOTE: must match the segments and branches in Lightning.vert.
-    let [<Literal>] FogVarianceRise = 0.4f // how quickly fog's variance evolves as it drifts
+    let [<Literal>] FoggingVarianceRise = 0.4f // how quickly fog's variance evolves as it drifts
     let [<Literal>] SkyBrightnessDefault = 1.0f // scales the light that the sky scatters, its clouds included
     let [<Literal>] SunBrightnessDefault = 3.0f // lights the sky and the sun light, as bright as a light by default
     let [<Literal>] MoonBrightnessDefault = 0.025f // a full moon's, 1/120 of the sun's, so nights are dark but visible
@@ -763,6 +767,7 @@ module Paths =
     let [<Literal>] FilterBloomDownSampleShaderFilePath = "Assets/Default/FilterBloomDownSample"
     let [<Literal>] FilterBloomUpSampleShaderFilePath = "Assets/Default/FilterBloomUpSample"
     let [<Literal>] FilterBloomApplyShaderFilePath = "Assets/Default/FilterBloomApply"
+    let [<Literal>] FilterDepthOfFieldAdaptationShaderFilePath = "Assets/Default/FilterDepthOfFieldAdaptation"
     let [<Literal>] FilterDepthOfFieldShaderFilePath = "Assets/Default/FilterDepthOfField"
     let [<Literal>] FilterAutoExposureMeteringShaderFilePath = "Assets/Default/FilterAutoExposureMetering"
     let [<Literal>] FilterAutoExposureAdaptationShaderFilePath = "Assets/Default/FilterAutoExposureAdaptation"
