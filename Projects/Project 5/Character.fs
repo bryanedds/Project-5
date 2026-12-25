@@ -272,19 +272,18 @@ type [<AbstractClass>] CharacterDispatcher () =
             let leftness = linearVelocity.Dot -rotation.Right
             let turnRightness = if angularVelocity.Y < 0.0f then -angularVelocity.Y * 0.5f else 0.0f
             let turnLeftness = if angularVelocity.Y > 0.0f then angularVelocity.Y * 0.5f else 0.0f
-            let rate = 1.0f // shouldn't change with different models
-            let startTime =
+            let localTime =
                 match entity.GetMovementState world with
-                | Standing startTime -> startTime
-                | Moving (startTime, _) -> startTime
+                | Standing startTime -> entity.GetCharacterTime world - startTime
+                | Moving (startTime, _) -> entity.GetCharacterTime world - startTime
             let animations =
-                [|(1.0f, Animation.makeClip "Idle" startTime None rate Loop)
-                  if forwardness >= 0.01f then (forwardness, Animation.makeClip "WalkForward" startTime None rate Loop)
-                  elif backness >= 0.01f then (backness, Animation.makeClip "WalkBack" startTime None rate Loop)
-                  if rightness >= 0.01f then (rightness, Animation.makeClip "WalkRight" startTime None rate Loop)
-                  elif leftness >= 0.01f then (leftness, Animation.makeClip "WalkLeft" startTime None rate Loop)
-                  if turnRightness >= 0.01f then (turnRightness, Animation.makeClip "TurnRight" startTime None rate Loop)
-                  elif turnLeftness >= 0.01f then (turnLeftness, Animation.makeClip "TurnLeft" startTime None rate Loop)|]
+                [|(1.0f, Animation.makeFrame "Idle" localTime Loop)
+                  if forwardness >= 0.01f then (forwardness, Animation.makeFrame "WalkForward" localTime Loop)
+                  elif backness >= 0.01f then (backness, Animation.makeFrame "WalkBack" localTime Loop)
+                  if rightness >= 0.01f then (rightness, Animation.makeFrame "WalkRight" localTime Loop)
+                  elif leftness >= 0.01f then (leftness, Animation.makeFrame "WalkLeft" localTime Loop)
+                  if turnRightness >= 0.01f then (turnRightness, Animation.makeFrame "TurnRight" localTime Loop)
+                  elif turnLeftness >= 0.01f then (turnLeftness, Animation.makeFrame "TurnLeft" localTime Loop)|]
             let movementState = entity.GetMovementState world
             if animations.Length >= 2 then
                 if movementState.IsStanding then
@@ -309,7 +308,7 @@ type [<AbstractClass>] CharacterDispatcher () =
                     if localStepTime >= strideTime then
                         let notJustTurning =
                             animatedModel.GetAnimation world
-                            |> Animation.tryFindClip (function Clip (name, _, _, _, _) -> name.Contains "Walk" | _ -> false)
+                            |> Animation.tryFindClip (function Frame (name, _, _) -> name.Contains "Walk" | _ -> false)
                             |> _.IsSome
                         let volume = if notJustTurning then 0.15f else 0.0f
                         let velocityFlat = (entity.GetLinearVelocity world).WithY(0.0f).Length() * 0.5f
@@ -334,17 +333,19 @@ type [<AbstractClass>] CharacterDispatcher () =
                 let attack = { attack with AttackSoundPlayed = true }
                 entity.SetActionState (AttackState attack) world
                 World.playSound 0.0f 0.0f Constants.Audio.SoundVolumeDefault Assets.Gameplay.SlashSound world
-            let animation = Animation.once "Attack" attack.AttackTime None
+            let animation = Animation.makeFrame "Attack" localTime Once
             animatedModel.SetAnimation animation world
         | InventoryState -> ()
         | InsertionState insertion -> ()
         | InvestigationState investigation -> ()
         | HideState hide -> ()
         | InjuryState injury ->
-            let animation = Animation.once "WalkBack" injury.InjuryTime None
+            let localTime = entity.GetCharacterTime world - injury.InjuryTime
+            let animation = Animation.makeFrame "WalkBack" localTime Once
             animatedModel.SetAnimation animation world
         | WoundState wound ->
-            let animation = Animation.loop "WalkBack" wound.WoundTime None
+            let localTime = entity.GetCharacterTime world - wound.WoundTime
+            let animation = Animation.makeFrame "WalkBack" localTime Loop
             animatedModel.SetAnimation animation world
 
         // declare weapon
