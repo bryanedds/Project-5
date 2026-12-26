@@ -53,17 +53,17 @@ struct Lighting3dStruct
     float lightShadowSampleScalar;
     float lightShadowExponent;
     float lightShadowDensity;
-    int fogEnabled;
-    int fogType;
-    float fogStart;
-    float fogFinish;
-    float fogDensity;
-    vec4 fogColor;
-    vec3 fogVarianceOffset;
-    float fogVariance;
-    float fogVarianceScale;
-    float fogBaseHeight;
-    float fogHeightFalloff;
+    vec3 foggingVarianceOffset;
+    float foggingVariance;
+    float foggingVarianceScale;
+    float foggingBaseHeight;
+    float foggingHeightFalloff;
+    int distanceFogEnabled;
+    int distanceFogType;
+    float distanceFogStart;
+    float distanceFogFinish;
+    float distanceFogDensity;
+    vec4 distanceFogColor;
     int ssvfEnabled;
     float ssvfIntensity;
     int ssvfSteps;
@@ -227,19 +227,6 @@ float distanceToOutside(vec3 point, vec3 boxMin, vec3 boxSize)
     return min(dx, min(dy, dz));
 }
 
-vec2 rayBoxIntersectionRatios(vec3 rayOrigin, vec3 rayDirection, vec3 boxMin, vec3 boxSize)
-{
-    vec3 rayDirectionInv = vec3(1.0) / rayDirection;
-    vec3 boxMax = boxMin + boxSize;
-    vec3 t1 = (boxMin - rayOrigin) * rayDirectionInv;
-    vec3 t2 = (boxMax - rayOrigin) * rayDirectionInv;
-    vec3 tMin = min(t1, t2);
-    vec3 tMax = max(t1, t2);
-    float tEnter = max(max(tMin.x / boxSize.x, tMin.y / boxSize.y), tMin.z / boxSize.z);
-    float tExit = min(min(tMax.x / boxSize.x, tMax.y / boxSize.y), tMax.z / boxSize.z);
-    return tEnter < tExit ? vec2(tEnter, tExit) : vec2(0.0);
-}
-
 float distributionGGXAnisotropic(vec3 normal, vec3 tangent, vec3 binormal, vec3 h, float roughness, float anisotropy)
 {
     float a = roughness * roughness;
@@ -280,15 +267,14 @@ vec3 fresnelSchlickRoughness(float cosTheta, vec3 f0, float roughness)
     return f0 + (max(vec3(1.0 - roughness), f0) - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
-float computeDepthRatio(vec3 minA, vec3 sizeA, vec3 minB, vec3 sizeB, vec3 position, vec3 normal)
+// The ratio at which light map A blends to light map B at a position within both, reaching either at the sides of the other.
+float computeDepthRatio(vec3 minA, vec3 sizeA, vec3 minB, vec3 sizeB, vec3 position)
 {
-    vec3 centerA = minA + sizeA * 0.5;
-    vec3 centerB = minB + sizeB * 0.5;
-    vec3 direction = normalize(cross(cross(centerB - centerA, normal), normal));
-    vec3 intersectionMin = max(minA, minB);
-    vec3 intersectionSize = min(minA + sizeA, minB + sizeB) - intersectionMin;
-    vec2 intersectionRatios = rayBoxIntersectionRatios(position, direction, intersectionMin, intersectionSize);
-    return intersectionRatios != vec2(0.0) ? intersectionRatios.y / (intersectionRatios.y - intersectionRatios.x) : 0.5;
+    vec3 depthsA = clamp(min(position - minA, minA + sizeA - position), 0.0, 1.0);
+    vec3 depthsB = clamp(min(position - minB, minB + sizeB - position), 0.0, 1.0);
+    float depthA = depthsA.x * depthsA.y * depthsA.z;
+    float depthB = depthsB.x * depthsB.y * depthsB.z;
+    return depthA + depthB > 0.0 ? smoothstep(0.0, 1.0, depthB / (depthA + depthB)) : 0.5;
 }
 
 // The irradiance (divided by pi) in a direction from an irradiance map, the spherical harmonic coefficients (bands 0
@@ -489,16 +475,16 @@ float computeShadowScalarCascaded(vec4 position, float shadowCutoff, int shadowI
 float computeFogHeightDensityAt(float height)
 {
     // compute the density of fog that thins exponentially above its base height, relative to its density at its base
-    if (lighting.fogHeightFalloff <= 0.0) return 1.0;
-    return exp(-clamp((height - lighting.fogBaseHeight) * lighting.fogHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX));
+    if (lighting.foggingHeightFalloff <= 0.0) return 1.0;
+    return exp(-clamp((height - lighting.foggingBaseHeight) * lighting.foggingHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX));
 }
 
 float computeFogHeightDensity(float heightBegin, float heightEnd)
 {
     // average the density of fog that thins exponentially above its base height between two heights along a ray
-    if (lighting.fogHeightFalloff <= 0.0) return 1.0;
-    float exponentBegin = clamp((heightBegin - lighting.fogBaseHeight) * lighting.fogHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
-    float exponentEnd = clamp((heightEnd - lighting.fogBaseHeight) * lighting.fogHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
+    if (lighting.foggingHeightFalloff <= 0.0) return 1.0;
+    float exponentBegin = clamp((heightBegin - lighting.foggingBaseHeight) * lighting.foggingHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
+    float exponentEnd = clamp((heightEnd - lighting.foggingBaseHeight) * lighting.foggingHeightFalloff, -FOG_HEIGHT_EXPONENT_MAX, FOG_HEIGHT_EXPONENT_MAX);
     float delta = exponentEnd - exponentBegin;
     return abs(delta) < 0.0001 ? exp(-exponentBegin) : (exp(-exponentBegin) - exp(-exponentEnd)) / delta;
 }
@@ -1239,7 +1225,7 @@ void main()
         float ambientBrightness1 = lightMap1.ambientBrightness;
         float ambientBrightness2 = lighting.lightAmbientBrightness;
         ambientColor = mix(ambientColor1, ambientColor2, ratio);
-        ambientBrightness = exp(mix(log(ambientBrightness1), log(ambientBrightness2), ratio));
+        ambientBrightness = 1.0 / mix(1.0 / max(ambientBrightness1, 0.0001), 1.0 / max(ambientBrightness2, 0.0001), ratio); // NOTE: harmonic so that its product with linearly-blended irradiance can't overshoot.
 
         // compute blended irradiance
         vec3 irradiance1 = computeIrradiance(irradianceMaps[lm1], n);
@@ -1268,7 +1254,7 @@ void main()
         // compute blending
         LightMapStruct lightMap1 = lightMaps[lm1];
         LightMapStruct lightMap2 = lightMaps[lm2];
-        float ratio = computeDepthRatio(lightMap1.min, lightMap1.size, lightMap2.min, lightMap2.size, position.xyz, n);
+        float ratio = computeDepthRatio(lightMap1.min, lightMap1.size, lightMap2.min, lightMap2.size, position.xyz);
 
         // compute blended ambient values
         vec3 ambientColor1 = lightMap1.ambientColor;
@@ -1276,7 +1262,7 @@ void main()
         float ambientBrightness1 = lightMap1.ambientBrightness;
         float ambientBrightness2 = lightMap2.ambientBrightness;
         ambientColor = mix(ambientColor1, ambientColor2, ratio);
-        ambientBrightness = exp(mix(log(ambientBrightness1), log(ambientBrightness2), ratio));
+        ambientBrightness = 1.0 / mix(1.0 / max(ambientBrightness1, 0.0001), 1.0 / max(ambientBrightness2, 0.0001), ratio); // NOTE: harmonic so that its product with linearly-blended irradiance can't overshoot.
 
         // compute blended irradiance
         vec3 irradiance1 = computeIrradiance(irradianceMaps[lm1], n);
@@ -1339,32 +1325,32 @@ void main()
     vec3 color = lightAccumDiffuse + diffuse + emission * albedoPlus.rgb + lightAccumSpecular + specular + fogAccum;
 
     // compute and apply distance fog when enabled
-    if (lighting.fogEnabled == 1)
+    if (lighting.distanceFogEnabled == 1)
     {
         // stretch the distance through fog by how dense it is along the way as it thins with height, from where linear
         // fog begins since there's none before it
-        float fogBegin = lighting.fogType == 0 ? min(lighting.fogStart, distance) : 0.0;
+        float fogBegin = lighting.distanceFogType == 0 ? min(lighting.distanceFogStart, distance) : 0.0;
         float fogHeightBegin = eye.center.y + (position.y - eye.center.y) * (fogBegin / max(distance, 0.0001));
         float fogDistance = fogBegin + (distance - fogBegin) * computeFogHeightDensity(fogHeightBegin, position.y);
 
-        switch (lighting.fogType)
+        switch (lighting.distanceFogType)
         {
             case 0: // linear
             {
-                float fogFactor = smoothstep(lighting.fogStart / lighting.fogFinish, 1.0, min(1.0, fogDistance / lighting.fogFinish)) * lighting.fogColor.a;
-                color = color * (1.0 - fogFactor) + lighting.fogColor.rgb * fogFactor;
+                float fogFactor = smoothstep(lighting.distanceFogStart / lighting.distanceFogFinish, 1.0, min(1.0, fogDistance / lighting.distanceFogFinish)) * lighting.distanceFogColor.a;
+                color = color * (1.0 - fogFactor) + lighting.distanceFogColor.rgb * fogFactor;
                 break;
             }
             case 1: // exponential
             {
-                float fogFactor = (1.0 - exp(-lighting.fogDensity * fogDistance)) * lighting.fogColor.a;
-                color = color * (1.0 - fogFactor) + lighting.fogColor.rgb * fogFactor;
+                float fogFactor = (1.0 - exp(-lighting.distanceFogDensity * fogDistance)) * lighting.distanceFogColor.a;
+                color = color * (1.0 - fogFactor) + lighting.distanceFogColor.rgb * fogFactor;
                 break;
             }
             default: // exponential squared
             {
-                float fogFactor = (1.0 - exp(-lighting.fogDensity * lighting.fogDensity * fogDistance * fogDistance)) * lighting.fogColor.a;
-                color = color * (1.0 - fogFactor) + lighting.fogColor.rgb * fogFactor;
+                float fogFactor = (1.0 - exp(-lighting.distanceFogDensity * lighting.distanceFogDensity * fogDistance * fogDistance)) * lighting.distanceFogColor.a;
+                color = color * (1.0 - fogFactor) + lighting.distanceFogColor.rgb * fogFactor;
                 break;
             }
         }
