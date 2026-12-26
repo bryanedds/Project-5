@@ -186,10 +186,30 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         if extent' <> extent then Log.infoOnce ("Jolt physics engine received extent too near or less than zero. Using " + scstring extent' + " instead.")
         extent'
 
-    static member private sanitizeScale scale =
-        let scale' = Vector3.Max (scale, v3Dup 0.0001f) // prevent having near zero or negative scale
-        if scale' <> scale then Log.infoOnce ("Jolt physics engine received scale too near or less than zero. Using " + scstring scale' + " instead.")
+    static member private sanitizeScale (scale : Vector3) =
+
+        // prevent having near zero scale, which Jolt can't create a shape with, while keeping each axis's sign since Jolt
+        // mirrors a shape by a negative one
+        let magnitude = Vector3.Max (scale.Absolute, v3Dup 0.0001f)
+        let scale' = magnitude * JoltPhysicsEngine.getMirror scale
+        if scale' <> scale then Log.infoOnce ("Jolt physics engine received scale too near zero. Using " + scstring scale' + " instead.")
         scale'
+
+    static member private getMirror (scale : Vector3) =
+        
+        // get the mirror of a scale, -1 along each axis that the scale mirrors and 1 along the others.
+        v3 (MathF.CopySign (1.0f, scale.X)) (MathF.CopySign (1.0f, scale.Y)) (MathF.CopySign (1.0f, scale.Z))
+
+    static member private mirrorRotation (mirror : Vector3) (rotation : Quaternion) =
+
+        // mirror a rotation by the given mirror, which is -1 along each axis that the scale mirrors and 1 along the
+        // others. The handedness of the mirror is applied to the rotation's vector part, but not its scalar part.
+        let handedness = mirror.X * mirror.Y * mirror.Z
+        Quaternion
+            (rotation.X * mirror.X * handedness,
+             rotation.Y * mirror.Y * handedness,
+             rotation.Z * mirror.Z * handedness,
+             rotation.W)
 
     static member private validateBodyShape (bodyShape : BodyShape) =
         match bodyShape.PropertiesOpt with
@@ -210,9 +230,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
             if intersections.Count = 0 then physicsEngine.BodyIntersections.Remove bodyId |> ignore<bool>
         | (false, _) -> ()
 
-    /// Remove a body's intersections both ways, since a destroyed body's contacts are never reported as removed (its
-    /// user data is gone by then).
     static member private removeBodyIntersections (bodyId : BodyId) physicsEngine =
+
+        // remove a body's intersections both ways, since a destroyed body's contacts are never reported as removed
+        // (its user data is gone by then).
         match physicsEngine.BodyIntersections.TryGetValue bodyId with
         | (true, intersections) ->
             for body2Id in intersections do JoltPhysicsEngine.removeBodyIntersection body2Id bodyId physicsEngine
@@ -387,8 +408,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         JoltPhysicsEngine.configureShapeDensity bodyProperties shapeSettings
         let struct (center, rotation) =
             match boxShape.TransformOpt with
-            | Some transform -> struct (transform.Translation, transform.Rotation)
-            | None -> (v3Zero, quatIdentity)
+            | Some transform ->
+                let mirror = JoltPhysicsEngine.getMirror bodyProperties.Scale
+                struct (transform.Translation * mirror, JoltPhysicsEngine.mirrorRotation mirror transform.Rotation)
+            | None -> struct (v3Zero, quatIdentity)
         use shapeSettings =
             match boxShape.TransformOpt with
             | Some transform ->
@@ -407,8 +430,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         JoltPhysicsEngine.configureShapeDensity bodyProperties shapeSettings
         let struct (center, rotation) =
             match sphereShape.TransformOpt with
-            | Some transform -> struct (transform.Translation, transform.Rotation)
-            | None -> (v3Zero, quatIdentity)
+            | Some transform ->
+                let mirror = JoltPhysicsEngine.getMirror bodyProperties.Scale
+                struct (transform.Translation * mirror, JoltPhysicsEngine.mirrorRotation mirror transform.Rotation)
+            | None -> struct (v3Zero, quatIdentity)
         use shapeSettings =
             match sphereShape.TransformOpt with
             | Some transform ->
@@ -429,8 +454,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         JoltPhysicsEngine.configureShapeDensity bodyProperties shapeSettings
         let struct (center, rotation) =
             match capsuleShape.TransformOpt with
-            | Some transform -> struct (transform.Translation, transform.Rotation)
-            | None -> (v3Zero, quatIdentity)
+            | Some transform ->
+                let mirror = JoltPhysicsEngine.getMirror bodyProperties.Scale
+                struct (transform.Translation * mirror, JoltPhysicsEngine.mirrorRotation mirror transform.Rotation)
+            | None -> struct (v3Zero, quatIdentity)
         use shapeSettings =
             match capsuleShape.TransformOpt with
             | Some transform ->
@@ -479,8 +506,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         JoltPhysicsEngine.configureShapeDensity bodyProperties shapeSettings
         let struct (center, rotation) =
             match transformOpt with
-            | Some transform -> struct (transform.Translation, transform.Rotation)
-            | None -> (v3Zero, quatIdentity)
+            | Some transform ->
+                let mirror = JoltPhysicsEngine.getMirror bodyProperties.Scale
+                struct (transform.Translation * mirror, JoltPhysicsEngine.mirrorRotation mirror transform.Rotation)
+            | None -> struct (v3Zero, quatIdentity)
         let shapeSettings =
             match transformOpt with
             | Some transform ->
@@ -504,8 +533,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         shapeSettings.Sanitize ()
         let struct (center, rotation) =
             match transformOpt with
-            | Some transform -> struct (transform.Translation, transform.Rotation)
-            | None -> (v3Zero, quatIdentity)
+            | Some transform ->
+                let mirror = JoltPhysicsEngine.getMirror bodyProperties.Scale
+                struct (transform.Translation * mirror, JoltPhysicsEngine.mirrorRotation mirror transform.Rotation)
+            | None -> struct (v3Zero, quatIdentity)
         let shapeSettings =
             match transformOpt with
             | Some transform ->
@@ -525,8 +556,10 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
         JoltPhysicsEngine.configureShapeDensity bodyProperties shapeSettings
         let struct (center, rotation) =
             match transformOpt with
-            | Some transform -> struct (transform.Translation, transform.Rotation)
-            | None -> (v3Zero, quatIdentity)
+            | Some transform ->
+                let mirror = JoltPhysicsEngine.getMirror bodyProperties.Scale
+                struct (transform.Translation * mirror, JoltPhysicsEngine.mirrorRotation mirror transform.Rotation)
+            | None -> struct (v3Zero, quatIdentity)
         let shapeSettings =
             match transformOpt with
             | Some transform ->
@@ -2053,7 +2086,8 @@ and [<ReferenceEquality>] JoltPhysicsEngine =
                 use shape = shape
                 let shapeAffine = Option.defaultValue Affine.Identity shapeTransformOpt
                 let castAffine = Option.defaultValue Affine.Identity transformOpt
-                let rotation = Quaternion.Multiply (shapeAffine.Rotation, castAffine.Rotation)
+                let rotationMirrored = JoltPhysicsEngine.mirrorRotation (JoltPhysicsEngine.getMirror castAffine.Scale) shapeAffine.Rotation
+                let rotation = Quaternion.Multiply (rotationMirrored, castAffine.Rotation)
                 let scale = shapeAffine.Scale * castAffine.Scale |> JoltPhysicsEngine.sanitizeScale
                 let translation =
                     ray.Origin +
