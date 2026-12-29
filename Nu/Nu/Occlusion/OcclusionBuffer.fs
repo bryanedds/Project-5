@@ -7,6 +7,7 @@
 namespace Nu
 open System
 open System.Numerics
+open System.Runtime.InteropServices
 open Prime
 
 /// A small depth buffer that occluders are drawn into on the CPU to find what they hide from an eye or a light.
@@ -38,6 +39,7 @@ type OcclusionBuffer (resolution : Vector2i) =
     let mutable groupMax = v2iZero
     let mutable viewProjection = m4Identity
     let mutable orthographic = true
+    let mutable empty = true
 
     // gets how far a vertex is inside of one of the planes that polygons are clipped to, those being the near plane and
     // planes past each side of the screen that keep screen coordinates small enough to be precise
@@ -83,15 +85,18 @@ type OcclusionBuffer (resolution : Vector2i) =
              (if orthographic then 2.0f - vertex.Z else inverse),
              1.0f)
 
-    // lowers the group's depths along part of a row to those of a plane, though never below a minimum
+    // lowers the group's depths along part of a row to those of a plane, though never below a minimum.
+    // OPTIMIZATION: vectors are loaded and stored without bounds checks here and wherever else depths are gone through.
     let lowerSpan (start : int) (finish : int) (depthStart : single) (depthStep : single) (depthMin : single) =
         let mutable i = start
         if finish - start >= Vector<single>.Count then
+            let groupDepthsRef = &MemoryMarshal.GetArrayDataReference groupDepths
             let mins = Vector<single> depthMin
             let steps = Vector<single> (depthStep * single Vector<single>.Count)
             let mutable spanDepths = Vector<single> depthStart + Vector<single>.Indices * depthStep
             while i <= finish - Vector<single>.Count do
-                Vector.Min(Vector<single> (groupDepths, i), Vector.Max (spanDepths, mins)).CopyTo (groupDepths, i)
+                let current = Vector.LoadUnsafe (&groupDepthsRef, unativeint i)
+                Vector.StoreUnsafe (Vector.Min (current, Vector.Max (spanDepths, mins)), &groupDepthsRef, unativeint i)
                 spanDepths <- spanDepths + steps
                 i <- i + Vector<single>.Count
         while i < finish do
@@ -181,15 +186,18 @@ type OcclusionBuffer (resolution : Vector2i) =
     // finishes a group of polygons, raising the buffer's depths to those of the group and emptying it
     let finishGroup () =
         let empties = Vector<single> Single.PositiveInfinity
+        let depthsRef = &MemoryMarshal.GetArrayDataReference depths
+        let groupDepthsRef = &MemoryMarshal.GetArrayDataReference groupDepths
         for row in groupMin.Y .. dec groupMax.Y do
             let mutable i = row * width + groupMin.X
             let finish = row * width + groupMax.X
             while i <= finish - Vector<single>.Count do
-                let spanDepths = Vector<single> (groupDepths, i)
+                let spanDepths = Vector.LoadUnsafe (&groupDepthsRef, unativeint i)
                 let reached = Vector.LessThan (spanDepths, empties)
-                let current = Vector<single> (depths, i)
-                Vector.ConditionalSelect(reached, Vector.Max (current, spanDepths), current).CopyTo (depths, i)
-                empties.CopyTo (groupDepths, i)
+                let current = Vector.LoadUnsafe (&depthsRef, unativeint i)
+                let raised = Vector.ConditionalSelect (reached, Vector.Max (current, spanDepths), current)
+                Vector.StoreUnsafe (raised, &depthsRef, unativeint i)
+                Vector.StoreUnsafe (empties, &groupDepthsRef, unativeint i)
                 i <- i + Vector<single>.Count
             while i < finish do
                 if groupDepths[i] < Single.PositiveInfinity then depths[i] <- max depths[i] groupDepths[i]
@@ -240,7 +248,8 @@ type OcclusionBuffer (resolution : Vector2i) =
 
     /// Clear the buffer to be drawn into and queried with the given view projection.
     member this.Clear (viewProjection' : Matrix4x4) =
-        Array.Clear depths
+        if not empty then Array.Clear depths
+        empty <- true
         viewProjection <- viewProjection'
         orthographic <- viewProjection'.M14 = 0.0f && viewProjection'.M24 = 0.0f && viewProjection'.M34 = 0.0f
 
@@ -254,6 +263,8 @@ type OcclusionBuffer (resolution : Vector2i) =
     /// Estimate the portion of the view that each polygon of an occluder covers, from 0 to 1, being 0 for those that
     /// are culled.
     /// NOTE: this takes a polygon to be all at its center and doesn't account for how much of it is out of view.
+    /// OPTIMIZATION: a vector's worth of polygons are gone through at a time, so coverages must have room for as many as
+    /// Occluder.padPolygonCount gives.
     member this.GetPolygonCoverages (model : Matrix4x4 inref, occluder : Occluder, cullMode, mirrored, coverages : single array) =
 
         // find how an area maps to one on the screen
@@ -268,18 +279,33 @@ type OcclusionBuffer (resolution : Vector2i) =
         // find the coverage of each polygon, using its distance rather than its depth when in perspective so that one
         // whose center is out of view is still ranked by how near it is
         let facing = getFacing cullMode mirrored
-        for i in 0 .. dec occluder.PolygonCenters.Length do
-            let center = Vector4.Transform (occluder.PolygonCenters[i], modelViewProjection)
-            let area = occluder.PolygonAreas[i]
+        let stride = occluder.PolygonCenters.Length / 3
+        let centersRef = &MemoryMarshal.GetArrayDataReference occluder.PolygonCenters
+        let areasRef = &MemoryMarshal.GetArrayDataReference occluder.PolygonAreas
+        let mutable i = 0
+        while i < stride do
+            let centerX = Vector.LoadUnsafe (&centersRef, unativeint i)
+            let centerY = Vector.LoadUnsafe (&centersRef, unativeint (stride + i))
+            let centerZ = Vector.LoadUnsafe (&centersRef, unativeint (stride * 2 + i))
+            let areaNormalX = Vector.LoadUnsafe (&areasRef, unativeint i)
+            let areaNormalY = Vector.LoadUnsafe (&areasRef, unativeint (stride + i))
+            let areaNormalZ = Vector.LoadUnsafe (&areasRef, unativeint (stride * 2 + i))
+            let screenX = centerX * x.X + centerY * x.Y + centerZ * x.Z + Vector<single> modelViewProjection.M41
+            let screenY = centerX * y.X + centerY * y.Y + centerZ * y.Z + Vector<single> modelViewProjection.M42
+            let screenW = centerX * w.X + centerY * w.Y + centerZ * w.Z + Vector<single> modelViewProjection.M44
             let areaScreen =
-                center.X * Vector3.Dot (area, areaX) + center.Y * Vector3.Dot (area, areaY) + center.W * Vector3.Dot (area, areaW)
-            let areaFacing = if facing = 0.0f then abs areaScreen else areaScreen * facing
-            let distance = if orthographic then 1.0f else (v3 center.X center.Y center.W).Magnitude
-            let distanceCubed = distance * distance * distance
-            coverages[i] <-
-                if areaFacing <= 0.0f then 0.0f
-                elif areaFacing >= distanceCubed * 4.0f then 1.0f // the view being 2 by 2
-                else areaFacing / (distanceCubed * 4.0f)
+                screenX * (areaNormalX * areaX.X + areaNormalY * areaX.Y + areaNormalZ * areaX.Z) +
+                screenY * (areaNormalX * areaY.X + areaNormalY * areaY.Y + areaNormalZ * areaY.Z) +
+                screenW * (areaNormalX * areaW.X + areaNormalY * areaW.Y + areaNormalZ * areaW.Z)
+            let areaFacing = if facing = 0.0f then Vector.Abs areaScreen else areaScreen * facing
+            let distanceCubed =
+                if orthographic then Vector<single>.One
+                else
+                    let distanceSquared = screenX * screenX + screenY * screenY + screenW * screenW
+                    distanceSquared * Vector.SquareRoot distanceSquared
+            let coverage = areaFacing / (distanceCubed * 4.0f) // the view being 2 by 2
+            Vector.Min(Vector.Max (coverage, Vector<single>.Zero), Vector<single>.One).CopyTo (coverages, i)
+            i <- i + Vector<single>.Count
 
     /// Draw the chosen polygons of an occluder, whether each is chosen being given from an index onward.
     member this.DrawOccluder (model : Matrix4x4 inref, occluder : Occluder, cullMode, mirrored, polygonsChosen : bool array, polygonsIndex) =
@@ -325,35 +351,41 @@ type OcclusionBuffer (resolution : Vector2i) =
                     if verticesCount > 2 then
                         for j in 0 .. dec verticesCount do vertices[j] <- projectVertex vertices[j]
                         drawPolygon ()
+                        empty <- false
                 start <- start + length
                 polygon <- inc polygon
             finishGroup ()
 
     /// Check that bounds are entirely hidden behind what's drawn in the buffer.
     member this.IsOccluded (bounds : Box3) =
-        let struct (screenMin, screenMax, depthNearest) = projectBounds bounds
-        if depthNearest <> Single.PositiveInfinity then
-            let columnStart = max 0 (int (MathF.Floor (max (screenMin.X - Constants.Render.OcclusionPixelTolerance) 0.0f)))
-            let columnFinish = int (MathF.Ceiling (min (screenMax.X + Constants.Render.OcclusionPixelTolerance) (single width)))
-            let rowStart = max 0 (int (MathF.Floor (max (screenMin.Y - Constants.Render.OcclusionPixelTolerance) 0.0f)))
-            let rowFinish = int (MathF.Ceiling (min (screenMax.Y + Constants.Render.OcclusionPixelTolerance) (single height)))
-            if columnStart < columnFinish && rowStart < rowFinish then
+        if empty then false
+        else
 
-                // look for any pixel that doesn't hold something nearer
-                let depth = depthNearest * (1.0f + Constants.Render.OcclusionDepthTolerance)
-                let depthVector = Vector<single> depth
-                let mutable occluded = true
-                let mutable row = rowStart
-                while occluded && row < rowFinish do
-                    let mutable i = row * width + columnStart
-                    let finish = row * width + columnFinish
-                    while occluded && i <= finish - Vector<single>.Count do
-                        if not (Vector.GreaterThanAll (Vector<single> (depths, i), depthVector)) then occluded <- false
-                        i <- i + Vector<single>.Count
-                    while occluded && i < finish do
-                        if depths[i] <= depth then occluded <- false
-                        i <- inc i
-                    row <- inc row
-                occluded
+            // find where the bounds are on the screen
+            let struct (screenMin, screenMax, depthNearest) = projectBounds bounds
+            if depthNearest <> Single.PositiveInfinity then
+                let columnStart = max 0 (int (MathF.Floor (max (screenMin.X - Constants.Render.OcclusionPixelTolerance) 0.0f)))
+                let columnFinish = int (MathF.Ceiling (min (screenMax.X + Constants.Render.OcclusionPixelTolerance) (single width)))
+                let rowStart = max 0 (int (MathF.Floor (max (screenMin.Y - Constants.Render.OcclusionPixelTolerance) 0.0f)))
+                let rowFinish = int (MathF.Ceiling (min (screenMax.Y + Constants.Render.OcclusionPixelTolerance) (single height)))
+                if columnStart < columnFinish && rowStart < rowFinish then
+
+                    // look for any pixel that doesn't hold something nearer
+                    let depth = depthNearest * (1.0f + Constants.Render.OcclusionDepthTolerance)
+                    let depthVector = Vector<single> depth
+                    let depthsRef = &MemoryMarshal.GetArrayDataReference depths
+                    let mutable occluded = true
+                    let mutable row = rowStart
+                    while occluded && row < rowFinish do
+                        let mutable i = row * width + columnStart
+                        let finish = row * width + columnFinish
+                        while occluded && i <= finish - Vector<single>.Count do
+                            if not (Vector.GreaterThanAll (Vector.LoadUnsafe (&depthsRef, unativeint i), depthVector)) then occluded <- false
+                            i <- i + Vector<single>.Count
+                        while occluded && i < finish do
+                            if depths[i] <= depth then occluded <- false
+                            i <- inc i
+                        row <- inc row
+                    occluded
+                else false
             else false
-        else false
