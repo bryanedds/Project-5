@@ -94,6 +94,9 @@ module Gaia =
     let mutable private DesiredEye2dCenter = v2Zero
     let mutable private DesiredEye3dCenter = v3Zero
     let mutable private DesiredEye3dRotation = quatIdentity
+    let mutable private SynchronizedEye2dCenter = v2Zero // the world's eyes as last synchronized with the desired eyes
+    let mutable private SynchronizedEye3dCenter = v3Zero
+    let mutable private SynchronizedEye3dRotation = quatIdentity
     let mutable private EyeChangedElsewhere = false
     let mutable private ResetEyeRequested = false
     let mutable private FpsStartDateTime = DateTimeOffset.Now
@@ -999,19 +1002,19 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             ((min + max) * 0.5f, (max - min).Length () * 0.5f)
         match entities2d with
         | [] -> ()
-        | [entity] -> World.setEye2dCenter (entity.GetBounds world).Center.V2 world
+        | [entity] -> DesiredEye2dCenter <- (entity.GetBounds world).Center.V2
         | entities ->
             let (center, _) = getCenter (List.map (fun (entity : Entity) -> entity.GetBounds world) entities)
-            World.setEye2dCenter center.V2 world
+            DesiredEye2dCenter <- center.V2
         match entities3d with
         | [] -> ()
         | [entity] ->
             let eyeCenterOffset = (v3Back * NewEntityDistance).Transform world.Eye3dRotation
-            World.setEye3dCenter (entity.GetPosition world + eyeCenterOffset) world
+            DesiredEye3dCenter <- entity.GetPosition world + eyeCenterOffset
         | entities ->
             let (center, radius) = getCenter (List.map (fun (entity : Entity) -> entity.GetBounds world) entities)
             let distance = max NewEntityDistance (radius / tan (world.Eye3dFieldOfView * 0.5f)) // far enough to see all
-            World.setEye3dCenter (center + (v3Back * distance).Transform world.Eye3dRotation) world
+            DesiredEye3dCenter <- center + (v3Back * distance).Transform world.Eye3dRotation
 
     let private getHierarchyDragEntities (entity : Entity) world =
         if SelectedEntities.Contains entity
@@ -1221,12 +1224,18 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
           ToSymbolMemo = ToSymbolMemo
           OfSymbolMemo = OfSymbolMemo }
 
+    // detect whether the world's eyes were changed since they were last synchronized with the desired eyes, which
+    // changes that are only desired so far don't count as
     let private detectEyeChangedElsewhere (world : World) =
-        if  world.Eye2dCenter <> DesiredEye2dCenter ||
-            world.Eye3dCenter <> DesiredEye3dCenter ||
-            world.Eye3dRotation <> DesiredEye3dRotation then
+        if  world.Eye2dCenter <> SynchronizedEye2dCenter ||
+            world.Eye3dCenter <> SynchronizedEye3dCenter ||
+            world.Eye3dRotation <> SynchronizedEye3dRotation then
             EyeChangedElsewhere <- true
 
+    // synchronize the world's eyes with the desired eyes
+    // NOTE: gaia should change only the desired eyes while processing imgui, leaving this to change the world's once
+    // the frame is submitted for rendering. What's in view has already been gathered by then, so changing the world's
+    // eyes sooner would render the frame from where nothing was gathered for.
     let private synchronizeLocalDesiredEyeChanges (world : World) =
         if EyeChangedElsewhere then
             DesiredEye2dCenter <- world.Eye2dCenter
@@ -1237,6 +1246,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             World.setEye2dCenter DesiredEye2dCenter world
             World.setEye3dCenter DesiredEye3dCenter world
             World.setEye3dRotation DesiredEye3dRotation world
+        SynchronizedEye2dCenter <- world.Eye2dCenter
+        SynchronizedEye3dCenter <- world.Eye3dCenter
+        SynchronizedEye3dRotation <- world.Eye3dRotation
 
     let private freezeEntities world =
         snapshot FreezeEntities world
@@ -2076,7 +2088,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                           """<PackageReference Include="JoltPhysicsSharp" Version="2.24.0" />"""
                           """<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />"""
                           """<PackageReference Include="Pfim" Version="0.11.4" />"""
-                          """<PackageReference Include="Prime" Version="11.6.1" />"""
+                          """<PackageReference Include="Prime" Version="11.6.2" />"""
                           """<PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.0" />"""
                           """<PackageReference Include="System.Drawing.Common" Version="11.0.0" />"""
                           """<PackageReference Include="Twizzle.ImGui-Bundle.NET" Version="1.91.5.2" />"""
@@ -3532,12 +3544,13 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
          "  ImGui: " + String.Format ("{0:f3}", timers.ImGuiTime.TotalMilliseconds)
          "  Main thread: " + String.Format ("{0:f3}", timers.MainThreadTime.TotalMilliseconds)
          match Vulkan.Hl.getRenderTimings () with
-         | [||] -> "Last frame render timing milliseconds: unavailable (measured only when RenderTiming is enabled)"
+         | [||] -> "Last frame render timing milliseconds (CPU, GPU): unavailable (measured only when RenderTiming is enabled)"
          | renderTimings ->
-            "Last frame render timing milliseconds:\n" +
+            "Last frame render timing milliseconds (CPU, GPU):\n" +
             (renderTimings
              |> Array.map (fun renderTiming ->
-                String (' ', 2 + renderTiming.Depth * 2) + renderTiming.Name + ": " + String.Format ("{0:f3}", renderTiming.Milliseconds))
+                String (' ', 2 + renderTiming.Depth * 2) + renderTiming.Name + ": " +
+                String.Format ("{0:f3}", renderTiming.CpuMilliseconds) + ", " + String.Format ("{0:f3}", renderTiming.GpuMilliseconds))
              |> String.join "\n")]
         |> String.join "\n"
 
@@ -3908,23 +3921,25 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             | Left error -> McpError error), false)
          (McpTool.make<unit> "frame_selection" "Move the eye to look at the selected entities." McpWrite (fun () world ->
             frameEntities (List.ofSeq SelectedEntities) world
-            McpText ("Eye 3d center: " + scstring world.Eye3dCenter + ", eye 2d center: " + scstring world.Eye2dCenter + ".")), false)
-         (McpTool.make<McpArguments.SetEye> "set_eye" "Set the 2d eye's center, or the 3d eye's center and either its rotation or a point for it to face." McpWrite (fun args world ->
+            McpFrameEnded <- true // NOTE: the eye moves at the frame's end, so later calls await the next.
+            McpText ("Eye 3d center: " + scstring DesiredEye3dCenter + ", eye 2d center: " + scstring DesiredEye2dCenter + ".")), false)
+         (McpTool.make<McpArguments.SetEye> "set_eye" "Set the 2d eye's center, or the 3d eye's center and either its rotation or a point for it to face." McpWrite (fun args _ ->
             match (args.Rotation3d, args.LookAt3d) with
             | (Some _, Some _) -> McpError "Give either a 3d rotation or a point to face, not both."
             | (_, _) ->
-                match args.Center2d with Some center -> World.setEye2dCenter center world | None -> ()
-                match args.Center3d with Some center -> World.setEye3dCenter center world | None -> ()
-                match args.Rotation3d with Some rotation -> World.setEye3dRotation rotation world | None -> ()
+                match args.Center2d with Some center -> DesiredEye2dCenter <- center | None -> ()
+                match args.Center3d with Some center -> DesiredEye3dCenter <- center | None -> ()
+                match args.Rotation3d with Some rotation -> DesiredEye3dRotation <- rotation | None -> ()
                 match args.LookAt3d with
                 | Some target ->
-                    let direction = target - world.Eye3dCenter
+                    let direction = target - DesiredEye3dCenter
                     if direction.MagnitudeSquared > 0.0f then
                         let direction = direction.Normalized
                         let pitch = MathF.Asin (Math.Clamp (direction.Y, -1.0f, 1.0f))
                         let yaw = MathF.Atan2 (-direction.X, -direction.Z) // the eye's unrotated forward being -z
-                        World.setEye3dRotation (v3 pitch yaw 0.0f).YawPitchRoll world
+                        DesiredEye3dRotation <- (v3 pitch yaw 0.0f).YawPitchRoll
                 | None -> ()
+                McpFrameEnded <- true // NOTE: the eye moves at the frame's end, so later calls await the next.
                 McpText "Set the eye."), false)
          (McpTool.make<McpArguments.SetTimeAdvancing> "set_time_advancing" "Advance or halt time, as Gaia's Advance and Halt buttons do." McpWrite (fun args world ->
             if world.TimeAdvancing <> args.Advancing then toggleTimeAdvancing world
@@ -4670,7 +4685,6 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
         if ImGui.IsMouseDoubleClicked ImGuiMouseButton.Left && ImGui.IsItemHovered () then
             let entities = if SelectedEntities.Contains entity then getSelectedEntityRoots false world else [entity]
             frameEntities entities world // the selection when it's among it
-            detectEyeChangedElsewhere world
         let mutable openPopupContextItemWhenUnselected = false
         let popupContextItemTitle = "##popupContextItem" + scstringMemo entity
         if ImGui.BeginPopupContextItem popupContextItemTitle then
@@ -5416,7 +5430,6 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                                 eyeRotationOld.Up.Dot eyeRotation.Up >= 0.0f &&
                                 eyeUpright then
                                 DesiredEye3dRotation <- eyeRotation
-                                World.setEye3dRotation DesiredEye3dRotation world // NOTE: we also set directly to fix #1361.
                             io.SwallowMouse ()
 
             // clear editing states that this code otherwise affects
@@ -6235,9 +6248,10 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             match Vulkan.Hl.getRenderTimings () with
             | [||] -> ImGui.TextWrapped "Render timings are measured only when RenderTiming is enabled."
             | renderTimings ->
-                if ImGui.BeginTable ("RenderTiming", 2, ImGuiTableFlags.RowBg ||| ImGuiTableFlags.SizingStretchProp) then
+                if ImGui.BeginTable ("RenderTiming", 3, ImGuiTableFlags.RowBg ||| ImGuiTableFlags.SizingStretchProp) then
                     ImGui.TableSetupColumn "Timing"
-                    ImGui.TableSetupColumn "Milliseconds"
+                    ImGui.TableSetupColumn "CPU ms"
+                    ImGui.TableSetupColumn "GPU ms"
                     ImGui.TableHeadersRow ()
                     let mutable index = 0
                     while index < renderTimings.Length do
@@ -6251,7 +6265,9 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                             ImGuiTreeNodeFlags.SpanFullWidth
                         let expanded = ImGui.TreeNodeEx (renderTiming.Name, treeNodeFlags)
                         ImGui.TableNextColumn () |> ignore<bool>
-                        ImGui.Text (String.Format ("{0:f3}", renderTiming.Milliseconds))
+                        ImGui.Text (String.Format ("{0:f3}", renderTiming.CpuMilliseconds))
+                        ImGui.TableNextColumn () |> ignore<bool>
+                        ImGui.Text (String.Format ("{0:f3}", renderTiming.GpuMilliseconds))
                         index <- inc index
 
                         // skip the timings within a collapsed timing
@@ -6429,6 +6445,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             if ImGui.IsWindowFocused () && SelectedWindowRestoreRequested = 0 then SelectedWindowOpt <- Some windowName
             let renderer3dConfig = World.getRenderer3dConfig world
             let mutable renderer3dEdited = false
+            let mutable occlusionCullingEnabled = renderer3dConfig.OcclusionCullingEnabled
             let mutable skyBoxEnabled = renderer3dConfig.SkyBoxEnabled
             let mutable lightMappingEnabled = renderer3dConfig.LightMappingEnabled
             let mutable lightShadowingEnabled = renderer3dConfig.LightShadowingEnabled
@@ -6456,7 +6473,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             let mutable fxaaReduceMinDivisor = renderer3dConfig.FxaaReduceMinDivisor
             let mutable fxaaReduceMulDivisor = renderer3dConfig.FxaaReduceMulDivisor
             let mutable chromaticAberrationEnabled = renderer3dConfig.ChromaticAberrationEnabled
-            renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Sky Box Enabled", &skyBoxEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Occlusion Culling Enabled", &occlusionCullingEnabled) || renderer3dEdited
+            renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Sky Box / Atmos. Enabled", &skyBoxEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Light Mapping Enabled", &lightMappingEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Light Shadowing Enabled", &lightShadowingEnabled) || renderer3dEdited
             renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Light Shadow Vista Enabled", &lightShadowVistaEnabled) || renderer3dEdited
@@ -6485,7 +6503,8 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             renderer3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Chromatic Aberration Enabled", &chromaticAberrationEnabled) || renderer3dEdited
             if renderer3dEdited then
                 let renderer3dConfig =
-                    { SkyBoxEnabled = skyBoxEnabled
+                    { OcclusionCullingEnabled = occlusionCullingEnabled
+                      SkyBoxEnabled = skyBoxEnabled
                       LightMappingEnabled = lightMappingEnabled
                       LightShadowingEnabled = lightShadowingEnabled
                       LightShadowVistaEnabled = lightShadowVistaEnabled
@@ -8060,7 +8079,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             let lightProbeModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
-                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
+                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, light.GetBounds world, None, Material.empty, MaterialProperties.defaultProperties))
                 |> SList.ofSeq
             if SList.notEmpty lightProbeModels then
                 World.enqueueRenderMessage3d
@@ -8076,7 +8095,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
             let lightModels =
                 entities
                 |> Seq.filter (fun entity -> entity.Group = SelectedGroup && entity.Group.GetEditing world && eyeFrustum.Intersects (entity.GetBounds world))
-                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, None, Material.empty, MaterialProperties.defaultProperties))
+                |> Seq.map (fun light -> (light.GetAffineMatrix world, false, false, Omnipresent, light.GetBounds world, None, Material.empty, MaterialProperties.defaultProperties))
                 |> SList.ofSeq
             if SList.notEmpty lightModels then
                 World.enqueueRenderMessage3d
@@ -8136,6 +8155,7 @@ DockSpace           ID=0x7C6B3D9B Window=0xA87D555D Pos=0,0 Size=1280,720 Split=
                                       CastShadow = false
                                       Static = false
                                       Presence = Omnipresent
+                                      Bounds = bounds
                                       InsetOpt = None
                                       Material = { Material.empty with ClippedOpt = ValueSome true }
                                       MaterialProperties = { MaterialProperties.defaultProperties with SpecularScalarOpt = ValueSome 0.0f }
