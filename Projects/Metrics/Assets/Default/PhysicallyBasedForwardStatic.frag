@@ -46,8 +46,6 @@ struct Lighting3dStruct
     float lightCutoffMargin;
     vec3 lightAmbientColor;
     float lightAmbientBrightness;
-    float lightAmbientBoostCutoff;
-    float lightAmbientBoostIntensity;
     int lightShadowSamples;
     float lightShadowBias;
     float lightShadowSampleScalar;
@@ -79,6 +77,7 @@ struct Lighting3dStruct
     float ssrrEdgeVerticalMargin;
     int ssrlEnabled;
     float ssrlIntensity;
+    float ssrlBoost;
     float ssrlDetail;
     int ssrlRefinementsMax;
     float ssrlRayThickness;
@@ -305,6 +304,16 @@ vec3 parallaxCorrection(LightMapStruct lightMap, vec3 positionWorld, vec3 normal
     float distance = min(min(furthestPlane.x, furthestPlane.y), furthestPlane.z);
     vec3 intersectPositionWorld = positionWorld + reflectionWorld * distance;
     return intersectPositionWorld - lightMap.origin;
+}
+
+// compute the roughness at which to sample a light map toward a parallax-corrected reflection, sharpening it as the
+// surface nears what it reflects since the light map is filtered as though seen from its origin
+float roughnessCorrection(LightMapStruct lightMap, vec3 positionWorld, vec3 reflectionCorrected, float roughness)
+{
+    float distanceFromPosition = length(reflectionCorrected + lightMap.origin - positionWorld);
+    float distanceFromOrigin = length(reflectionCorrected);
+    float roughnessCorrected = min(roughness * distanceFromPosition / max(distanceFromOrigin, 0.001), roughness);
+    return mix(roughnessCorrected, roughness, roughness); // NOTE: fades out as roughness rises, as in Frostbite's.
 }
 
 float fadeShadowScalar(vec2 shadowTexCoords, float shadowScalar)
@@ -1235,8 +1244,8 @@ void main()
         // compute blended environment filter
         vec3 r1 = parallaxCorrection(lightMap1, position.xyz, n);
         vec3 r2 = reflect(-v, n);
-
-        vec3 environmentFilter1 = textureLod(samplerCube(environmentFilterMaps[lm1], filteredSampler), r1, roughness * REFLECTION_LOD_MAX).rgb;
+        float roughness1 = roughnessCorrection(lightMap1, position.xyz, r1, roughness);
+        vec3 environmentFilter1 = textureLod(samplerCube(environmentFilterMaps[lm1], filteredSampler), r1, roughness1 * REFLECTION_LOD_MAX).rgb;
         vec3 environmentFilter2 = textureLod(samplerCube(environmentFilterMap, filteredSampler), r2, roughness * REFLECTION_LOD_MAX).rgb;
         environmentFilter = mix(environmentFilter1, environmentFilter2, ratio);
 
@@ -1272,8 +1281,10 @@ void main()
         // compute blended environment filter
         vec3 r1 = parallaxCorrection(lightMap1, position.xyz, n);
         vec3 r2 = parallaxCorrection(lightMap2, position.xyz, n);
-        vec3 environmentFilter1 = textureLod(samplerCube(environmentFilterMaps[lm1], filteredSampler), r1, roughness * REFLECTION_LOD_MAX).rgb;
-        vec3 environmentFilter2 = textureLod(samplerCube(environmentFilterMaps[lm2], filteredSampler), r2, roughness * REFLECTION_LOD_MAX).rgb;
+        float roughness1 = roughnessCorrection(lightMap1, position.xyz, r1, roughness);
+        float roughness2 = roughnessCorrection(lightMap2, position.xyz, r2, roughness);
+        vec3 environmentFilter1 = textureLod(samplerCube(environmentFilterMaps[lm1], filteredSampler), r1, roughness1 * REFLECTION_LOD_MAX).rgb;
+        vec3 environmentFilter2 = textureLod(samplerCube(environmentFilterMaps[lm2], filteredSampler), r2, roughness2 * REFLECTION_LOD_MAX).rgb;
         environmentFilter = mix(environmentFilter1, environmentFilter2, ratio);
 
         // compute blended environment filter refracted
@@ -1287,9 +1298,7 @@ void main()
     }
 
     // compute ambient terms
-    float ambientBoostFactor = smoothstep(1.0 - lighting.lightAmbientBoostCutoff, 1.0, 1.0 - roughness);
-    float ambientBoost = 1.0 + ambientBoostFactor * lighting.lightAmbientBoostIntensity;
-    vec3 ambientDiffuse = ambientColor * ambientBrightness * ambientBoost * ambientOcclusion;
+    vec3 ambientDiffuse = ambientColor * ambientBrightness * ambientOcclusion;
     vec3 ambientSpecular = ambientDiffuse * ambientOcclusion;
     vec3 irradianceRefractedSaturated = saturate(irradianceRefracted, ENVIRONMENT_FILTER_REFRACTED_SATURATION);
     vec3 ambientColorRefracted = irradianceRefractedSaturated * ambientBrightness * lighting.ssrrIntensity;

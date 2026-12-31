@@ -1922,8 +1922,6 @@ module WorldImGui =
                 let mutable lighting3dEdited = false
                 let mutable occlusionCullingEnabled = lighting3dConfig.OcclusionCullingEnabled
                 let mutable lightCutoffMargin = lighting3dConfig.LightCutoffMargin
-                let mutable lightAmbientBoostCutoff = lighting3dConfig.LightAmbientBoostCutoff
-                let mutable lightAmbientBoostIntensity = lighting3dConfig.LightAmbientBoostIntensity
                 let mutable lightShadowSamples = lighting3dConfig.LightShadowSamples
                 let mutable lightShadowBias = lighting3dConfig.LightShadowBias
                 let mutable lightShadowSampleScalar = lighting3dConfig.LightShadowSampleScalar
@@ -1984,6 +1982,7 @@ module WorldImGui =
                 let mutable ssvfAsymmetry = lighting3dConfig.SsvfAsymmetry
                 let mutable ssrlEnabled = lighting3dConfig.SsrlEnabled
                 let mutable ssrlIntensity = lighting3dConfig.SsrlIntensity
+                let mutable ssrlBoost = lighting3dConfig.SsrlBoost
                 let mutable ssrlTemporal = lighting3dConfig.SsrlTemporal
                 let mutable ssrlTemporalBlend = lighting3dConfig.SsrlTemporalBlend
                 let mutable ssrlDetail = lighting3dConfig.SsrlDetail
@@ -2032,8 +2031,6 @@ module WorldImGui =
                     lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Occlusion Culling Enabled", &occlusionCullingEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                 if ImGui.CollapsingHeader "Light and Shadows" then
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Light Cutoff Margin", &lightCutoffMargin, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Light Ambient Boost Cutoff", &lightAmbientBoostCutoff, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
-                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Light Ambient Boost Intensity", &lightAmbientBoostIntensity, 0.0f, 5.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderInt (ImGui.LabelLeft "Light Shadow Samples", &lightShadowSamples, 0, 5) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Light Shadow Bias", &lightShadowBias, 0.0f, 0.05f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Light Shadow Sample Scalar", &lightShadowSampleScalar, 0.0f, 0.05f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -2127,6 +2124,7 @@ module WorldImGui =
                 if ImGui.CollapsingHeader "Screen-Space Reflection" then
                     lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Ssrl Enabled", &ssrlEnabled) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Ssrl Intensity", &ssrlIntensity, 0.0f, 10.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
+                    lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Ssrl Boost", &ssrlBoost, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.Checkbox (ImGui.LabelLeft "Ssrl Temporal", &ssrlTemporal) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Ssrl Temporal Blend", &ssrlTemporalBlend, 0.01f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
                     lighting3dEdited <- ImGui.SliderFloat (ImGui.LabelLeft "Ssrl Detail", &ssrlDetail, 0.0f, 1.0f) || lighting3dEdited; if ImGui.IsItemFocused () then context.FocusProperty ()
@@ -2181,8 +2179,6 @@ module WorldImGui =
                     let lighting3dConfig =
                         { OcclusionCullingEnabled = occlusionCullingEnabled
                           LightCutoffMargin = lightCutoffMargin
-                          LightAmbientBoostCutoff = lightAmbientBoostCutoff
-                          LightAmbientBoostIntensity = lightAmbientBoostIntensity
                           LightShadowSamples = lightShadowSamples
                           LightShadowBias = lightShadowBias
                           LightShadowSampleScalar = lightShadowSampleScalar
@@ -2244,6 +2240,7 @@ module WorldImGui =
                           SsvfAsymmetry = ssvfAsymmetry
                           SsrlEnabled = ssrlEnabled
                           SsrlIntensity = ssrlIntensity
+                          SsrlBoost = ssrlBoost
                           SsrlTemporal = ssrlTemporal
                           SsrlTemporalBlend = ssrlTemporalBlend
                           SsrlDetail = ssrlDetail
